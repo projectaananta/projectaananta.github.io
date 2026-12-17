@@ -284,7 +284,7 @@ onPage('world', {
       if (p.href) {
         const external = /^https?:/.test(p.href);
         cardLink.href = p.href;
-        cardLink.textContent = external ? 'Read more ↗' : 'Case study →';
+        cardLink.textContent = external ? 'Read more ↗' : p.href === '/about/' ? 'About Me →' : 'Case study →';
         if (external) {
           cardLink.target = '_blank';
           cardLink.rel = 'noopener';
