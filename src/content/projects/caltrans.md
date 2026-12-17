@@ -3,8 +3,8 @@ title: Cal-Trans
 order: 3
 discipline: Service Design
 year: 2023
-summary: A UX audit of the employee resource portal at the California Department of Transportation, mapping where state employees lose their way to critical information.
-role: UX research, service design
+summary: A UX audit of the Caltrans employee portal for the Biosciences team, with a persona and four fixes the client planned to ship.
+role: UX audit, research
 ground: night
 wixPath: /work/caltrans
 images:
@@ -13,18 +13,50 @@ images:
   - { src: /work/caltrans/03.webp, alt: 'Cal-Trans audit, research artefact 2' }
 ---
 
-## The problem
+## The question
 
-Caltrans is one of the largest state agencies in the US, and its employees depend on an internal portal for the resources and information their work runs on. When that portal is hard to move through, the cost spreads across every team that uses it.
+How can the Caltrans employee portal help staff find what they need faster?
 
-## My role
+## At a glance
 
-I led the UX research and service design for an audit of the employee resource portal: how state employees actually look for what they need, and where the portal stands in their way.
+- **Client:** California Department of Transportation, Biosciences team
+- **Duration:** 1 month
+- **Goal:** a better employee experience on the internal resource page
+- **Tools:** Adobe XD, Illustrator, Google Meet
 
-## The approach
+Some content is left out because the portal is internal.
 
-The audit started from the people, not the pages. I looked at the portal as one part of a larger service, using systems thinking to trace each pain point back to the organisational patterns behind it rather than treating it as a screen-level fix.
+## How I ran it
 
-## The outcome
+I walked through the portal remotely with the project lead in a two-hour session. They brought their own experience plus what colleagues and the webmaster had reported. I mapped each pain point as we went.
 
-The work produced a clear picture of the gaps between state employees and the resources they need, and a service-level view of where to act first.
+## Who it was for
+
+From that session I built a persona, Sam: a staff member who wants a portal with less guesswork. Today, Sam downloads the same files more than once and repeats steps because onboarding instructions are unclear.
+
+## What I found
+
+- The internal page does not match the public Caltrans site, which already meets accessibility standards.
+- A blue play icon looks clickable but does nothing.
+- Long descriptions and words like "currently" or "cradle-to-grave" slow people down.
+- The training links new staff need most are buried in the second paragraph.
+- A long accordion menu hides what each section holds.
+
+## What I recommended
+
+1. **Match the public site.** Bring the internal page in line with the public site's accessible visual language.
+2. **Cut the words.** Shorten link descriptions, drop jargon and add breathing room between blocks.
+3. **Point new staff to training.** Turn the training links into a clear call to action.
+4. **Use tiles, not an accordion.** Show each category as a tile with the site's own icons.
+
+## How we'd measure it
+
+Proposed targets for the follow-up, not results:
+
+- New staff find the training links in under a minute.
+- Fewer repeat downloads of the same file.
+- Fewer onboarding questions to the webmaster.
+
+## The result
+
+The project lead presented the work to the head of the Biology department. The client was happy with it and planned to roll the changes out in summer 2023. I also recommended usability tests with their colleagues as the next step.

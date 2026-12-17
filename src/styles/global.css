@@ -312,6 +312,40 @@ main {
   margin-top: 0.6em;
 }
 
+/* Lists inside a case study: a short teal dash or number, easy to scan. */
+.prose :is(ul, ol) {
+  padding-left: 1.4em;
+}
+.prose ul {
+  list-style: none;
+}
+.prose ul > li {
+  position: relative;
+}
+.prose ul > li::before {
+  content: '';
+  position: absolute;
+  left: -1.1em;
+  top: 0.72em;
+  width: 0.55em;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.6;
+}
+.prose ol {
+  list-style: decimal;
+}
+.prose ol > li::marker {
+  color: var(--red);
+  font-variant-numeric: tabular-nums;
+}
+.prose li + li {
+  margin-top: 0.45em;
+}
+.prose strong {
+  font-weight: 600;
+}
+
 /* The moving wave (`WaveField.astro`) sits behind every page: content stacks over it. */
 main,
 footer {
