@@ -40,7 +40,7 @@ const data = lanes.map((l) => ({ label: l.label, ids: l.ids ?? items.map((i) => 
     <h2 class="db__title">Work</h2>
   </div>
 
-  <ul class="db__cats" role="list" data-db-cats>
+  <ul class="db__cats" role="list" data-db-cats data-edge-fade>
     {
       data.map((l, i) => (
         <li>

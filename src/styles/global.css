@@ -397,3 +397,17 @@ footer {
   position: relative;
   z-index: 1;
 }
+
+/* Sideways rows: fade the edge that has more past it (see scripts/edge-fade.ts). */
+[data-edge-fade] {
+  --fade: 2.5rem;
+}
+[data-edge-fade][data-more-end] {
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent);
+}
+[data-edge-fade][data-more-start] {
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade));
+}
+[data-edge-fade][data-more-start][data-more-end] {
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
+}
