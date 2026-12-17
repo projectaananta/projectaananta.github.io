@@ -10,11 +10,18 @@ function mark(el: HTMLElement) {
 
 // Measured whenever a row changes size, including when a hidden page or
 // overlay is first shown and the row goes from no size to its real one.
-const sizes = new ResizeObserver((entries) => entries.forEach((e) => mark(e.target as HTMLElement)));
+const sizes = new ResizeObserver((entries) =>
+  entries.forEach((e) => {
+    const row = (e.target as HTMLElement).closest<HTMLElement>('[data-edge-fade]');
+    if (row) mark(row);
+  }),
+);
 
 function all() {
   document.querySelectorAll<HTMLElement>('[data-edge-fade]').forEach((el) => {
+    // The row and each item in it: an item grows when its font arrives.
     sizes.observe(el);
+    for (const c of el.children) sizes.observe(c);
     mark(el);
   });
 }
@@ -29,5 +36,7 @@ document.addEventListener(
 );
 document.addEventListener('astro:page-load', all);
 document.addEventListener('interlude:idle', all);
+document.fonts?.addEventListener('loadingdone', all);
 document.fonts?.ready.then(all);
+window.addEventListener('load', all);
 all();
