@@ -38,10 +38,16 @@ const record = [
     <p class="title__sub">Satveer Singh · Art · Research · Direction</p>
   </div>
 
-  <button class="title__enter" type="button" data-title-enter>
-    <span class="title__diamond" aria-hidden="true"></span>
-    Press any key
-  </button>
+  <div class="title__actions">
+    <button class="title__enter" type="button" data-title-enter>
+      <span class="title__diamond" aria-hidden="true"></span>
+      Press any key
+    </button>
+    <button class="title__drift" type="button" data-drift-open aria-haspopup="dialog">
+      <span class="title__diamond" aria-hidden="true"></span>
+      Drift: pick what suits you
+    </button>
+  </div>
 
   <ul class="title__record" role="list" aria-label="Recognition">
     {record.map((line, i) => <li style={`--i: ${i}`}>{line}</li>)}
@@ -316,9 +322,40 @@ const record = [
     animation: title-rise 1s 0.9s ease both;
   }
 
-  .title__enter {
+  .title__actions {
     position: absolute;
-    bottom: 16vh;
+    bottom: 14vh;
+    left: 50%;
+    display: grid;
+    justify-items: center;
+    gap: 0.9rem;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100vw - 2rem);
+  }
+
+  .title__drift {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.6rem 1.2rem;
+    border: 1px solid color-mix(in srgb, var(--red) 70%, transparent);
+    background: color-mix(in srgb, var(--deep) 45%, transparent);
+    color: inherit;
+    font: inherit;
+    font-size: 0.68rem;
+    letter-spacing: 0.26em;
+    text-transform: uppercase;
+    cursor: pointer;
+    animation: title-rise 0.8s 1.4s ease both;
+  }
+  .title__drift:hover,
+  .title__drift:focus-visible {
+    outline: none;
+    background: color-mix(in srgb, var(--red) 20%, transparent);
+  }
+
+  .title__enter {
     display: inline-flex;
     align-items: center;
     gap: 0.8rem;

@@ -13,6 +13,7 @@ import Loader from '../components/Loader.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import BootIntro from '../components/BootIntro.astro';
+import DriftMenu from '../components/DriftMenu.astro';
 import WaveField from '../components/WaveField.astro';
 
 /** The page id and ground, plus the metadata `<Seo>` takes (title, description, image…). */
@@ -80,6 +81,7 @@ const { page, ground = 'night', ...seo } = Astro.props;
     </a>
     <WaveField />
     <BootIntro />
+    <DriftMenu />
     <Interlude />
     <Header />
     <main id="main" tabindex="-1">
