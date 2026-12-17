@@ -263,19 +263,21 @@ const menu = [
     display: grid;
     gap: 0.15rem;
     padding: 0.7rem 0.9rem;
-    background: linear-gradient(to top, color-mix(in srgb, var(--deep) 92%, transparent), transparent);
+    /* Always a dark scrim over the photo, in both themes, so the label reads. */
+    background: linear-gradient(to top, rgb(2 10 11 / 0.9), rgb(2 10 11 / 0.55) 60%, transparent);
   }
 
   .menu__card-kind {
     font-size: 0.7rem;
     letter-spacing: 0.12em;
     text-transform: uppercase;
-    color: var(--teal);
+    color: #8fd3cb;
   }
 
   .menu__card-title {
     font-size: 1rem;
     font-weight: 600;
+    color: #e9fffb;
   }
 
   @media (min-width: 64rem) {
