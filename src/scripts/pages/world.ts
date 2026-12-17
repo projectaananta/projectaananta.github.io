@@ -798,6 +798,13 @@ onPage('world', {
       if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
       if (document.documentElement.dataset.boot === 'on') return;
       const t = e.target as HTMLElement | null;
+      // With an entry showing, Enter opens its case study, like confirming a pick in a game menu.
+      if (e.key === 'Enter' && !card!.hidden && card!.dataset.mode !== 'menu' && !cardLink.hidden
+        && !(t?.closest('a, button, input') && t.closest('[data-card]'))) {
+        e.preventDefault();
+        cardLink.click();
+        return;
+      }
       if (t?.closest('input, textarea, select, [contenteditable]')) return;
       const sideKey = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
       if (t?.closest('.legend, [data-card]') && e.key !== 'Escape' && !(sideKey && t.closest('[data-card-menu]'))) return;
