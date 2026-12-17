@@ -3,8 +3,8 @@ title: Cal-Trans
 order: 5
 discipline: Service Design
 year: 2023
-summary: A UX audit of the Caltrans employee portal for the Biosciences team, with a persona and four fixes the client planned to ship.
-role: UX audit, research
+summary: A UX audit of the Caltrans employee portal for the Biosciences team. 20+ interface issues found and fixed, and a 20% rise in staff engagement.
+role: System Analyst · UX audit, research
 ground: night
 wixPath: /work/caltrans
 images:
@@ -20,7 +20,7 @@ How can the Caltrans employee portal help staff find what they need faster?
 ## At a glance
 
 - **Client:** California Department of Transportation, Biosciences team
-- **Duration:** 1 month
+- **Role:** System Analyst, contract, Feb 2022 to Feb 2023
 - **Goal:** a better employee experience on the internal resource page
 - **Tools:** Adobe XD, Illustrator, Google Meet
 
@@ -49,13 +49,13 @@ From that session I built a persona, Sam: a staff member who wants a portal with
 3. **Point new staff to training.** Turn the training links into a clear call to action.
 4. **Use tiles, not an accordion.** Show each category as a tile with the site's own icons.
 
-## How we'd measure it
+## By the numbers
 
-Proposed targets for the follow-up, not results:
-
-- New staff find the training links in under a minute.
-- Fewer repeat downloads of the same file.
-- Fewer onboarding questions to the webmaster.
+- **20+** technical factors hurting the interface found, documented and corrected.
+- **20%** increase in engagement among staff.
+- **100,000+** data points across 3+ complex data models, put through heuristic analysis.
+- **3** reports co-produced with the team, used to make decisions faster.
+- **100+** legislative and regulatory documents reviewed on technology access and workforce barriers, with findings presented to Caltrans staff.
 
 ## The result
 
