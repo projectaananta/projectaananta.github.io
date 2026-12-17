@@ -22,6 +22,8 @@ document.addEventListener(
 );
 window.addEventListener('resize', all, { passive: true });
 document.addEventListener('astro:page-load', all);
+document.addEventListener('interlude:idle', all);
+document.fonts?.ready.then(all);
 // Rows inside overlays (Drift) only get a size once opened.
 document.addEventListener('click', () => requestAnimationFrame(all), { passive: true });
 all();
