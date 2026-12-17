@@ -172,7 +172,7 @@ const data = lanes.map((l) => ({ label: l.label, ids: l.ids ?? items.map((i) => 
   }
 
   function open(from?: HTMLElement | null) {
-    const el = q<HTMLElement>('[data-float]');
+    const el = q<HTMLElement>('div[data-float]');
     if (!el) return;
     opener = from ?? null;
     el.hidden = false;
@@ -184,7 +184,7 @@ const data = lanes.map((l) => ({ label: l.label, ids: l.ids ?? items.map((i) => 
   }
 
   function close(restore = true) {
-    const el = q<HTMLElement>('[data-float]');
+    const el = q<HTMLElement>('div[data-float]');
     if (!el || el.hidden) return;
     el.hidden = true;
     stopWave();
@@ -207,7 +207,7 @@ const data = lanes.map((l) => ({ label: l.label, ids: l.ids ?? items.map((i) => 
         else open(btn);
         return;
       }
-      if (!t?.closest('[data-float]')) return;
+      if (!t?.closest('div[data-float]')) return;
       const tile = t.closest<HTMLAnchorElement>('[data-db-tile]');
       if (tile) {
         e.preventDefault();
@@ -228,7 +228,7 @@ const data = lanes.map((l) => ({ label: l.label, ids: l.ids ?? items.map((i) => 
     });
 
     window.addEventListener('keydown', (e) => {
-      const el = q<HTMLElement>('[data-float]');
+      const el = q<HTMLElement>('div[data-float]');
       if (!el || el.hidden) return;
       const k = e.key;
       if (k === 'Escape' || k === 'Backspace') { e.preventDefault(); e.stopPropagation(); close(); }
@@ -257,7 +257,7 @@ const data = lanes.map((l) => ({ label: l.label, ids: l.ids ?? items.map((i) => 
       if (Math.abs(e.deltaX) + Math.abs(e.deltaY) < 20) return;
       browse((Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) > 0 ? 1 : -1);
     }, { passive: true });
-    window.addEventListener('resize', () => { if (!q<HTMLElement>('[data-float]')?.hidden) place(); });
+    window.addEventListener('resize', () => { if (!q<HTMLElement>('div[data-float]')?.hidden) place(); });
     document.addEventListener('astro:before-swap', () => close(false));
   }
 </script>

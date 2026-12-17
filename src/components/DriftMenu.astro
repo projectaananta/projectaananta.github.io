@@ -99,7 +99,7 @@ const data = lanes.map((l) => ({
   }
 
   function open(from?: HTMLElement | null) {
-    const el = q<HTMLElement>('[data-drift]');
+    const el = q<HTMLElement>('div[data-drift]');
     if (!el) return;
     opener = from ?? null;
     lane = null;
@@ -109,7 +109,7 @@ const data = lanes.map((l) => ({
   }
 
   function close(restore = true) {
-    const el = q<HTMLElement>('[data-drift]');
+    const el = q<HTMLElement>('div[data-drift]');
     if (!el || el.hidden) return;
     el.hidden = true;
     delete document.documentElement.dataset.drift;
@@ -130,11 +130,11 @@ const data = lanes.map((l) => ({
       }
       if (t?.closest('[data-drift-close]')) close();
       else if (t?.closest('[data-drift-back]')) { lane = null; render(); }
-      else if (t?.matches('[data-drift]')) close();
+      else if (t?.matches('div[data-drift]')) close();
       else if (t?.closest('[data-drift-all]')) close(false);
     });
     window.addEventListener('keydown', (e) => {
-      const el = q<HTMLElement>('[data-drift]');
+      const el = q<HTMLElement>('div[data-drift]');
       if (!el || el.hidden) return;
       if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'ArrowLeft') {
         e.preventDefault();
