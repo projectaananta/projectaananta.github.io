@@ -100,8 +100,8 @@ onPage('world', {
     /** Markers closer than a marker's width (LA and San Bernardino) are pushed
      *  apart on screen, so each one can be read and tapped at any zoom. */
     function spreadPins() {
-      const gap = 46;
-      const cap = 18;
+      const gap = 40;
+      const cap = 12;
       const shown = pins.filter((p) => !p.hidden);
       const pts = shown.map((p) => ({
         p,
