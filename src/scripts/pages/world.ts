@@ -818,7 +818,8 @@ onPage('world', {
       const rows = inMenu ? menuButtons() : [];
       const cur = Math.max(0, rows.findIndex((r) => r.classList.contains('is-current')));
       if (inMenu && e.key === 'Enter') {
-        rows[cur]?.focus();
+        // Enter opens the lit row straight away, so one press always confirms a pick.
+        rows[cur]?.click();
       } else if (inMenu && !e.shiftKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
         // Up and Down move through a place's list; Left and Right still travel the map.
         const n = e.key === 'ArrowDown' ? 1 : -1;
