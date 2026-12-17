@@ -1,7 +1,7 @@
 ---
 title: QuickSilver
 order: 22
-tier: earlier
+tier: academic
 discipline: Packaging & Brand Identity
 year: 2018
 summary: A two-chamber energy drink, branded and packaged as Lead Designer, with a 15-second social spot.

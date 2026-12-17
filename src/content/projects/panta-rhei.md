@@ -2,6 +2,7 @@
 title: Panta Rhei
 order: 9
 discipline: Print Magazine Production
+tier: academic
 year: 2019
 summary: A printed travel magazine for crossing Europe's west coast on a budget, produced and bound at Linköping University, Sweden.
 role: Production team
@@ -9,12 +10,26 @@ collaborators: Lisa Rein, Maria Girasoli, Charlotte Bertzen, Lucas Venterlund, V
 ground: cream
 wixPath: /work/panta-rhei
 images:
-  - { src: /work/panta-rhei/01_06-final-product-mockup.webp, alt: 'Panta Rhei, printed and bound', wide: true }
-  - { src: /work/panta-rhei/02_01-cover-spread.webp, alt: 'Cover spread', wide: true }
+  - { src: /work/panta-rhei/hd/01_cover.webp, alt: 'Panta Rhei front and back cover', wide: true }
+  - { src: /work/panta-rhei/hd/02_title.webp, alt: 'Title spread: everything flows', wide: true }
+  - { src: /work/panta-rhei/hd/03_europe-map.webp, alt: 'The route across Europe''s west coast', wide: true }
+  - { src: /work/panta-rhei/hd/04_portugal.webp, alt: 'Portugal opener', wide: true }
+  - { src: /work/panta-rhei/hd/05_portugal-route.webp, alt: 'Portugal route and itinerary', wide: true }
+  - { src: /work/panta-rhei/hd/06_spain.webp, alt: 'Spain opener', wide: true }
+  - { src: /work/panta-rhei/hd/07_spain-arches.webp, alt: 'Spain photo spread', wide: true }
+  - { src: /work/panta-rhei/hd/08_france.webp, alt: 'France opener', wide: true }
+  - { src: /work/panta-rhei/hd/09_france-dune.webp, alt: 'France photo spread', wide: true }
+  - { src: /work/panta-rhei/hd/10_netherlands.webp, alt: 'Netherlands opener', wide: true }
+  - { src: /work/panta-rhei/hd/11_netherlands-windmill.webp, alt: 'Netherlands photo spread', wide: true }
+  - { src: /work/panta-rhei/hd/12_denmark.webp, alt: 'Denmark opener', wide: true }
+  - { src: /work/panta-rhei/hd/13_denmark-bakery.webp, alt: 'Denmark photo spread', wide: true }
+  - { src: /work/panta-rhei/hd/14_norway.webp, alt: 'Norway opener', wide: true }
+  - { src: /work/panta-rhei/hd/15_norway-sea.webp, alt: 'Norway photo spread', wide: true }
+  - { src: /work/panta-rhei/hd/16_journal.webp, alt: 'Travel journal pages', wide: true }
   - { src: /work/panta-rhei/03_02-brand-guidelines.webp, alt: 'Brand guidelines' }
   - { src: /work/panta-rhei/04_03-contents-page.webp, alt: 'Contents page' }
-  - { src: /work/panta-rhei/05_04-six-column-grid.webp, alt: 'Six-column grid', wide: true }
-  - { src: /work/panta-rhei/06_05-flat-plan.webp, alt: 'Flat plan', wide: true }
+  - { src: /work/panta-rhei/05_04-six-column-grid.webp, alt: 'Six-column grid' }
+  - { src: /work/panta-rhei/06_05-flat-plan.webp, alt: 'Flat plan' }
 ---
 
 Magazine Design and Production at Linköping University (LiU), Sweden, March 2019. Panta Rhei is Greek for "everything flows": a guide to travelling Portugal, Spain, France, the Netherlands, Denmark and Norway on a budget, routed for the lowest environmental impact.

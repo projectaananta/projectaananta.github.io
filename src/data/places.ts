@@ -119,7 +119,7 @@ export const places: Place[] = [
     at: [58.4108, 15.6214],
     line: 'A printed travel magazine, produced and bound at Linköping University.',
     href: '/work/panta-rhei/',
-    image: '/work/panta-rhei/01_06-final-product-mockup.webp',
+    image: '/work/panta-rhei/hd/01_cover.webp',
     summary: ["A travel magazine for crossing Europe's west coast on a budget, made on exchange at Linköping University (LiU).", "I was on the production team: flat plan, InDesign templates, grid, cover and spine. We printed and bound 10 copies at LTAB in Linköping."],
   },
   {

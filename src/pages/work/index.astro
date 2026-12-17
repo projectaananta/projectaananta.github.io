@@ -10,6 +10,11 @@ import { getProjects, projectNumber, projectPath } from '../../lib/projects';
 const all = await getProjects();
 const projects = all.filter((p) => p.data.tier === 'main');
 const earlier = all.filter((p) => p.data.tier === 'earlier');
+const academic = all.filter((p) => p.data.tier === 'academic');
+const extras = [
+  { id: 'academic', label: 'Academic projects', prefix: 'A', list: academic },
+  { id: 'earlier', label: 'Earlier work', prefix: 'E', list: earlier },
+].filter((x) => x.list.length > 0);
 const first = projects[0];
 const groupOf = (d: string) =>
   /design|research|brand/i.test(d) ? 'design' : 'art';
@@ -17,6 +22,7 @@ const filters = [
   { id: 'all', label: 'All' },
   { id: 'design', label: 'Design & research' },
   { id: 'art', label: 'Art & 3D' },
+  { id: 'academic', label: 'Academic' },
   { id: 'earlier', label: 'Earlier work' },
 ];
 ---
@@ -31,7 +37,7 @@ const filters = [
     <header class="db__head">
       <p class="db__crumb">Archive <span>/</span> Work</p>
       <h1 class="db__title">Work</h1>
-      <p class="db__count">{projects.length} entries · 2019 to 2026</p>
+      <p class="db__count">{projects.length + academic.length + earlier.length} entries · 2019 to 2026</p>
     </header>
 
     <div class="db__filters" role="group" aria-label="Filter the work">
@@ -67,11 +73,11 @@ const filters = [
         ))}
       </ol>
 
-      {earlier.length > 0 && (
-        <div class="db__earlier">
-          <h2 class="db__sub">Earlier work</h2>
+      {extras.map((x) => (
+        <div class="db__earlier" data-tier={x.id}>
+          <h2 class="db__sub">{x.label}</h2>
           <ol class="db__list db__list--earlier" role="list">
-            {earlier.map(({ id, data }, i) => (
+            {x.list.map(({ id, data }, i) => (
               <li data-group={groupOf(data.discipline)}>
                 <a
                   class="db__item"
@@ -85,7 +91,7 @@ const filters = [
                   data-image={data.images[0].src}
                   data-alt={data.images[0].alt}
                 >
-                  <span class="db__num">E{i + 1}</span>
+                  <span class="db__num">{x.prefix}{i + 1}</span>
                   <span class="db__name">{data.title}</span>
                   <span class="db__meta">{data.discipline}</span>
                   <span class="db__year">{data.year}</span>
@@ -94,7 +100,7 @@ const filters = [
             ))}
           </ol>
         </div>
-      )}
+      ))}
 
       <aside class="db__panel" aria-live="polite">
         <figure class="db__media">
@@ -326,11 +332,11 @@ const filters = [
       position: sticky;
       top: 5rem;
       grid-column: 2;
-      grid-row: 1 / span 2;
+      grid-row: 1 / span 3;
       align-self: start;
     }
     .db__list:first-child { grid-column: 1; grid-row: 1; }
-    .db__earlier { grid-row: 2; }
+    .db__earlier { grid-row: auto; }
   }
 
   .db__media {

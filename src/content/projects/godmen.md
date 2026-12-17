@@ -2,6 +2,7 @@
 title: 'Godmen: The Fake Sages of India'
 order: 10
 discipline: Interactive Editorial Design
+tier: academic
 year: 2019
 summary: An investigative interactive magazine that introduced a Swedish audience to India's godmen. Content warning, violence.
 role: Research, editorial and interaction design

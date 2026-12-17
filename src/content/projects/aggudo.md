@@ -154,6 +154,12 @@ chapters:
       - src: /work/aggudo/07_manual_mockup.webp
         alt: Aggüdo training manual cover
         note: The Aggüdo training manual.
+      - src: /work/aggudo/17_manual_steaming.webp
+        alt: Steaming milk page from the Aggüdo training manual
+        note: Steaming milk, with pitcher sizes and temperatures.
+      - src: /work/aggudo/18_manual_opening.webp
+        alt: Opening checklist page from the Aggüdo training manual
+        note: The opening checklist.
   - id: results
     label: Results
     title: What changed

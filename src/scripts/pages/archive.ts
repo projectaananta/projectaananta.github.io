@@ -43,8 +43,9 @@ onPage('work', {
           chips.forEach((d) => d.setAttribute('aria-pressed', String(d === c)));
           items.forEach((a) => {
             const li = a.closest('li')!;
-            const early = !!li.closest('.db__earlier');
-            li.hidden = g === 'all' ? false : g === 'earlier' ? !early : early || li.dataset.group !== g;
+            const tier = li.closest<HTMLElement>('.db__earlier')?.dataset.tier;
+            li.hidden =
+              g === 'all' ? false : g === 'earlier' || g === 'academic' ? tier !== g : !!tier || li.dataset.group !== g;
           });
           main.querySelectorAll<HTMLElement>('.db__earlier').forEach((box) => {
             box.hidden = !box.querySelector('li:not([hidden])');
