@@ -60,7 +60,7 @@ onPage('world', {
       const { w, h } = size();
       const lw = base * view.s;
       const lh = lw * ratio;
-      view.x = Math.min(0, Math.max(w - lw, view.x));
+      view.x = lw < w ? (w - lw) / 2 : Math.min(0, Math.max(w - lw, view.x));
       view.y = lh < h ? (h - lh) / 2 : Math.min(0, Math.max(h - lh, view.y));
     }
 
@@ -77,6 +77,8 @@ onPage('world', {
     // Phones get the whole world across a little over two screen widths, so
     // every marker fits on screen at the lowest zoom.
     const narrow = () => size().w < 640;
+    // On a phone you can zoom out until the whole world fits the screen width.
+    const minS = () => (narrow() ? Math.min(MIN, size().w / base) : MIN);
 
     function measure() {
       const { w, h } = size();
@@ -92,7 +94,7 @@ onPage('world', {
     function flyTo(target: { s: number; cx: number; cy: number }, duration = 1.1) {
       // cx, cy: map percent to put at the centre.
       const { w, h } = size();
-      const s = Math.min(MAX, Math.max(MIN, target.s));
+      const s = Math.min(MAX, Math.max(minS(), target.s));
       const goal = {
         s,
         x: w / 2 - (target.cx / 100) * base * s,
@@ -124,7 +126,7 @@ onPage('world', {
 
     function zoomAt(factor: number, sx: number, sy: number) {
       gsap.killTweensOf(view);
-      const s = Math.min(MAX, Math.max(MIN, view.s * factor));
+      const s = Math.min(MAX, Math.max(minS(), view.s * factor));
       const k = s / view.s;
       view.x = sx - (sx - view.x) * k;
       view.y = sy - (sy - view.y) * k;
