@@ -1,0 +1,668 @@
+---
+/**
+ * A case study told in chapters: a full-screen cover, then one full-screen
+ * chapter per entry in the project's `chapters`, each with its text, facts,
+ * annotated figures and links. The progress rail tracks them on the right.
+ */
+import ProgressRail from './ProgressRail.astro';
+import { inline } from '../lib/inline';
+
+interface Props {
+  data: any;
+  position: number;
+  total: number;
+}
+const { data, position, total } = Astro.props;
+const chapters = data.chapters as any[];
+const cover = data.images[0];
+const pad = (n: number) => String(n).padStart(2, '0');
+const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id: c.id, label: c.label }))];
+---
+
+<div class="cs">
+  <section class="cs__cover" id="cover">
+    <img class="cs__cover-img" src={cover.src} alt={cover.alt} decoding="async" fetchpriority="high" />
+    <div class="cs__cover-shade" aria-hidden="true"></div>
+    <div class="cs__cover-text wrap">
+      <p class="cs__crumb">
+        <a href="/work/" data-transition="columns">Archive / Work</a>
+        <span>Entry {pad(position)} of {pad(total)}</span>
+      </p>
+      <div class="cs__plate">
+        <p class="cs__kind">{data.discipline} · {data.year}</p>
+        <h1 class="cs__title">{data.title}</h1>
+      </div>
+      <p class="cs__summary">{data.summary}</p>
+      <ol class="cs__contents" role="list" aria-label="Chapters">
+        {chapters.map((c, i) => (
+          <li><a href={`#${c.id}`}><span>{pad(i + 1)}</span>{c.label}</a></li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  {chapters.map((c, i) => (
+    <section class:list={['cs__ch', `cs__ch--${c.layout}`]} id={c.id} aria-labelledby={`${c.id}-h`}>
+      <div class="cs__inner wrap">
+        <header class="cs__head">
+          <p class="cs__no"><span>Chapter {pad(i + 1)}</span> {c.label}</p>
+          <h2 id={`${c.id}-h`}>{c.title}</h2>
+        </header>
+
+        <div class="cs__copy">
+          {c.text.map((t: string) => <p set:html={inline(t)} />)}
+          {c.list && (
+            <ol class="cs__list" role="list">
+              {c.list.map((t: string, n: number) => (
+                <li><span>{pad(n + 1)}</span><p set:html={inline(t)} /></li>
+              ))}
+            </ol>
+          )}
+          {c.points && (
+            <dl class="cs__points">
+              {c.points.map((pt: any) => (
+                <div><dt>{pt.k}</dt><dd set:html={inline(pt.v)} /></div>
+              ))}
+            </dl>
+          )}
+          {c.links && (
+            <ul class="cs__links" role="list">
+              {c.links.map((l: any) => (
+                <li>
+                  <a href={l.href} target={/^https?:/.test(l.href) ? '_blank' : undefined} rel={/^https?:/.test(l.href) ? 'noopener' : undefined}>
+                    <span class="cs__links-label">{l.label} {/^https?:/.test(l.href) ? '↗' : '→'}</span>
+                    {l.note && <span class="cs__links-note">{l.note}</span>}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+          {c.small && <p class="cs__small">{c.small}</p>}
+        </div>
+
+        {c.figures.length > 0 && (
+          <div class="cs__figs" data-count={c.figures.length}>
+            {c.figures.map((f: any, n: number) => (
+              <figure class="cs__fig">
+                <button
+                  type="button"
+                  class="cs__frame"
+                  data-zoom-src={f.src}
+                  data-zoom-alt={f.alt}
+                  aria-label={`View full size: ${f.alt}`}
+                >
+                  <img src={f.src} alt={f.alt} loading="lazy" decoding="async" />
+                  {f.marks?.map((m: any, k: number) => (
+                    <span class="cs__mark" style={`left:${m.x}%;top:${m.y}%`} aria-hidden="true">{k + 1}</span>
+                  ))}
+                </button>
+                <figcaption>
+                  <p class="cs__cap"><span>Fig. {pad(i + 1)}.{n + 1}</span><span class="cs__cap-t" set:html={inline(f.note ?? f.alt)} /></p>
+                  {f.marks && (
+                    <ol class="cs__marks" role="list">
+                      {f.marks.map((m: any, k: number) => (
+                        <li><span aria-hidden="true">{k + 1}</span><p set:html={inline(m.text)} /></li>
+                      ))}
+                    </ol>
+                  )}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  ))}
+
+  <ProgressRail items={railItems} />
+
+  <dialog class="cs__box" data-lightbox aria-label="Full size image">
+    <img alt="" />
+    <p data-lightbox-cap></p>
+    <span class="cs__box-close">Close <kbd>Esc</kbd></span>
+  </dialog>
+</div>
+
+<style>
+  .cs {
+    --line: rgba(233, 255, 251, 0.14);
+    --teal-ink: #8fd3cb;
+  }
+
+  .cs__cover {
+    position: relative;
+    min-height: 100svh;
+    display: grid;
+    align-items: end;
+    overflow: hidden;
+    padding-block: 6rem 4.5rem;
+  }
+
+  .cs__cover-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.55;
+  }
+
+  .cs__cover-shade {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(180deg, rgba(2, 8, 9, 0.55) 0%, rgba(2, 8, 9, 0.2) 35%, rgba(2, 8, 9, 0.92) 78%),
+      linear-gradient(90deg, rgba(2, 8, 9, 0.8), transparent 70%);
+  }
+
+  .cs__cover-text {
+    position: relative;
+    display: grid;
+    gap: 1.2rem;
+  }
+
+  .cs__crumb {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.4rem;
+    margin: 0;
+    font-size: 0.66rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+
+  .cs__crumb a {
+    color: var(--teal-ink);
+    text-decoration: none;
+  }
+
+  .cs__crumb a:hover {
+    color: var(--red);
+  }
+
+  .cs__plate {
+    position: relative;
+    width: fit-content;
+    max-width: 100%;
+    padding: 0.9rem 1.6rem 0.9rem 1.4rem;
+    background: linear-gradient(90deg, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.35));
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .cs__plate::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: var(--red);
+  }
+
+  .cs__kind {
+    margin: 0 0 0.35rem;
+    font-size: 0.64rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--teal-ink);
+  }
+
+  .cs__title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-stretch: 125%;
+    font-size: clamp(2rem, 1rem + 4vw, 4.4rem);
+    letter-spacing: 0.04em;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  .cs__summary {
+    margin: 0;
+    max-width: 58ch;
+    font-size: var(--text-lead);
+    line-height: 1.4;
+    color: #dcefec;
+  }
+
+  .cs__contents {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.4rem 0 0;
+    padding: 0;
+    list-style: none;
+    max-width: 62rem;
+  }
+
+  .cs__contents a {
+    display: inline-flex;
+    gap: 0.5rem;
+    padding: 0.4rem 0.7rem;
+    border: 1px solid var(--line);
+    background: rgba(1, 6, 7, 0.6);
+    font-size: 0.66rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #cfe6e3;
+    text-decoration: none;
+    transition: border-color 0.15s ease;
+  }
+
+  .cs__contents a span {
+    color: var(--red);
+  }
+
+  .cs__contents a:hover,
+  .cs__contents a:focus-visible {
+    border-color: var(--red);
+  }
+
+  /* Chapters: each fills the screen. */
+  .cs__ch {
+    position: relative;
+    min-height: 100svh;
+    display: grid;
+    align-items: center;
+    padding-block: 6.5rem 5rem;
+    border-top: 1px solid var(--line);
+    scroll-margin-top: 0;
+  }
+
+  .cs__ch:nth-of-type(even) {
+    background: rgba(1, 6, 7, 0.35);
+  }
+
+  .cs__inner {
+    display: grid;
+    gap: 1.6rem 3rem;
+    width: 100%;
+    padding-right: clamp(1rem, 6vw, 6rem);
+  }
+
+  @media (min-width: 64rem) {
+    .cs__ch--split .cs__inner {
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      grid-template-areas: 'head figs' 'copy figs';
+      align-items: start;
+    }
+
+    .cs__ch--split .cs__head { grid-area: head; }
+    .cs__ch--split .cs__copy { grid-area: copy; }
+    .cs__ch--split .cs__figs { grid-area: figs; align-self: center; }
+
+    .cs__ch--gallery .cs__inner {
+      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+      grid-template-areas: 'head copy' 'figs figs';
+    }
+
+    .cs__ch--gallery .cs__head { grid-area: head; }
+    .cs__ch--gallery .cs__copy { grid-area: copy; }
+    .cs__ch--gallery .cs__figs { grid-area: figs; }
+
+    .cs__ch--text .cs__inner {
+      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+      align-items: start;
+    }
+  }
+
+  .cs__no {
+    display: flex;
+    gap: 0.8rem;
+    align-items: center;
+    margin: 0 0 0.9rem;
+    font-size: 0.64rem;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--teal-ink);
+  }
+
+  .cs__no span {
+    padding: 0.2rem 0.5rem;
+    background: #e9fffb;
+    color: #020809;
+  }
+
+  .cs__head h2 {
+    position: relative;
+    margin: 0;
+    padding-left: 1rem;
+    font-family: var(--font-display);
+    font-stretch: 125%;
+    font-size: clamp(1.5rem, 1rem + 2vw, 2.6rem);
+    letter-spacing: 0.04em;
+    line-height: 1.08;
+    text-transform: uppercase;
+  }
+
+  .cs__head h2::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.12em;
+    bottom: 0.12em;
+    width: 3px;
+    background: var(--red);
+  }
+
+  .cs__copy {
+    max-width: 60ch;
+  }
+
+  .cs__copy > p {
+    margin: 0 0 1rem;
+    font-size: 1.04rem;
+    line-height: 1.7;
+    color: #d3e8e5;
+  }
+
+  .cs__copy :global(a) {
+    color: var(--teal-ink);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+  }
+
+  .cs__copy :global(a:hover) {
+    color: var(--red);
+  }
+
+  .cs__copy :global(strong) {
+    color: #fff;
+    font-weight: 600;
+  }
+
+  .cs__list {
+    display: grid;
+    gap: 0.7rem;
+    margin: 0.4rem 0 1.2rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cs__list li {
+    display: grid;
+    grid-template-columns: 2.2rem 1fr;
+    gap: 0.6rem;
+    padding: 0.8rem 1rem;
+    border: 1px solid var(--line);
+    background: rgba(1, 6, 7, 0.55);
+  }
+
+  .cs__list li > span {
+    font-size: 0.7rem;
+    letter-spacing: 0.14em;
+    color: var(--red);
+    padding-top: 0.25rem;
+  }
+
+  .cs__list p {
+    margin: 0;
+    line-height: 1.6;
+    color: #d3e8e5;
+  }
+
+  .cs__points {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: 1px;
+    margin: 0.6rem 0 1.2rem;
+    border: 1px solid var(--line);
+    background: var(--line);
+  }
+
+  .cs__points div {
+    padding: 0.85rem 1rem;
+    background: #031013;
+  }
+
+  .cs__points dt {
+    font-size: 0.6rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+
+  .cs__points dd {
+    margin: 0.3rem 0 0;
+    font-size: 0.95rem;
+    line-height: 1.45;
+    color: #e9fffb;
+  }
+
+  .cs__links {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0.4rem 0 1.2rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  .cs__links a {
+    display: grid;
+    gap: 0.2rem;
+    padding: 0.8rem 1rem;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--teal-ink);
+    background: rgba(1, 6, 7, 0.6);
+    color: inherit;
+    text-decoration: none;
+    transition: border-color 0.15s ease;
+  }
+
+  .cs__links a:hover,
+  .cs__links a:focus-visible {
+    border-color: var(--red);
+  }
+
+  .cs__links-label {
+    font-size: 0.8rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #e9fffb;
+  }
+
+  .cs__links-note {
+    font-size: 0.85rem;
+    color: var(--color-muted);
+  }
+
+  .cs__small {
+    margin: 1rem 0 0;
+    font-size: 0.78rem;
+    color: var(--color-muted);
+  }
+
+  /* Figures */
+  .cs__figs {
+    display: grid;
+    gap: 1.2rem;
+  }
+
+  .cs__figs[data-count='2'] {
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  }
+
+  .cs__ch--gallery .cs__figs {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+    align-items: start;
+  }
+
+  .cs__fig {
+    margin: 0;
+    border: 1px solid var(--line);
+    background: #020809;
+  }
+
+  .cs__frame {
+    position: relative;
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: #020809;
+    cursor: zoom-in;
+  }
+
+  .cs__frame img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 70vh;
+    object-fit: contain;
+  }
+
+  .cs__ch--gallery .cs__frame img {
+    max-height: 56vh;
+  }
+
+  .cs__frame:focus-visible {
+    outline: 2px solid var(--red);
+    outline-offset: 2px;
+  }
+
+  .cs__mark {
+    position: absolute;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: -0.75rem 0 0 -0.75rem;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--red);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 600;
+    box-shadow: 0 0 0 3px rgba(2, 8, 9, 0.55);
+  }
+
+  .cs__fig figcaption {
+    padding: 0.7rem 0.9rem 0.8rem;
+    border-top: 1px solid rgba(233, 255, 251, 0.1);
+  }
+
+  .cs__cap {
+    display: flex;
+    gap: 0.7rem;
+    margin: 0;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    color: #c4dcd8;
+  }
+
+  .cs__cap :global(strong) {
+    color: #fff;
+  }
+
+  .cs__cap > span:first-child {
+    flex: none;
+    font-size: 0.64rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--red);
+    padding-top: 0.15rem;
+  }
+
+  .cs__marks {
+    display: grid;
+    gap: 0.45rem;
+    margin: 0.7rem 0 0;
+    padding: 0.7rem 0 0;
+    border-top: 1px dashed rgba(233, 255, 251, 0.12);
+    list-style: none;
+  }
+
+  .cs__marks li {
+    display: grid;
+    grid-template-columns: 1.3rem 1fr;
+    gap: 0.6rem;
+    align-items: start;
+  }
+
+  .cs__marks li > span {
+    display: grid;
+    place-items: center;
+    width: 1.3rem;
+    height: 1.3rem;
+    border-radius: 50%;
+    background: var(--red);
+    color: #fff;
+    font-size: 0.62rem;
+    font-weight: 600;
+  }
+
+  .cs__marks p {
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: #d3e8e5;
+  }
+
+  .cs__marks :global(a) {
+    color: var(--teal-ink);
+  }
+
+  /* Lightbox */
+  .cs__box {
+    width: min(96vw, 1500px);
+    max-height: 94vh;
+    padding: 0;
+    border: 1px solid var(--line);
+    background: #020809;
+    color: #e9fffb;
+  }
+
+  .cs__box::backdrop {
+    background: rgba(1, 5, 6, 0.86);
+  }
+
+  .cs__box img {
+    display: block;
+    width: 100%;
+    max-height: 84vh;
+    object-fit: contain;
+    cursor: zoom-out;
+  }
+
+  .cs__box p {
+    margin: 0;
+    padding: 0.6rem 0.9rem;
+    font-size: 0.8rem;
+    color: var(--color-muted);
+  }
+
+  .cs__box-close {
+    position: absolute;
+    top: 0.6rem;
+    right: 0.6rem;
+    padding: 0.3rem 0.6rem;
+    background: rgba(1, 6, 7, 0.85);
+    font-size: 0.64rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  .cs__box-close kbd {
+    margin-left: 0.3rem;
+    padding: 0.1rem 0.35rem;
+    background: #e9fffb;
+    color: #020809;
+    font: inherit;
+  }
+
+  @media (max-width: 63.99rem) {
+    .cs__ch {
+      min-height: auto;
+      padding-block: 4.5rem 3.5rem;
+    }
+
+    .cs__inner {
+      padding-right: 0;
+    }
+
+    .cs__cover {
+      padding-bottom: 5rem;
+    }
+  }
+</style>

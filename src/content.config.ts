@@ -26,6 +26,36 @@ const projects = defineCollection({
     images: z.array(z.object({ src: z.string(), alt: z.string(), wide: z.boolean().optional(), poster: z.string().optional(), width: z.number().optional(), height: z.number().optional() })),
     /** main: the headline list. earlier: the smaller Earlier work list. */
     tier: z.enum(['main', 'earlier']).default('main'),
+    /**
+     * Optional: the case study as full-screen chapters with a progress rail.
+     * Text takes **bold** and [links](https://…). A figure's marks are numbered
+     * pins at x/y per cent of the image, explained in the list under it.
+     */
+    chapters: z
+      .array(
+        z.object({
+          id: z.string(),
+          label: z.string(),
+          title: z.string(),
+          layout: z.enum(['split', 'gallery', 'text']).default('split'),
+          text: z.array(z.string()).default([]),
+          points: z.array(z.object({ k: z.string(), v: z.string() })).optional(),
+          list: z.array(z.string()).optional(),
+          figures: z
+            .array(
+              z.object({
+                src: z.string(),
+                alt: z.string(),
+                note: z.string().optional(),
+                marks: z.array(z.object({ x: z.number(), y: z.number(), text: z.string() })).optional(),
+              }),
+            )
+            .default([]),
+          links: z.array(z.object({ label: z.string(), href: z.string(), note: z.string().optional() })).optional(),
+          small: z.string().optional(),
+        }),
+      )
+      .optional(),
     /** Old Wix address, kept for redirects. */
     wixPath: z.string().optional(),
   }),

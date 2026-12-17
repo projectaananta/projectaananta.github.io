@@ -1,0 +1,199 @@
+---
+/**
+ * The progress rail: a fixed line on the right with a tick for each chapter.
+ * It fills as you read, lights the chapter you're in, and each tick jumps to
+ * its chapter. On a phone it becomes a bar along the bottom with the
+ * chapter's number and name. Driven by `src/scripts/pages/rail.ts`.
+ */
+interface Props {
+  items: { id: string; label: string }[];
+}
+const { items } = Astro.props;
+const pad = (n: number) => String(n).padStart(2, '0');
+---
+
+<nav class="rail" data-rail aria-label="Chapters">
+  <div class="rail__track" aria-hidden="true"><span class="rail__fill" data-rail-fill></span></div>
+  <ol role="list">
+    {items.map((item, i) => (
+      <li>
+        <a href={`#${item.id}`} data-rail-link={item.id}>
+          <span class="rail__label">{item.label}</span>
+          <span class="rail__num">{pad(i + 1)}</span>
+          <span class="rail__tick" aria-hidden="true"></span>
+        </a>
+      </li>
+    ))}
+  </ol>
+  <p class="rail__now" aria-hidden="true">
+    <span data-rail-now-num>01</span><span class="rail__sep">/</span><span>{pad(items.length)}</span>
+    <strong data-rail-now-label>{items[0]?.label}</strong>
+  </p>
+</nav>
+
+<style>
+  .rail {
+    position: fixed;
+    z-index: 40;
+    right: clamp(0.6rem, 1.4vw, 1.6rem);
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .rail__track {
+    position: absolute;
+    right: 0.32rem;
+    top: 0.55rem;
+    bottom: 0.55rem;
+    width: 1px;
+    background: rgba(233, 255, 251, 0.18);
+  }
+
+  .rail__fill {
+    position: absolute;
+    inset: 0;
+    background: #8fd3cb;
+    transform-origin: top;
+    transform: scaleY(0);
+  }
+
+  .rail ol {
+    position: relative;
+    display: grid;
+    gap: clamp(0.7rem, 2.4vh, 1.4rem);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .rail a {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.6rem;
+    padding: 0.15rem 0;
+    color: #8fa9a5;
+    text-decoration: none;
+    pointer-events: auto;
+  }
+
+  /* Labels sit to the left and only change opacity, so nothing moves on hover. */
+  .rail__label {
+    position: absolute;
+    right: 3.1rem;
+    white-space: nowrap;
+    padding: 0.2rem 0.55rem;
+    background: rgba(1, 6, 7, 0.82);
+    border: 1px solid rgba(233, 255, 251, 0.12);
+    font-size: 0.62rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #e9fffb;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+
+  .rail__num {
+    font-size: 0.6rem;
+    letter-spacing: 0.16em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rail__tick {
+    width: 0.7rem;
+    height: 0.7rem;
+    border: 1px solid rgba(233, 255, 251, 0.45);
+    background: #020809;
+    transform: rotate(45deg);
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .rail a.is-read .rail__tick {
+    background: #8fd3cb;
+    border-color: #8fd3cb;
+  }
+
+  .rail a[aria-current='true'] {
+    color: #e9fffb;
+  }
+
+  .rail a[aria-current='true'] .rail__tick {
+    background: var(--red);
+    border-color: var(--red);
+  }
+
+  .rail a:hover .rail__label,
+  .rail a:focus-visible .rail__label,
+  .rail a[aria-current='true'] .rail__label {
+    opacity: 1;
+  }
+
+  .rail a:hover .rail__tick,
+  .rail a:focus-visible .rail__tick {
+    border-color: #e9fffb;
+  }
+
+  .rail__now {
+    display: none;
+  }
+
+  /* Phone and small tablet: a bar along the bottom. */
+  @media (max-width: 63.99rem) {
+    .rail {
+      top: auto;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      transform: none;
+      padding: 0.55rem 1rem calc(0.55rem + env(safe-area-inset-bottom));
+      background: linear-gradient(0deg, rgba(1, 6, 7, 0.94), rgba(1, 6, 7, 0.8));
+      border-top: 1px solid rgba(233, 255, 251, 0.12);
+    }
+
+    .rail ol {
+      display: none;
+    }
+
+    .rail__track {
+      top: 0;
+      bottom: auto;
+      left: 0;
+      right: 0;
+      width: auto;
+      height: 2px;
+    }
+
+    .rail__fill {
+      transform-origin: left;
+      transform: scaleX(0);
+    }
+
+    .rail__now {
+      display: flex;
+      align-items: baseline;
+      gap: 0.35rem;
+      margin: 0;
+      font-size: 0.66rem;
+      letter-spacing: 0.16em;
+      color: #8fa9a5;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .rail__now [data-rail-now-num] {
+      color: var(--red);
+    }
+
+    .rail__now strong {
+      margin-left: 0.6rem;
+      font-weight: normal;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #e9fffb;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+</style>

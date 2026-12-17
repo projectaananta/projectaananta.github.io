@@ -7,6 +7,8 @@ import { render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getProjects, projectPath } from '../../lib/projects';
 import { inPublic } from '../../lib/files';
+import ChapterStudy from '../../components/ChapterStudy.astro';
+import ProgressRail from '../../components/ProgressRail.astro';
 
 export async function getStaticPaths() {
   const projects = await getProjects();
@@ -28,6 +30,12 @@ const { Content, headings } = await render(project);
 const [cover, ...gallery] = data.images;
 const shareImage = inPublic(cover.src) && /\.(jpe?g|png)$/i.test(cover.src) ? cover : undefined;
 const sections = headings.filter((h) => h.depth === 2);
+const chaptered = Boolean(data.chapters?.length);
+const railItems = [
+  { id: 'overview', label: 'Overview' },
+  ...sections.map((h) => ({ id: h.slug, label: h.text })),
+  ...(gallery.length ? [{ id: 'records', label: 'Records' }] : []),
+];
 ---
 
 <BaseLayout
@@ -37,13 +45,31 @@ const sections = headings.filter((h) => h.depth === 2);
   description={data.summary}
   image={shareImage}
 >
+  {chaptered ? (
+  <article class="entry entry--chapters">
+    <ChapterStudy data={data} position={position} total={total} />
+    <div class="wrap">
+      <nav class="entry__pager" aria-label="More entries">
+        <a href={projectPath(prev.id)} data-transition="columns">
+          <span>◀ Previous</span>
+          <strong>{prev.data.title}</strong>
+        </a>
+        <a class="entry__back" href="/work/" data-transition="columns"><kbd>Esc</kbd> Back to archive</a>
+        <a class="next" href={projectPath(next.id)} data-transition="columns">
+          <span>Next ▶</span>
+          <strong>{next.data.title}</strong>
+        </a>
+      </nav>
+    </div>
+  </article>
+  ) : (
   <article class="entry wrap">
     <p class="entry__crumb">
       <a href="/work/" data-transition="columns">Archive / Work</a>
       <span>Entry {String(position).padStart(2, '0')} of {String(total).padStart(2, '0')}</span>
     </p>
 
-    <header class="entry__head">
+    <header class="entry__head" id="overview">
       <figure class="entry__cover">
         <img src={cover.src} alt={cover.alt} decoding="async" fetchpriority="high" />
       </figure>
@@ -79,7 +105,7 @@ const sections = headings.filter((h) => h.depth === 2);
     </div>
 
     {gallery.length > 0 && (
-      <section class="entry__gallery" aria-label="Gallery">
+      <section class="entry__gallery" id="records" aria-label="Gallery">
         <p class="entry__label">Records</p>
         <ul role="list">
           {gallery.map((image, i) => (
@@ -126,12 +152,36 @@ const sections = headings.filter((h) => h.depth === 2);
         <strong>{next.data.title}</strong>
       </a>
     </nav>
+    <ProgressRail items={railItems} />
   </article>
+  )}
 </BaseLayout>
 
 <style>
   .entry {
     padding-block: var(--space-m) var(--space-l);
+  }
+
+  .entry--chapters {
+    padding-top: 0;
+  }
+
+  .entry__head,
+  .entry__gallery,
+  .entry__text :global(h2) {
+    scroll-margin-top: 5rem;
+  }
+
+  @media (max-width: 63.99rem) {
+    .entry {
+      padding-bottom: calc(var(--space-l) + 3rem);
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .entry:not(.entry--chapters) {
+      padding-right: clamp(4rem, 8vw, 9rem);
+    }
   }
 
   .entry__crumb {
