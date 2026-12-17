@@ -781,6 +781,21 @@ onPage('world', {
         const score = dist * (2.2 - along);
         if (score < bestScore) { bestScore = score; best = p; }
       }
+      if (!best && dx) {
+        // Nothing straight ahead: take anything further that way, then wrap
+        // round the world, so Left from the far west lands in the far east.
+        const shown = pins.filter((p) => !p.hidden && p !== cur);
+        const ahead = shown.filter((p) => (pinScreen(p).x - o.x) * dx > 4);
+        if (ahead.length) {
+          best = ahead.reduce((a, b) => {
+            const da = pinScreen(a), db = pinScreen(b);
+            return Math.abs(da.x - o.x) + Math.abs(da.y - o.y) * 0.5 <= Math.abs(db.x - o.x) + Math.abs(db.y - o.y) * 0.5 ? a : b;
+          });
+        } else if (shown.length) {
+          const left = (p: HTMLElement) => parseFloat(p.style.left);
+          best = shown.reduce((a, b) => ((left(a) - left(b)) * dx <= 0 ? a : b));
+        }
+      }
       if (!best) return;
       const wasOpen = !card!.hidden;
       pins.forEach((p) => p.classList.toggle('is-near', p === best));
@@ -807,7 +822,10 @@ onPage('world', {
       }
       if (t?.closest('input, textarea, select, [contenteditable]')) return;
       const sideKey = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
-      if (t?.closest('.legend, [data-card]') && e.key !== 'Escape' && !(sideKey && t.closest('[data-card-menu]'))) return;
+      // The legend list and the card's text keep their own Up and Down; Left
+      // and Right travel the map from anywhere, the card included.
+      if (t?.closest('.legend') && e.key !== 'Escape' && !sideKey) return;
+      if (t?.closest('[data-card-scroll], [data-card-body]') && !sideKey && e.key !== 'Escape') return;
       const { w, h } = size();
       const step = 90;
       const dir: Record<string, [number, number]> = {
@@ -835,6 +853,23 @@ onPage('world', {
       else if (e.key === 'Escape') back();
       else return;
       e.preventDefault();
+    });
+
+    // Coming back to this tab after following a link out (or from the
+    // back/forward cache), focus can sit on a hidden menu row or on the card's
+    // link. Hand it back to the page so the arrow keys work straight away.
+    function regainKeys() {
+      const a = document.activeElement as HTMLElement | null;
+      if (a && a !== document.body && (a.closest('[data-card]') || !a.offsetParent || a.closest('.legend'))) {
+        a.blur();
+      }
+      const lit = pins.find((p) => !p.hidden && (p.classList.contains('is-open') || p.classList.contains('is-near')));
+      if (lit && card!.hidden) lit.focus({ preventScroll: true });
+    }
+    on(window, 'pageshow', regainKeys);
+    on(window, 'focus', () => window.setTimeout(regainKeys, 0));
+    on(document as unknown as HTMLElement, 'visibilitychange', () => {
+      if (document.visibilityState === 'visible') window.setTimeout(regainKeys, 0);
     });
 
     const ro = new ResizeObserver(() => {
