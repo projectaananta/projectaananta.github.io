@@ -15,6 +15,6 @@ images:
   - { src: /work/art-of-storms/04.webp, alt: 'Art of Storms, illustration 4', wide: true }
 ---
 
-A selection of work with Chris Munoz, a collaborator of more than a decade on large-scale art projects across animation, character design and visual development.
+A selection of work with [Chris Munoz](https://www.linkedin.com/in/munozchristopher/), a collaborator of more than a decade on large-scale art projects across animation, character design and visual development.
 
 The collection explores natural power and movement, in Maya, Blender and traditional illustration.

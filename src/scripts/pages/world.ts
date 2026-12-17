@@ -390,6 +390,8 @@ onPage('world', {
       if (map.hasPointerCapture(e.pointerId)) map.releasePointerCapture(e.pointerId);
     };
     on(map, 'pointerup', (e: PointerEvent) => {
+      // Only a press that started on the map counts; presses on the card or controls are theirs.
+      if (!dragging) return;
       const wasMoved = moved;
       end(e);
       // A click on open ground closes the card; a click on a marker opens it.

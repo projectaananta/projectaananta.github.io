@@ -20,6 +20,16 @@ for (const p of places) {
   spots.set(key, spot);
 }
 
+// Markers that sit close together get their names on the outer sides so they never overlap.
+const sides = new Map<string, 'left' | 'right'>();
+const list = [...spots.values()];
+for (const a of list) {
+  for (const b of list) {
+    if (a === b) continue;
+    if (Math.abs(a.x - b.x) < 4 && Math.abs(a.y - b.y) < 3) sides.set(a.key, a.x <= b.x ? 'left' : 'right');
+  }
+}
+
 const kindOrder = Object.keys(kinds) as Kind[];
 
 // Quick jumps. Bounds are [north, west, south, east] in degrees.
@@ -59,7 +69,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
           >
             <span class="pin__mark" aria-hidden="true"><Icon name={byId.get(spot.ids[0])!.icon} size={16} /></span>
             {spot.ids.length > 1 && <span class="pin__count">{spot.ids.length}</span>}
-            <span class="pin__name">{spot.place.split(',')[0]}</span>
+            <span class="pin__name" data-side={sides.get(spot.key)}>{spot.place.split(',')[0]}</span>
           </button>
         ))}
       </div>
@@ -286,6 +296,18 @@ const byId = new Map(places.map((p) => [p.id, p]));
     text-transform: uppercase;
     color: #e9fffb;
     text-shadow: 0 0 0.4rem #020a0b, 0 0 0.4rem #020a0b;
+  }
+  .pin__name[data-side='left'],
+  .pin__name[data-side='right'] {
+    top: 50%;
+    translate: 0 -50%;
+  }
+  .pin__name[data-side='left'] {
+    left: auto;
+    right: calc(100% + 0.6rem);
+  }
+  .pin__name[data-side='right'] {
+    left: calc(100% + 0.6rem);
   }
 
   [data-kind='studio'] { --pin: #f2fffc; }
