@@ -1,6 +1,6 @@
 ---
 title: Concept Art & Character Design
-order: 11
+order: 9
 discipline: Digital Art
 year: 2018
 summary: Film concept art and a Mortal Kombat x Hip-Hop character series, made by hand in Photoshop before AI image tools existed.
