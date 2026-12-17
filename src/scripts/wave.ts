@@ -52,8 +52,11 @@ export function createWave(canvas: HTMLCanvasElement, options: WaveOptions = {})
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
     const box = canvas.getBoundingClientRect();
-    w = Math.max(1, box.width);
-    h = Math.max(1, box.height);
+    // Hidden (the World page sets display: none): keep the last size, or the
+    // canvas shrinks to a pixel and gets stretched over the screen when shown.
+    if (box.width < 2 || box.height < 2) return;
+    w = box.width;
+    h = box.height;
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -64,6 +67,9 @@ export function createWave(canvas: HTMLCanvasElement, options: WaveOptions = {})
 
   function frame(now: number) {
     const t = (now - start) / 1000;
+    // Shown again after being hidden, or resized while hidden: match the screen first.
+    const box = canvas.getBoundingClientRect();
+    if (box.width >= 2 && (Math.abs(box.width - w) > 1 || Math.abs(box.height - h) > 1)) resize();
     ctx!.clearRect(0, 0, w, h);
 
     // 1. The dot plane, rolling toward you.
