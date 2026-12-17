@@ -1,0 +1,199 @@
+---
+/**
+ * The top bar, styled like a game menu's tab strip: logo on the left, three
+ * tabs in the middle (Q and E move between them), Contact on the right.
+ */
+import { site } from '../config/site';
+import Logo from './Logo.astro';
+
+const path = Astro.url.pathname;
+const isCurrent = (href: string) => path.startsWith(href);
+---
+
+<header class="header">
+  <div class="header__inner wrap">
+    <a class="header__name" href="/" data-transition="columns" aria-label={`${site.name}, home`}>
+      <Logo class="header__logo" />
+      <span class="header__word">{site.name}</span>
+    </a>
+
+    <nav class="header__tabs" aria-label="Main">
+      <span class="header__key" aria-hidden="true">Q</span>
+      <ul role="list">
+        {site.nav.map(({ label, href }) => (
+          <li>
+            <a
+              class="header__tab"
+              href={href}
+              data-transition="columns"
+              data-tab
+              aria-current={isCurrent(href) ? 'page' : undefined}
+            >
+              {label}
+            </a>
+          </li>
+        ))}
+      </ul>
+      <span class="header__key" aria-hidden="true">E</span>
+    </nav>
+
+    <a class="header__contact" href={`mailto:${site.contact.email}`}>Contact</a>
+  </div>
+</header>
+
+<script>
+  import { navigate } from 'astro:transitions/client';
+
+  // Q and E step through the tabs, as on a game menu. Typing in a field is left alone.
+  if (!(window as Window & { __aanantaTabs?: boolean }).__aanantaTabs) {
+    (window as Window & { __aanantaTabs?: boolean }).__aanantaTabs = true;
+    window.addEventListener('keydown', (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (document.documentElement.dataset.boot === 'on') return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable]')) return;
+      const key = event.key.toLowerCase();
+      if (key !== 'q' && key !== 'e') return;
+      const tabs = [...document.querySelectorAll<HTMLAnchorElement>('[data-tab]')];
+      if (!tabs.length) return;
+      const current = tabs.findIndex((tab) => tab.getAttribute('aria-current') === 'page');
+      const step = key === 'e' ? 1 : -1;
+      const next = current === -1 ? (step === 1 ? 0 : tabs.length - 1) : (current + step + tabs.length) % tabs.length;
+      navigate(tabs[next].href);
+    });
+  }
+</script>
+
+<style>
+  .header__logo :global(.logo__mark) {
+    color: var(--red);
+  }
+
+  .header {
+    position: relative;
+    z-index: 10;
+    border-bottom: 1px solid rgba(200, 255, 247, 0.12);
+    background: linear-gradient(to bottom, rgba(2, 10, 11, 0.75), rgba(2, 10, 11, 0));
+  }
+
+  .header__inner {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: var(--space-xs);
+    padding-block: var(--space-2xs);
+  }
+
+  .header__name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-family: var(--font-display);
+    font-stretch: 125%;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+
+  .header__name :global(.header__logo) {
+    width: 2rem;
+    height: auto;
+    filter: drop-shadow(0 0 0.35rem rgba(160, 245, 233, 0.45));
+  }
+
+    .header__word {
+    display: none;
+  }
+
+  .header__tabs {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-xs);
+  }
+
+  .header__tabs ul {
+    display: flex;
+    gap: 0;
+  }
+
+  .header__tab {
+    position: relative;
+    display: inline-block;
+    padding: 0.85rem clamp(0.7rem, 2.4vw, 1.8rem);
+    font-size: 0.78rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: var(--color-muted);
+    transition: color 0.2s;
+  }
+
+  .header__tab::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: -1px;
+    width: 0;
+    height: 2px;
+    translate: -50% 0;
+    background: #e9fffb;
+    box-shadow: 0 0 0.8rem rgba(160, 245, 233, 0.8);
+    transition: width 0.25s ease;
+  }
+
+  .header__tab:hover,
+  .header__tab[aria-current='page'] {
+    color: #f2fffc;
+  }
+
+  .header__tab[aria-current='page']::after,
+  .header__tab:hover::after {
+    width: 70%;
+  }
+
+  .header__key {
+    display: none;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border: 1px solid rgba(200, 255, 247, 0.35);
+    border-radius: 0.2rem;
+    font-size: 0.65rem;
+    color: var(--color-muted);
+  }
+
+  .header__contact {
+    font-size: 0.72rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: var(--color-muted);
+  }
+
+  .header__contact:hover {
+    color: #f2fffc;
+  }
+
+  @media (min-width: 48rem) {
+    .header__word {
+      display: inline;
+    }
+
+    .header__key {
+      display: grid;
+    }
+  }
+
+  @media (max-width: 30rem) {
+    .header__contact {
+      display: none;
+    }
+
+    .header__inner {
+      grid-template-columns: auto 1fr;
+    }
+  }
+</style>

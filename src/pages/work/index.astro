@@ -1,0 +1,325 @@
+---
+/**
+ * The work index as an archive: a list of entries on the left, the picked
+ * entry's picture, summary and facts on the right. Hover or focus picks an
+ * entry; nothing moves but the panel's contents.
+ */
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getProjects, projectNumber, projectPath } from '../../lib/projects';
+
+const projects = await getProjects();
+const first = projects[0];
+---
+
+<BaseLayout
+  page="work"
+  ground="night"
+  title="Work"
+  description="Selected projects by Satveer Singh: illustration, service design, photography and visual storytelling."
+>
+  <section class="db wrap" data-db>
+    <header class="db__head">
+      <p class="db__crumb">Archive <span>/</span> Work</p>
+      <h1 class="db__title">Work</h1>
+      <p class="db__count">{projects.length} entries · 2019 to 2026</p>
+    </header>
+
+    <div class="db__grid">
+      <ol class="db__list" role="list">
+        {projects.map(({ id, data }, i) => (
+          <li>
+            <a
+              class:list={['db__item', { 'is-picked': i === 0 }]}
+              href={projectPath(id)}
+              data-transition="columns"
+              data-db-item
+              data-title={data.title}
+              data-summary={data.summary}
+              data-meta={`${data.discipline} · ${data.year}`}
+              data-role={data.role ?? ''}
+              data-image={data.images[0].src}
+              data-alt={data.images[0].alt}
+            >
+              <span class="db__num">{projectNumber(data.order)}</span>
+              <span class="db__name">{data.title}</span>
+              <span class="db__meta">{data.discipline}</span>
+              <span class="db__year">{data.year}</span>
+            </a>
+          </li>
+        ))}
+      </ol>
+
+      <aside class="db__panel" aria-live="polite">
+        <figure class="db__media">
+          <img
+            data-db-img
+            src={first.data.images[0].src}
+            alt={first.data.images[0].alt}
+            decoding="async"
+            fetchpriority="high"
+          />
+        </figure>
+        <div class="db__bar">
+          <p class="db__kind" data-db-meta>{first.data.discipline} · {first.data.year}</p>
+          <h2 class="db__entry" data-db-title>{first.data.title}</h2>
+        </div>
+        <p class="db__summary" data-db-summary>{first.data.summary}</p>
+        <p class="db__role" data-db-role hidden={!first.data.role}>
+          <span>Role</span> <em>{first.data.role}</em>
+        </p>
+        <a class="db__open" href={projectPath(first.id)} data-db-open data-transition="columns">
+          Open entry <span aria-hidden="true">→</span>
+        </a>
+      </aside>
+    </div>
+  </section>
+</BaseLayout>
+
+
+
+<style>
+  .db {
+    padding-block: var(--space-m) var(--space-l);
+  }
+
+  .db__head {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: end;
+    gap: 0.3rem 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid rgba(233, 255, 251, 0.14);
+  }
+
+  .db__crumb {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 0.66rem;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: #8fd3cb;
+  }
+
+  .db__crumb span {
+    color: var(--color-dim);
+    padding-inline: 0.3rem;
+  }
+
+  .db__title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-stretch: 125%;
+    font-size: clamp(2rem, 1.4rem + 2vw, 3.2rem);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .db__count {
+    margin: 0;
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+
+  .db__grid {
+    display: grid;
+    gap: var(--space-m);
+    padding-top: var(--space-m);
+  }
+
+  @media (min-width: 60rem) {
+    .db__grid {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+      align-items: start;
+    }
+  }
+
+  .db__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid rgba(233, 255, 251, 0.1);
+  }
+
+  .db__item {
+    position: relative;
+    display: grid;
+    grid-template-columns: 2.6rem 1fr auto;
+    grid-template-areas: 'num name year' 'num meta year';
+    gap: 0.15rem 0.8rem;
+    align-items: center;
+    padding: 0.85rem 1rem 0.85rem 1.1rem;
+    border-bottom: 1px solid rgba(233, 255, 251, 0.1);
+    text-decoration: none;
+    color: inherit;
+    transition: background-color 0.15s ease;
+  }
+
+  .db__item::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: var(--red);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+
+  .db__item:hover,
+  .db__item:focus-visible,
+  .db__item.is-picked {
+    background: rgba(143, 211, 203, 0.08);
+  }
+
+  .db__item.is-picked::before {
+    opacity: 1;
+  }
+
+  .db__num {
+    grid-area: num;
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    color: var(--color-dim);
+  }
+
+  .db__item.is-picked .db__num {
+    color: var(--red);
+  }
+
+  .db__name {
+    grid-area: name;
+    font-family: var(--font-display);
+    font-stretch: 125%;
+    font-size: 1rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .db__meta {
+    grid-area: meta;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    color: var(--color-muted);
+  }
+
+  .db__year {
+    grid-area: year;
+    font-size: 0.78rem;
+    color: var(--color-muted);
+  }
+
+  .db__panel {
+    position: relative;
+    background: linear-gradient(180deg, rgba(4, 14, 16, 0.92), rgba(1, 5, 6, 0.92));
+    border: 1px solid rgba(233, 255, 251, 0.16);
+    padding-bottom: 1.2rem;
+  }
+
+  @media (min-width: 60rem) {
+    .db__panel {
+      position: sticky;
+      top: 5rem;
+    }
+  }
+
+  .db__media {
+    margin: 0;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    background: #020809;
+  }
+
+  .db__media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .db__bar {
+    position: relative;
+    margin: -1.8rem 0 0;
+    width: 78%;
+    padding: 0.75rem 1.2rem 0.65rem;
+    background: linear-gradient(90deg, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.35));
+    border-top: 1px solid rgba(233, 255, 251, 0.14);
+    border-bottom: 1px solid rgba(233, 255, 251, 0.14);
+  }
+
+  .db__bar::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: var(--red);
+  }
+
+  .db__kind {
+    margin: 0 0 0.25rem;
+    font-size: 0.62rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #8fd3cb;
+  }
+
+  .db__entry {
+    margin: 0;
+    font-family: var(--font-display);
+    font-stretch: 125%;
+    font-size: clamp(1.1rem, 0.9rem + 0.8vw, 1.5rem);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .db__summary {
+    margin: 1rem 1.2rem 0;
+    max-width: 56ch;
+    font-size: 0.95rem;
+    line-height: 1.6;
+    color: #cfe6e3;
+  }
+
+  .db__role {
+    margin: 0.8rem 1.2rem 0;
+    font-size: 0.8rem;
+    color: var(--color-muted);
+  }
+
+  .db__role span {
+    font-size: 0.62rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--color-dim);
+    margin-right: 0.4rem;
+  }
+
+  .db__role em {
+    font-style: normal;
+    color: #e9fffb;
+  }
+
+  .db__open {
+    display: inline-flex;
+    gap: 0.5rem;
+    margin: 1.1rem 1.2rem 0;
+    padding: 0.6rem 1rem;
+    border: 1px solid rgba(233, 255, 251, 0.3);
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: #f2fffc;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .db__open:hover,
+  .db__open:focus-visible {
+    border-color: var(--red);
+    background: rgba(226, 51, 42, 0.12);
+  }
+</style>

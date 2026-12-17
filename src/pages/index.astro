@@ -1,0 +1,301 @@
+---
+/**
+ * Home: a game-style main menu. Left, the title, the menu and a timeline of
+ * years. Centre, S's weapons animation in a frame, with a panel that tells you
+ * what the menu item you're on holds. Right, three pieces of work. Below, the
+ * wall of tiles that drops in.
+ */
+import ProjectIndex from '../components/ProjectIndex.astro';
+import DropWall from '../components/DropWall.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { site } from '../config/site';
+import { websiteSchema } from '../lib/structured-data';
+import { getProjects, projectPath } from '../lib/projects';
+
+const projects = await getProjects();
+const pick = (id: string) => projects.find((p) => p.id === id);
+const cards = ['blueprint-for-justice', 'ink-and-iron', 'nanak-nivaas']
+  .map(pick)
+  .filter((p): p is NonNullable<typeof p> => Boolean(p));
+
+const menu = [
+  { label: 'World', href: '/world/', text: 'Where the work happened, on one map' },
+  { label: 'Work', href: '/work/', text: 'Six case studies, 2019 to 2026' },
+  { label: 'About', href: '/about/', text: 'Background and recognition' },
+  { label: 'Contact', href: `mailto:${site.contact.email}`, text: site.contact.email },
+];
+---
+
+<BaseLayout page="home" ground="night" schema={websiteSchema}>
+  <section class="menu wrap" aria-labelledby="menu-title" data-menu>
+    <div class="menu__left">
+      <p class="menu__era">Satveer Singh · Edmonton</p>
+      <h1 id="menu-title" class="menu__title">Project Aananta</h1>
+      <p class="menu__lead">Artist, UX researcher and creative director. Systems that scale. Stories that matter.</p>
+
+      <nav aria-label="Home menu">
+        <ul class="menu__list" role="list">
+          {menu.map(({ label, href, text }) => (
+            <li>
+              <a
+                class="menu__item"
+                href={href}
+                data-menu-item
+                data-transition={href.startsWith('/') ? 'columns' : undefined}
+              >
+                <span class="menu__label">{label}</span>
+                <span class="menu__text">{text}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </div>
+
+    <div class="menu__frame">
+      <span class="menu__corner menu__corner--tl" aria-hidden="true"></span>
+      <span class="menu__corner menu__corner--tr" aria-hidden="true"></span>
+      <span class="menu__corner menu__corner--bl" aria-hidden="true"></span>
+      <span class="menu__corner menu__corner--br" aria-hidden="true"></span>
+      <video
+        class="menu__video"
+        data-inview-video
+        preload="metadata"
+        src="/work/home/shastar.mp4"
+        poster="/work/home/shastar_poster.webp"
+        autoplay
+        muted
+        loop
+        playsinline
+        aria-label="Shastar, an animation of Sikh weapons by Satveer Singh"
+      ></video>
+    </div>
+
+    <ul class="menu__cards" role="list" aria-label="Featured work">
+      {cards.map(({ id, data }) => (
+        <li>
+          <a class="menu__card" href={projectPath(id)} data-transition="columns">
+            <img src={data.images[0].src} alt="" loading="eager" decoding="async" />
+            <span class="menu__card-text">
+              <span class="menu__card-kind">{data.discipline} · {data.year}</span>
+              <span class="menu__card-title">{data.title}</span>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+</BaseLayout>
+
+<style>
+  .home-work {
+    padding-block: var(--space-m) 0;
+  }
+
+  .home-work__title {
+    margin: 0 0 var(--space-s);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  /* Clear and steady: hover and focus change colour and a bar only, never size or position. */
+  .menu {
+    display: grid;
+    gap: var(--space-m);
+    padding-block: var(--space-s) var(--space-m);
+  }
+
+  .menu__era {
+    margin: 0 0 0.5rem;
+    font-size: 0.75rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #8fd3cb;
+  }
+
+  .menu__title {
+    margin: 0 0 0.6rem;
+    font-family: var(--font-display);
+    font-stretch: 125%;
+    font-size: clamp(2.2rem, 4.2vw, 3.8rem);
+    line-height: 1;
+    text-transform: uppercase;
+    color: #f2fffc;
+  }
+
+  .menu__lead {
+    max-width: 30ch;
+    margin: 0 0 var(--space-m);
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--color-muted);
+  }
+
+  .menu__list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid rgba(200, 255, 247, 0.14);
+  }
+
+  .menu__item {
+    position: relative;
+    display: grid;
+    gap: 0.15rem;
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid rgba(200, 255, 247, 0.14);
+    text-decoration: none;
+    color: #f2fffc;
+    transition: background-color 0.15s;
+  }
+
+  .menu__item::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: #e9fffb;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .menu__item:hover,
+  .menu__item:focus-visible {
+    background-color: rgba(160, 245, 233, 0.1);
+    outline: none;
+  }
+
+  .menu__item:hover::before,
+  .menu__item:focus-visible::before {
+    opacity: 1;
+  }
+
+  .menu__label {
+    font-size: 1.15rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .menu__text {
+    font-size: 0.85rem;
+    color: var(--color-muted);
+  }
+
+  .menu__frame {
+    position: relative;
+    justify-self: center;
+    width: min(100%, 24rem);
+    aspect-ratio: 478 / 850;
+    border: 1px solid rgba(200, 255, 247, 0.18);
+    background: #020a0b;
+  }
+
+  .menu__video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .menu__corner {
+    position: absolute;
+    z-index: 1;
+    width: 1rem;
+    height: 1rem;
+    border: 0 solid #e9fffb;
+  }
+
+  .menu__corner--tl { top: -5px; left: -5px; border-top-width: 2px; border-left-width: 2px; }
+  .menu__corner--tr { top: -5px; right: -5px; border-top-width: 2px; border-right-width: 2px; }
+  .menu__corner--bl { bottom: -5px; left: -5px; border-bottom-width: 2px; border-left-width: 2px; }
+  .menu__corner--br { bottom: -5px; right: -5px; border-bottom-width: 2px; border-right-width: 2px; }
+
+  .menu__cards {
+    display: grid;
+    gap: var(--space-s);
+    margin: 0;
+    padding: 0;
+  }
+
+  .menu__card {
+    position: relative;
+    display: block;
+    height: 100%;
+    min-height: 9rem;
+    overflow: hidden;
+    border: 1px solid rgba(200, 255, 247, 0.16);
+    text-decoration: none;
+    color: #f2fffc;
+    transition: border-color 0.15s;
+  }
+
+  .menu__card img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: brightness(0.72);
+    transition: filter 0.15s;
+  }
+
+  .menu__card:hover,
+  .menu__card:focus-visible {
+    border-color: #e9fffb;
+    outline: none;
+  }
+
+  .menu__card:hover img,
+  .menu__card:focus-visible img {
+    filter: brightness(0.9);
+  }
+
+  .menu__card-text {
+    position: absolute;
+    inset: auto 0 0 0;
+    display: grid;
+    gap: 0.15rem;
+    padding: 0.7rem 0.9rem;
+    background: linear-gradient(to top, rgba(2, 10, 11, 0.92), transparent);
+  }
+
+  .menu__card-kind {
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #8fd3cb;
+  }
+
+  .menu__card-title {
+    font-size: 1rem;
+    font-weight: 600;
+  }
+
+  @media (min-width: 64rem) {
+    /* Three columns that fill the screen under the top bar, no dead space. */
+    .menu {
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: stretch;
+      height: calc(100svh - 3.6rem);
+      min-height: 34rem;
+    }
+
+    .menu__left {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .menu__frame {
+      width: auto;
+      height: 100%;
+    }
+
+    .menu__cards {
+      grid-template-rows: repeat(3, 1fr);
+    }
+  }
+</style>

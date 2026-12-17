@@ -1,1 +1,0 @@
-import{t as e}from"./wave.DfAknJkj.js";var t=document.querySelector(`[data-wavefield]`);t&&!t.dataset.running&&(t.dataset.running=`true`,e(t,{amp:.9,horizon:.5,strength:.8}));

@@ -1,0 +1,348 @@
+---
+/** About, as an archive entry: portrait panel, profile facts, bio, records. */
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Icon from '../components/Icon.astro';
+import { site } from '../config/site';
+
+const records = [
+  {
+    icon: 'record',
+    title: 'Featured in Rolling Stone',
+    detail: 'Logo and typography work.',
+    where: 'India',
+  },
+  {
+    icon: 'trophy',
+    title: 'Digital Talent Champion',
+    detail: 'Start Alberta, for inclusive design and usability testing with IncluCity Calgary.',
+    where: 'Calgary · 2022',
+    href: 'https://startalberta.ca/2022-digital-talent-champion/',
+  },
+  {
+    icon: 'code',
+    title: 'Cybera Hackathon winner',
+    detail: 'Rural connectivity.',
+    where: 'Alberta',
+    href: 'https://www.cybera.ca/industry-hackathon-helps-solve-digital-divide-while-supporting-professional-development/',
+  },
+  {
+    icon: 'cube',
+    title: "Swedish Women's Educational Association Scholarship",
+    detail: 'Academic excellence in 3D printing.',
+    where: 'Toronto · 2018',
+    href: 'https://www.printaction.com/ryerson-gcm-holds-2018-awards-night-5356/',
+  },
+];
+---
+
+<BaseLayout
+  page="about"
+  ground="night"
+  title="About"
+  description="Satveer Singh: artist, UX researcher and creative director, working where hand illustration, digital art and cultural storytelling meet."
+>
+  <article class="entry wrap">
+    <p class="entry__crumb">
+      <a href="/">Archive</a> / About
+      <span>Profile</span>
+    </p>
+
+    <header class="entry__head about__head">
+      <figure class="about__portrait">
+        <img src="/work/about/01_satveer_portrait.webp" alt="Satveer Singh, 2023." decoding="async" fetchpriority="high" />
+      </figure>
+      <div class="about__intro">
+        <div class="entry__bar">
+          <p class="entry__kind">Artist · UX researcher · Creative director</p>
+          <h1 class="entry__title">Satveer Singh</h1>
+        </div>
+        <p class="entry__summary">
+          Working where hand illustration, digital art and cultural storytelling meet.
+        </p>
+        <dl class="about__facts">
+          <div><dt>Based in</dt><dd>Edmonton, Alberta</dd></div>
+          <div><dt>Studio</dt><dd>Project Aananta</dd></div>
+          <div><dt>Disciplines</dt><dd>Illustration, UX research, service design, direction</dd></div>
+        </dl>
+      </div>
+    </header>
+
+    <div class="about__body">
+      <section class="about__block" aria-labelledby="bio">
+        <h2 id="bio" class="entry__label">Profile</h2>
+        <p>
+          Two streams run through the work: studio work on South Asian and Sikh identity, told
+          through illustration and visual narrative, and service design for the systems people
+          depend on.
+        </p>
+      </section>
+      <section class="about__block" aria-labelledby="why">
+        <h2 id="why" class="entry__label">Why Project Aananta</h2>
+        <p>
+          Aananta is Sheshnaag, the endless serpent of Indic mythology. The name carries the spirit
+          of Chardi Kala: rising, whatever comes.
+        </p>
+      </section>
+    </div>
+
+    <section aria-labelledby="records">
+      <h2 id="records" class="entry__label">Records</h2>
+      <ul class="records" role="list">
+        {records.map((r, i) => {
+          const Tag = r.href ? 'a' : 'div';
+          return (
+            <li>
+              <Tag
+                class="record"
+                {...(r.href ? { href: r.href, target: '_blank', rel: 'noopener' } : {})}
+              >
+                <span class="record__num">{String(i + 1).padStart(2, '0')}</span>
+                <span class="record__icon"><Icon name={r.icon} /></span>
+                <span class="record__text">
+                  <strong>{r.title}</strong>
+                  <span>{r.detail}</span>
+                </span>
+                <span class="record__where">{r.where}{r.href && ' ↗'}</span>
+              </Tag>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  </article>
+</BaseLayout>
+
+<style>
+  .entry {
+    padding-block: var(--space-m) var(--space-l);
+  }
+
+  .entry__crumb {
+    display: flex;
+    gap: 0.4rem;
+    margin: 0 0 1rem;
+    font-size: 0.66rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+
+  .entry__crumb span {
+    margin-left: auto;
+  }
+
+  .entry__crumb a {
+    color: #8fd3cb;
+    text-decoration: none;
+  }
+
+  .entry__crumb a:hover {
+    color: var(--red);
+  }
+
+  .about__head {
+    display: grid;
+    background: linear-gradient(180deg, rgba(4, 14, 16, 0.92), rgba(1, 5, 6, 0.92));
+    border: 1px solid rgba(233, 255, 251, 0.16);
+  }
+
+  @media (min-width: 52rem) {
+    .about__head {
+      grid-template-columns: minmax(16rem, 2fr) 3fr;
+      align-items: end;
+    }
+  }
+
+  .about__portrait {
+    margin: 0;
+    aspect-ratio: 4 / 5;
+    max-height: 34rem;
+    overflow: hidden;
+    background: #020809;
+  }
+
+  .about__portrait img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .about__intro {
+    padding: 1.4rem 0 1.4rem;
+  }
+
+  .entry__bar {
+    position: relative;
+    padding: 0.9rem 1.4rem 0.8rem;
+    background: linear-gradient(90deg, rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0.2));
+    border-top: 1px solid rgba(233, 255, 251, 0.14);
+    border-bottom: 1px solid rgba(233, 255, 251, 0.14);
+  }
+
+  .entry__bar::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: var(--red);
+  }
+
+  .entry__kind {
+    margin: 0 0 0.3rem;
+    font-size: 0.64rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #8fd3cb;
+  }
+
+  .entry__title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-stretch: 125%;
+    font-weight: 750;
+    font-size: clamp(1.8rem, 1rem + 3vw, 3.4rem);
+    letter-spacing: 0.03em;
+    line-height: 1.05;
+    text-transform: uppercase;
+  }
+
+  .entry__summary {
+    margin: 1.1rem 1.4rem 0;
+    max-width: 52ch;
+    font-size: var(--text-lead);
+    line-height: 1.45;
+    color: #dcefec;
+  }
+
+  .about__facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 1rem;
+    margin: 1.4rem 1.4rem 0;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(233, 255, 251, 0.12);
+  }
+
+  .about__facts dt,
+  .entry__label {
+    font-size: 0.62rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--color-dim, #7f9c98);
+  }
+
+  .about__facts dd {
+    margin: 0.25rem 0 0;
+    font-size: 0.92rem;
+    color: #e9fffb;
+  }
+
+  .about__body {
+    display: grid;
+    gap: var(--space-m);
+    padding-block: var(--space-l);
+  }
+
+  @media (min-width: 52rem) {
+    .about__body {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .entry__label {
+    margin: 0 0 1rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid rgba(233, 255, 251, 0.14);
+    color: #8fd3cb;
+    font-weight: normal;
+  }
+
+  .about__block p {
+    margin: 0;
+    max-width: 58ch;
+    font-size: 1.02rem;
+    line-height: 1.7;
+    color: #d3e8e5;
+  }
+
+  .records {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .record {
+    display: grid;
+    grid-template-columns: 2.2rem 2.4rem 1fr;
+    gap: 0.9rem;
+    align-items: center;
+    padding: 0.9rem 1rem;
+    border: 1px solid rgba(233, 255, 251, 0.1);
+    border-left: 3px solid transparent;
+    background: rgba(1, 6, 7, 0.6);
+    color: inherit;
+    text-decoration: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+
+  @media (min-width: 48rem) {
+    .record {
+      grid-template-columns: 2.2rem 2.4rem 1fr auto;
+    }
+  }
+
+  a.record:hover,
+  a.record:focus-visible {
+    background: rgba(20, 60, 60, 0.45);
+    border-left-color: var(--red);
+  }
+
+  .record__num {
+    font-size: 0.7rem;
+    letter-spacing: 0.14em;
+    color: var(--color-muted);
+  }
+
+  .record__icon {
+    display: grid;
+    place-items: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    border: 1px solid rgba(143, 211, 203, 0.4);
+    color: #8fd3cb;
+  }
+
+  .record__text {
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .record__text strong {
+    font-weight: 600;
+    color: #e9fffb;
+  }
+
+  .record__text span {
+    font-size: 0.85rem;
+    color: var(--color-muted);
+  }
+
+  .record__where {
+    grid-column: 3;
+    font-size: 0.66rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #8fd3cb;
+  }
+
+  @media (min-width: 48rem) {
+    .record__where {
+      grid-column: auto;
+    }
+  }
+</style>

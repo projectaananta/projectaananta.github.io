@@ -1,0 +1,189 @@
+/**
+ * What the World map shows. Each entry is a project, award or place, with
+ * where it happened when that's known. Entries with no place (`at` missing)
+ * show in the list under "No fixed place" and open in the side card.
+ *
+ * Kinds drive the marker and the filter: studio, work, award, project.
+ */
+export type Kind = 'studio' | 'work' | 'award' | 'project';
+
+export interface Place {
+  id: string;
+  title: string;
+  kind: Kind;
+  year?: number;
+  place: string;
+  /** [latitude, longitude] */
+  at?: [number, number];
+  line: string;
+  /** A line icon from src/data/icons.ts. */
+  icon: string;
+  /** A picture for the entry panel. */
+  image?: string;
+  /** What happened there, a short paragraph or two for the entry panel. */
+  summary?: string[];
+  href?: string;
+}
+
+export const kinds: Record<Kind, { label: string }> = {
+  studio: { label: 'Studio' },
+  work: { label: 'Client work' },
+  award: { label: 'Awards' },
+  project: { label: 'Personal projects' },
+};
+
+export const places: Place[] = [
+  {
+    id: 'studio',
+    icon: 'infinity',
+    title: 'Project Aananta studio',
+    kind: 'studio',
+    place: 'Edmonton, Alberta',
+    at: [53.5461, -113.4938],
+    line: 'Home base for the illustration, research and direction work.',
+    href: '/about/',
+    image: '/work/about/01_satveer_portrait.webp',
+    summary: ["Project Aananta is run out of Edmonton. It is where the illustration, UX research and creative direction come together under one name.", "Most of the work on this map started here, from the Ink & Iron series to the Nanak Nivaas rebuild."],
+  },
+  {
+    id: 'ink-and-iron',
+    icon: 'brush',
+    title: 'Ink & Iron',
+    kind: 'project',
+    year: 2025,
+    place: 'Edmonton, Alberta',
+    at: [53.5461, -113.4938],
+    line: 'A black and white series that makes Sikh history accessible.',
+    href: '/work/ink-and-iron/',
+    image: '/work/ink-and-iron/01_nihang_rugda_lines.webp',
+    summary: ["A black and white illustration series that makes Sikh history accessible through bold, graphic storytelling.", "It draws on Bruce Timm, Jack Kirby and pulp comics to put historical stories into a modern visual language. Limited edition prints are coming."],
+  },
+  {
+    id: 'art-of-storms',
+    icon: 'bolt',
+    title: 'Art of Storms',
+    kind: 'project',
+    year: 2025,
+    place: 'Edmonton, Alberta',
+    at: [53.5461, -113.4938],
+    line: 'Illustrations of natural power and movement, with Chris Munoz.',
+    href: '/work/art-of-storms/',
+    image: '/work/art-of-storms/01_chris_splitscreen.webp',
+    summary: ["An illustration collection on natural power and movement, made with Chris Munoz, a collaborator of more than a decade.", "Built across Maya, Blender and traditional illustration."],
+  },
+  {
+    id: 'start-alberta',
+    icon: 'trophy',
+    title: 'Digital Talent Champion',
+    kind: 'award',
+    year: 2022,
+    place: 'Calgary, Alberta',
+    at: [51.0447, -114.0719],
+    line: 'Start Alberta, for inclusive design and usability testing with IncluCity Calgary.',
+    href: 'https://startalberta.ca/2022-digital-talent-champion/',
+    image: '/work/home/01_awards_portrait.webp',
+    summary: ["Named Start Alberta's 2022 Digital Talent Champion.", "The recognition was for inclusive design and usability testing with IncluCity Calgary."],
+  },
+  {
+    id: 'caltrans',
+    icon: 'road',
+    title: 'Cal-Trans',
+    kind: 'work',
+    year: 2023,
+    place: 'San Bernardino, California',
+    at: [34.1083, -117.2898],
+    line: 'A UX audit of the employee resource portal at the California Department of Transportation.',
+    href: '/work/caltrans/',
+    image: '/work/caltrans/01_caltrans_header.webp',
+    summary: ["Led the UX research and service design for an audit of the employee resource portal at the California Department of Transportation.", "The audit traced where state employees lose their way to critical information, and gave a service-level view of where to act first."],
+  },
+  {
+    id: 'swea',
+    icon: 'cube',
+    title: 'SWEA scholarship',
+    kind: 'award',
+    year: 2018,
+    place: 'Toronto, Ontario',
+    at: [43.6577, -79.3788],
+    line: 'A Swedish Women\'s Educational Association scholarship for Sweden, awarded in Toronto for academic excellence in 3D printing.',
+    href: 'https://www.printaction.com/ryerson-gcm-holds-2018-awards-night-5356/',
+    summary: ["A Swedish Women's Educational Association scholarship for study in Sweden, awarded in Toronto in 2018.", "It recognised academic excellence in 3D printing."],
+  },
+  {
+    id: 'lahore',
+    icon: 'fort',
+    title: 'Lahore, 1835',
+    kind: 'project',
+    place: 'Lahore, Punjab',
+    at: [31.5204, 74.3587],
+    line: 'A recreation of the city as it stood in 1835.',
+    summary: ["A recreation of Lahore as it stood in 1835, at the height of Maharaja Ranjit Singh's reign.", "An ongoing personal project."],
+  },
+  {
+    id: 'blueprint-for-justice',
+    icon: 'scales',
+    title: 'Blueprint for Justice',
+    kind: 'work',
+    year: 2022,
+    place: 'Los Angeles, California',
+    at: [34.0522, -118.2437],
+    line: 'A service design pathway for people who have experienced police violence.',
+    href: '/work/blueprint-for-justice/',
+    image: '/work/blueprint-for-justice/01_main.webp',
+    summary: ["A service design pathway for people who have experienced police violence to heal and seek justice.", "Built around dignity, accessibility and meaningful action, it shows how design can open routes to systemic change."],
+  },
+  {
+    id: 'nanak-nivaas',
+    icon: 'book',
+    title: 'Nanak Nivaas',
+    kind: 'work',
+    year: 2026,
+    place: 'Australia',
+    at: [-25.2744, 133.7751],
+    line: 'A full rebuild of the Gurmat learning platform, a branding guide, and an LMS on the way.',
+    href: '/work/nanak-nivaas/',
+    image: '/work/nanak-nivaas/01_banner.webp',
+    summary: ["Led the 2026 rebuild of the Nanak Nivaas Gurmat learning platform: a hand-built site on AWS, a homepage cut from 1,795 lines to 721, and donations on Stripe. It launched in September 2026.", "From the finished site came a branding guide, and the team is now exploring the right LMS for when enrolment reopens in 2027."],
+  },
+  {
+    id: 'cybera',
+    icon: 'code',
+    title: 'Cybera Hackathon',
+    kind: 'award',
+    place: 'Alberta',
+    line: 'Winner, rural connectivity.',
+    href: 'https://www.cybera.ca/industry-hackathon-helps-solve-digital-divide-while-supporting-professional-development/',
+    summary: ["Won the Cybera industry hackathon on rural connectivity.", "The challenge was closing the digital divide for rural communities."],
+  },
+  {
+    id: 'rolling-stone',
+    icon: 'record',
+    title: 'Featured in Rolling Stone',
+    kind: 'award',
+    place: 'India',
+    at: [20.5937, 78.9629],
+    line: 'Logo and typography work.',
+    summary: ["Featured in Rolling Stone India for logo and typography work."],
+  },
+  {
+    id: 'uzma',
+    icon: 'camera',
+    title: 'Uzma',
+    kind: 'project',
+    year: 2019,
+    place: 'Toronto, Ontario',
+    at: [43.6577, -79.3788],
+    line: 'Early portfolio photography of model Uzma.',
+    href: '/work/uzma/',
+    image: '/work/uzma/01_uzma_main.webp',
+    summary: ["Early portfolio photography with Uzma, who later appeared in Kardinal Offishall's videos.", "A study in form, light and the presence that carries from camera to screen."],
+  },
+];
+
+/** The map's projection, matching `public/world/land.svg`. */
+export const MAP = { W: 2000, H: 788.89, N: 84, S: -58 };
+
+export const toMap = ([lat, lon]: [number, number]) => ({
+  x: ((lon + 180) / 360) * 100,
+  y: ((MAP.N - lat) / (MAP.N - MAP.S)) * 100,
+});

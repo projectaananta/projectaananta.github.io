@@ -1,0 +1,50 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout page="404" ground="night" title="Page not found" noindex>
+  <div class="notfound wrap">
+    <p class="notfound__code" data-entrance>
+      404
+    </p>
+    <h1 class="notfound__title display" data-entrance="lines">
+      Page not found
+    </h1>
+    <div class="notfound__more" data-entrance>
+      <p class="lead">The address may be wrong, or the page may have moved.</p>
+      <a class="link eyebrow" href="/">
+        Back home
+      </a>
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  .notfound {
+    display: grid;
+    gap: var(--space-s);
+    padding-top: clamp(4rem, 2rem + 5vw, 6.5rem);
+  }
+
+  .notfound__code {
+    font-size: var(--text-label);
+    color: var(--color-muted);
+  }
+
+  .notfound__title {
+    font-size: clamp(3rem, 1rem + 9vw, 11rem);
+    line-height: 0.86;
+  }
+
+  .notfound__more {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2xs) var(--space-m);
+    margin-top: var(--space-2xs);
+  }
+
+  .notfound__more .lead {
+    color: var(--color-muted);
+  }
+</style>

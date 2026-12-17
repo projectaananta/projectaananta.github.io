@@ -1,0 +1,235 @@
+---
+/**
+ * The home page pile: achievements and designs drop in as tiles and land in a
+ * loose scatter. Run by `src/scripts/pages/drop.ts`: they fall when the wall
+ * comes into view (after the boot intro) and can be dragged around with a mouse.
+ *
+ * Positions are % of the wall on wide screens: x, y, width, and the angle it
+ * settles at. On phones the tiles fall into a two-column grid instead.
+ */
+type Tile =
+  | { kind: 'image'; src: string; alt: string; caption?: string; x: number; y: number; w: number; r: number }
+  | {
+      kind: 'note';
+      tone: 'red' | 'cream' | 'line';
+      label: string;
+      title: string;
+      body: string;
+      href?: string;
+      x: number;
+      y: number;
+      w: number;
+      r: number;
+    };
+
+const tiles: Tile[] = [
+  { kind: 'image', src: '/work/home/01_awards_portrait.webp', alt: 'Satveer with the team at the 2022 Start Alberta Tech Awards', caption: 'Start Alberta Tech Awards, 2022', x: 3, y: 6, w: 18, r: -4 },
+  { kind: 'note', tone: 'red', label: 'Press', title: 'Rolling Stone', body: 'Featured for logo and typography work.', x: 23, y: 4, w: 18, r: 3 },
+  { kind: 'image', src: '/work/home/03_akali_poster.webp', alt: 'Akali poster', x: 43, y: 3, w: 14, r: -2 },
+  { kind: 'note', tone: 'cream', label: 'Award', title: 'Digital Talent Champion', body: 'Start Alberta, 2022. Inclusive design and usability testing with IncluCity Calgary.', href: 'https://startalberta.ca/2022-digital-talent-champion/', x: 59, y: 5, w: 21, r: 4 },
+  { kind: 'image', src: '/work/ink-and-iron/01_nihang_rugda_lines.webp', alt: 'Ink & Iron: Nihang line art', x: 82, y: 3, w: 15, r: 5 },
+  { kind: 'image', src: '/work/home/02_jusreign.webp', alt: 'Jus Reign on the Late Bloomer dialogue scene: Incredible', x: 24, y: 36, w: 13, r: -5 },
+  { kind: 'image', src: '/work/blueprint-for-justice/01_main.webp', alt: 'Blueprint for Justice', caption: 'Blueprint for Justice', x: 40, y: 50, w: 23, r: 2 },
+  { kind: 'note', tone: 'line', label: 'Win', title: 'Cybera Hackathon', body: 'Winner, rural connectivity.', href: 'https://www.cybera.ca/industry-hackathon-helps-solve-digital-divide-while-supporting-professional-development/', x: 65, y: 40, w: 17, r: -3 },
+  { kind: 'note', tone: 'cream', label: 'Scholarship', title: 'SWEA', body: 'Academic excellence in 3D printing.', href: 'https://www.printaction.com/ryerson-gcm-holds-2018-awards-night-5356/', x: 83, y: 46, w: 14, r: 6 },
+  { kind: 'image', src: '/work/nanak-nivaas/01_banner.webp', alt: 'Nanak Nivaas', caption: 'Nanak Nivaas, 2026', x: 4, y: 64, w: 17, r: 3 },
+];
+---
+
+<section class="wall wrap" aria-labelledby="wall-title" data-wall>
+  <div class="wall__head">
+    <h2 id="wall-title" class="eyebrow" data-entrance>On the record</h2>
+    <div class="wall__actions">
+      <p class="wall__hint eyebrow">Drag the tiles</p>
+    </div>
+  </div>
+
+  <ul class="wall__stage" role="list" data-wall-stage>
+    {tiles.map((tile) => (
+      <li
+        class:list={['tile', `tile--${tile.kind}`, tile.kind === 'note' && `tile--${tile.tone}`]}
+        style={`--x:${tile.x}%;--y:${tile.y}%;--w:${tile.w}%;--r:${tile.r}deg`}
+        data-tile
+        data-r={tile.r}
+      >
+        {tile.kind === 'image' ? (
+          <figure>
+            <img src={tile.src} alt={tile.alt} loading="lazy" decoding="async" draggable="false" />
+            {tile.caption && <figcaption>{tile.caption}</figcaption>}
+          </figure>
+        ) : (
+          <div class="tile__note">
+            <p class="tile__label">{tile.label}</p>
+            <p class="tile__title">{tile.title}</p>
+            <p class="tile__body">{tile.body}</p>
+            {tile.href && (
+              <a class="tile__link" href={tile.href} target="_blank" rel="noopener">
+                Read more
+              </a>
+            )}
+          </div>
+        )}
+      </li>
+    ))}
+  </ul>
+</section>
+
+<style>
+  .wall {
+    padding-top: var(--space-m);
+  }
+
+  .wall__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-s);
+    margin-bottom: var(--space-s);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .wall__actions {
+    display: flex;
+    gap: var(--space-s);
+    align-items: baseline;
+  }
+
+  .wall__hint {
+    display: none;
+    color: var(--color-muted);
+  }
+
+  .wall__again {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-accent);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+  }
+
+  .wall__stage {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-s);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .tile {
+    position: relative;
+    rotate: calc(var(--r) * 0.4);
+    will-change: transform;
+  }
+
+  .tile figure {
+    margin: 0;
+    padding: 0.45rem 0.45rem 0.6rem;
+    background: var(--white, #f6f1e7);
+    box-shadow: 0 1.2rem 2.4rem -1rem rgb(0 0 0 / 0.55);
+  }
+
+  .tile img {
+    display: block;
+    width: 100%;
+    height: auto;
+    pointer-events: none;
+  }
+
+  .tile figcaption {
+    padding-top: 0.45rem;
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #3a3632;
+  }
+
+  .tile__note {
+    display: grid;
+    gap: 0.4rem;
+    padding: 1rem 1.1rem 1.2rem;
+    box-shadow: 0 1.2rem 2.4rem -1rem rgb(0 0 0 / 0.55);
+  }
+
+  .tile--red .tile__note {
+    background: var(--red);
+    color: #fff8f5;
+  }
+
+  .tile--cream .tile__note {
+    background: #f6f1e7;
+    color: #0b0a09;
+  }
+
+  .tile--line .tile__note {
+    border: 1px solid currentColor;
+    background: var(--color-bg);
+  }
+
+  .tile__label {
+    font-size: 0.65rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    opacity: 0.75;
+  }
+
+  .tile__title {
+    font-family: var(--font-display);
+    font-stretch: 125%;
+    font-size: clamp(1.1rem, 0.8rem + 1vw, 1.7rem);
+    font-weight: 700;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  .tile__body {
+    font-size: 0.85rem;
+    line-height: 1.4;
+  }
+
+  .tile__link {
+    justify-self: start;
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  /* Wide screens: a loose pile, placed by the numbers above. */
+  @media (min-width: 48rem) {
+    .wall__stage {
+      display: block;
+      aspect-ratio: 16 / 10;
+      min-height: 38rem;
+    }
+
+    .tile {
+      position: absolute;
+      top: var(--y);
+      left: var(--x);
+      width: var(--w);
+      rotate: var(--r);
+    }
+
+    .tile:hover {
+      z-index: 20;
+    }
+  }
+
+  @media (min-width: 48rem) and (pointer: fine) {
+    .wall__hint {
+      display: block;
+    }
+
+    .tile {
+      cursor: grab;
+    }
+
+    .tile:active {
+      cursor: grabbing;
+    }
+  }
+</style>

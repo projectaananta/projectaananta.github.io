@@ -1,0 +1,778 @@
+---
+import Icon from '../components/Icon.astro';
+/**
+ * World: a dark map of where the work happened, with markers you can open, a
+ * list on the right you can filter and scroll, and control hints underneath.
+ * Places and entries live in `src/data/places.ts`.
+ */
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { places, kinds, toMap, type Kind } from '../data/places';
+
+// One marker per location; each holds every entry made there.
+const spots = new Map<string, { key: string; place: string; x: number; y: number; ids: string[]; kinds: Kind[] }>();
+for (const p of places) {
+  if (!p.at) continue;
+  const key = p.at.join(',');
+  const { x, y } = toMap(p.at);
+  const spot = spots.get(key) ?? { key, place: p.place, x, y, ids: [], kinds: [] };
+  spot.ids.push(p.id);
+  if (!spot.kinds.includes(p.kind)) spot.kinds.push(p.kind);
+  spots.set(key, spot);
+}
+
+const kindOrder = Object.keys(kinds) as Kind[];
+
+// Quick jumps. Bounds are [north, west, south, east] in degrees.
+const regions = [
+  { id: 'all', label: 'All' },
+  { id: 'canada', label: 'Canada', box: [57, -125, 41, -72] },
+  { id: 'usa', label: 'United States', box: [45, -126, 30, -110] },
+  { id: 'asia', label: 'South Asia', box: [37, 64, 6, 92] },
+  { id: 'australia', label: 'Australia', box: [-9, 110, -44, 156] },
+];
+const placed = places.filter((p) => p.at);
+const unplaced = places.filter((p) => !p.at);
+const byId = new Map(places.map((p) => [p.id, p]));
+---
+
+<BaseLayout
+  page="world"
+  ground="night"
+  title="World"
+  description="Where Satveer Singh's work happened: studio, client work, awards and personal projects on one map."
+>
+  <section class="world" aria-labelledby="world-title" data-world data-regions={JSON.stringify(regions)}>
+    <h1 id="world-title" class="visually-hidden">World</h1>
+
+    <div class="world__map" data-map tabindex="0" aria-label="Map. Drag to move, scroll or press plus and minus to zoom.">
+      <div class="world__layer" data-layer>
+        <img class="world__land" src="/world/land.svg" alt="" draggable="false" />
+        {[...spots.values()].map((spot) => (
+          <button
+            class="pin"
+            type="button"
+            style={`left: ${spot.x}%; top: ${spot.y}%`}
+            data-pin={spot.key}
+            data-kinds={spot.kinds.join(' ')}
+            data-kind={spot.kinds[0]}
+            aria-label={`${spot.place}: ${spot.ids.length} ${spot.ids.length === 1 ? 'entry' : 'entries'}`}
+          >
+            <span class="pin__mark" aria-hidden="true"><Icon name={byId.get(spot.ids[0])!.icon} size={16} /></span>
+            {spot.ids.length > 1 && <span class="pin__count">{spot.ids.length}</span>}
+            <span class="pin__name">{spot.place.split(',')[0]}</span>
+          </button>
+        ))}
+      </div>
+
+
+      <div class="card" data-card hidden role="dialog" aria-labelledby="card-title">
+        <figure class="card__media" data-card-media>
+          <span class="card__icon" data-card-icon aria-hidden="true"></span>
+          <img data-card-img alt="" decoding="async" />
+        </figure>
+        <div class="card__bar">
+          <p class="card__place" data-card-place></p>
+          <h3 class="card__title" id="card-title" data-card-title></h3>
+        </div>
+        <p class="card__kind" data-card-kind></p>
+        <div class="card__body" data-card-body tabindex="0"></div>
+        <div class="card__scroll" data-card-scroll aria-hidden="true">
+          <button type="button" tabindex="-1" data-card-up>▲</button>
+          <button type="button" tabindex="-1" data-card-down>▼</button>
+        </div>
+        <div class="card__foot">
+          <div class="card__pager" data-card-pager hidden>
+            <button type="button" data-card-prev aria-label="Previous entry">◀</button>
+            <span data-card-count></span>
+            <button type="button" data-card-next aria-label="Next entry">▶</button>
+          </div>
+          <a class="card__link" data-card-link hidden></a>
+          <button class="card__back" type="button" data-card-close><kbd>Esc</kbd> Back</button>
+        </div>
+      </div>
+
+      <nav class="world__regions" aria-label="Jump to a region">
+        {regions.map((r, i) => (
+          <button type="button" data-region={r.id} aria-pressed={i === 0 ? 'true' : 'false'}>{r.label}</button>
+        ))}
+      </nav>
+
+      <p class="world__hint">Click a marker or pick from the list. Drag to move, scroll to zoom.</p>
+
+      <div class="world__zoom">
+        <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+        <span class="world__zoom-bar" aria-hidden="true"><i data-zoom-level></i></span>
+        <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
+        <button type="button" data-zoom="home" aria-label="Show all markers">⌂</button>
+      </div>
+    </div>
+
+    <aside class="legend" aria-label="Legend">
+      <p class="legend__title">Legend</p>
+      <ul class="legend__filters" role="list">
+        {kindOrder.map((kind) => (
+          <li>
+            <button class="legend__filter" type="button" data-filter={kind} aria-pressed="true">
+              <span class="legend__swatch" data-kind={kind} aria-hidden="true"></span>
+              {kinds[kind].label}
+              <span class="legend__eye" aria-hidden="true"></span>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <div class="legend__scroll" data-legend-scroll>
+        <p class="legend__group">On the map</p>
+        <ul class="legend__list" role="list">
+          {placed.map((p) => (
+            <li data-entry-kind={p.kind}>
+              <button class="legend__entry" type="button" data-entry={p.id} data-spot={p.at!.join(',')}>
+                <span class="legend__icon" data-kind={p.kind} aria-hidden="true"><Icon name={p.icon} size={16} /></span>
+                <span class="legend__text">
+                  <span class="legend__name">{p.title}</span>
+                  <span class="legend__meta">{p.place}{p.year ? ` · ${p.year}` : ''}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p class="legend__group">No fixed place</p>
+        <ul class="legend__list" role="list">
+          {unplaced.map((p) => (
+            <li data-entry-kind={p.kind}>
+              <button class="legend__entry" type="button" data-entry={p.id}>
+                <span class="legend__icon" data-kind={p.kind} aria-hidden="true"><Icon name={p.icon} size={16} /></span>
+                <span class="legend__text">
+                  <span class="legend__name">{p.title}</span>
+                  <span class="legend__meta">{p.place}{p.year ? ` · ${p.year}` : ''}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </aside>
+  </section>
+
+  <script type="application/json" data-places set:html={JSON.stringify(places)} />
+</BaseLayout>
+
+<style>
+  .world {
+    position: relative;
+    display: grid;
+    grid-template-rows: minmax(60svh, 1fr) auto;
+    min-height: calc(100svh - 3.5rem);
+  }
+
+  .world__map {
+    position: relative;
+    background: radial-gradient(ellipse 80% 70% at 50% 45%, #0d3340, #061a20 70%, #03100f);
+    overflow: hidden;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    outline: none;
+  }
+
+  .world__map:active {
+    cursor: grabbing;
+  }
+
+  .world__map:focus-visible {
+    box-shadow: inset 0 0 0 1px rgba(233, 255, 251, 0.6);
+  }
+
+  .world__layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    aspect-ratio: 2000 / 788.89;
+    transform-origin: 0 0;
+  }
+
+  .world__land {
+    display: block;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+
+
+
+  /* Markers keep their size as the map zooms. */
+  .pin {
+    position: absolute;
+    display: grid;
+    place-items: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #f2fffc;
+    cursor: pointer;
+    transform: translate(-50%, -50%);
+  }
+
+  .pin[hidden] {
+    display: none;
+  }
+
+  .pin__mark {
+    display: grid;
+    place-items: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    border: 1.5px solid var(--pin, #8fd3cb);
+    border-radius: 50%;
+    background: rgba(2, 10, 11, 0.88);
+    color: var(--pin, #8fd3cb);
+    box-shadow: 0 0 0.9rem color-mix(in srgb, var(--pin, #8fd3cb) 55%, transparent);
+  }
+
+
+  /* Red corner brackets mark the open or hovered marker. */
+  .pin::after {
+    content: '';
+    position: absolute;
+    inset: 0.15rem;
+    opacity: 0;
+    background:
+      linear-gradient(var(--red), var(--red)) 0 0 / 0.55rem 2px,
+      linear-gradient(var(--red), var(--red)) 0 0 / 2px 0.55rem,
+      linear-gradient(var(--red), var(--red)) 100% 0 / 0.55rem 2px,
+      linear-gradient(var(--red), var(--red)) 100% 0 / 2px 0.55rem,
+      linear-gradient(var(--red), var(--red)) 0 100% / 0.55rem 2px,
+      linear-gradient(var(--red), var(--red)) 0 100% / 2px 0.55rem,
+      linear-gradient(var(--red), var(--red)) 100% 100% / 0.55rem 2px,
+      linear-gradient(var(--red), var(--red)) 100% 100% / 2px 0.55rem;
+    background-repeat: no-repeat;
+    transition: opacity 0.15s;
+  }
+
+  .pin:hover::after,
+  .pin.is-open::after,
+  .pin:focus-visible::after {
+    opacity: 1;
+  }
+
+  .pin:focus-visible {
+    outline: none;
+  }
+
+  .pin__count {
+    position: absolute;
+    top: -0.45rem;
+    right: -0.55rem;
+    min-width: 1rem;
+    padding: 0 0.2rem;
+    border-radius: 0.5rem;
+    background: #020a0b;
+    border: 1px solid rgba(233, 255, 251, 0.6);
+    font-size: 0.55rem;
+    line-height: 0.95rem;
+  }
+
+  .pin__name {
+    position: absolute;
+    top: 2.5rem;
+    left: 50%;
+    translate: -50% 0;
+    white-space: nowrap;
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #e9fffb;
+    text-shadow: 0 0 0.4rem #020a0b, 0 0 0.4rem #020a0b;
+  }
+
+  [data-kind='studio'] { --pin: #f2fffc; }
+  [data-kind='work'] { --pin: #4fd1c1; }
+  [data-kind='award'] { --pin: #e8c36a; }
+  [data-kind='project'] { --pin: #9fb8ff; }
+
+  .card {
+    position: absolute;
+    z-index: 3;
+    width: min(27rem, calc(100% - 1.5rem));
+    padding: 0 0 0.9rem;
+    background: linear-gradient(180deg, rgba(4, 14, 16, 0.96), rgba(1, 5, 6, 0.96));
+    border: 1px solid rgba(233, 255, 251, 0.18);
+    box-shadow: 0 1.2rem 3rem rgba(0, 0, 0, 0.6);
+    cursor: auto;
+  }
+
+  .card__media {
+    position: relative;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    width: 100%;
+    aspect-ratio: 16 / 8;
+    overflow: hidden;
+    color: var(--pin, #8fd3cb);
+    border-bottom: 1px solid rgba(233, 255, 251, 0.18);
+    background:
+      repeating-linear-gradient(135deg, rgba(143, 211, 203, 0.06) 0 1px, transparent 1px 14px),
+      radial-gradient(circle at 50% 45%, rgba(40, 110, 105, 0.35), rgba(2, 10, 11, 0.95) 70%);
+  }
+
+  .card__icon {
+    display: grid;
+    place-items: center;
+    width: 5.2rem;
+    height: 5.2rem;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+    box-shadow: 0 0 1.6rem color-mix(in srgb, currentColor 40%, transparent);
+  }
+
+  .card__media img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .card__media img[hidden] {
+    display: none;
+  }
+
+  .card__bar {
+    position: relative;
+    padding: 0.7rem 1.1rem 0.6rem;
+    background: linear-gradient(90deg, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.25));
+    border-top: 1px solid rgba(233, 255, 251, 0.12);
+    border-bottom: 1px solid rgba(233, 255, 251, 0.12);
+  }
+
+  .card__media + .card__bar {
+    margin-top: -1.6rem;
+    width: 78%;
+  }
+
+  .card__bar::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 3px;
+    height: 100%;
+    background: var(--red);
+  }
+
+  .card__place {
+    margin: 0 0 0.25rem;
+    font-size: 0.6rem;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: #8fd3cb;
+  }
+
+  .card__title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-stretch: 125%;
+    font-size: 1rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #f2fffc;
+  }
+
+  .card__kind {
+    margin: 0.8rem 1.1rem 0.4rem;
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+
+  .card__body {
+    max-height: 8.5rem;
+    overflow-y: auto;
+    margin: 0 2.2rem 0 1.1rem;
+    padding-right: 0.4rem;
+    scrollbar-width: none;
+    outline: none;
+  }
+
+  .card__body::-webkit-scrollbar { display: none; }
+
+  .card__body :global(p) {
+    margin: 0 0 0.7rem;
+    font-size: 0.86rem;
+    line-height: 1.55;
+    color: #cfe6e3;
+  }
+
+  .card__body :global(p:last-child) { margin-bottom: 0; }
+
+  .card__scroll {
+    position: absolute;
+    right: 0.7rem;
+    bottom: 3.2rem;
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .card__scroll[hidden] { display: none; }
+
+  .card__scroll button {
+    padding: 0.1rem 0.3rem;
+    border: 0;
+    background: none;
+    color: #e9fffb;
+    font-size: 0.6rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .card__scroll button:disabled { opacity: 0.25; cursor: default; }
+
+  .card__foot {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    margin: 0.9rem 1.1rem 0;
+    padding-top: 0.7rem;
+    border-top: 1px solid rgba(233, 255, 251, 0.12);
+  }
+
+  .card__pager {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.66rem;
+    letter-spacing: 0.12em;
+    color: #8fd3cb;
+  }
+
+  .card__pager[hidden], .card__link[hidden] { display: none; }
+
+  .card__pager button {
+    padding: 0.2rem 0.35rem;
+    border: 1px solid rgba(233, 255, 251, 0.25);
+    background: none;
+    color: #e9fffb;
+    font-size: 0.55rem;
+    cursor: pointer;
+  }
+
+  .card__pager button:hover { border-color: var(--red); }
+
+  .card__link {
+    font-size: 0.64rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #f2fffc;
+  }
+
+  .card__link:hover { color: var(--red); }
+
+  .card__back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-left: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #e9fffb;
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    cursor: pointer;
+  }
+
+  .card__back kbd {
+    padding: 0.15rem 0.35rem;
+    border-radius: 0.2rem;
+    background: #e9fffb;
+    color: #020809;
+    font: inherit;
+    font-size: 0.58rem;
+  }
+
+  .card__back:hover kbd { background: var(--red); color: #fff8f5; }
+
+
+
+
+
+
+  .world__regions {
+    position: absolute;
+    z-index: 2;
+    top: 1rem;
+    left: 1rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .world__regions button {
+    padding: 0.55rem 0.9rem;
+    border: 1px solid rgba(233, 255, 251, 0.25);
+    background: rgba(1, 5, 6, 0.85);
+    color: #e9fffb;
+    font: inherit;
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
+  }
+
+  .world__regions button:hover,
+  .world__regions button:focus-visible {
+    background: rgba(160, 245, 233, 0.14);
+    outline: none;
+  }
+
+  .world__regions button[aria-pressed='true'] {
+    border-color: var(--red);
+    box-shadow: inset 3px 0 0 var(--red);
+  }
+
+  .world__hint {
+    position: absolute;
+    z-index: 2;
+    left: 1rem;
+    bottom: 1rem;
+    margin: 0;
+    padding: 0.45rem 0.75rem;
+    background: rgba(1, 5, 6, 0.8);
+    font-size: 0.8rem;
+    color: #cdeee9;
+    pointer-events: none;
+  }
+
+  .world__zoom {
+    position: absolute;
+    left: var(--space-m);
+    bottom: var(--space-l);
+    display: grid;
+    justify-items: center;
+    gap: 0.35rem;
+  }
+
+  .world__zoom button {
+    width: 1.8rem;
+    height: 1.8rem;
+    border: 1px solid rgba(233, 255, 251, 0.3);
+    background: rgba(1, 5, 6, 0.8);
+    color: #f2fffc;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .world__zoom button:hover {
+    border-color: #e9fffb;
+  }
+
+  .world__zoom-bar {
+    position: relative;
+    width: 2px;
+    height: 4.5rem;
+    background: rgba(233, 255, 251, 0.2);
+  }
+
+  .world__zoom-bar i {
+    position: absolute;
+    left: -3px;
+    width: 8px;
+    height: 8px;
+    rotate: 45deg;
+    background: #e9fffb;
+    bottom: var(--z, 0%);
+    translate: 0 50%;
+  }
+
+  .legend {
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    gap: 0.6rem;
+    padding: var(--space-s) var(--space-s) var(--space-m);
+    background: rgba(1, 6, 7, 0.88);
+    border-top: 1px solid rgba(233, 255, 251, 0.14);
+  }
+
+  .legend__title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-stretch: 125%;
+    font-size: 0.85rem;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: #f2fffc;
+  }
+
+  .legend__filters {
+    display: grid;
+    gap: 0.15rem;
+    margin: 0;
+    padding: 0 0 0.6rem;
+    border-bottom: 1px solid rgba(233, 255, 251, 0.12);
+  }
+
+  .legend__filter,
+  .legend__entry {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    width: 100%;
+    padding: 0.45rem 0.5rem;
+    border: 0;
+    background: none;
+    color: #e3f6f3;
+    font: inherit;
+    font-size: 0.78rem;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .legend__filter {
+    letter-spacing: 0.08em;
+  }
+
+  .legend__filter:hover,
+  .legend__entry:hover,
+  .legend__entry.is-picked {
+    background: rgba(160, 245, 233, 0.1);
+    box-shadow: inset 3px 0 0 var(--red);
+  }
+
+  .legend__filter[aria-pressed='false'] {
+    color: var(--color-dim);
+  }
+
+  .legend__swatch {
+    flex: none;
+    width: 0.6rem;
+    height: 0.6rem;
+    rotate: 45deg;
+    background: var(--pin);
+  }
+
+  .legend__icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 1.7rem;
+    height: 1.7rem;
+    border: 1px solid color-mix(in srgb, var(--pin) 70%, transparent);
+    border-radius: 50%;
+    color: var(--pin);
+  }
+
+  .legend__eye {
+    margin-left: auto;
+    width: 1rem;
+    height: 0.6rem;
+    border: 1.5px solid currentColor;
+    border-radius: 50% / 70%;
+    position: relative;
+  }
+
+  .legend__eye::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 0.25rem;
+    height: 0.25rem;
+    translate: -50% -50%;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .legend__filter[aria-pressed='false'] .legend__eye::before {
+    content: '';
+    position: absolute;
+    left: -0.15rem;
+    right: -0.15rem;
+    top: 50%;
+    height: 1.5px;
+    background: currentColor;
+    rotate: -30deg;
+  }
+
+  .legend__scroll {
+    max-height: 40svh;
+    overflow-y: auto;
+    padding-right: 0.5rem;
+    scrollbar-width: thin;
+    scrollbar-color: #8fd3cb rgba(233, 255, 251, 0.08);
+  }
+
+  .legend__scroll::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .legend__scroll::-webkit-scrollbar-track {
+    background: rgba(233, 255, 251, 0.08);
+  }
+
+  .legend__scroll::-webkit-scrollbar-thumb {
+    background: #8fd3cb;
+    border-radius: 0;
+  }
+
+  .legend__group {
+    margin: 0.8rem 0 0.3rem;
+    font-size: 0.6rem;
+    letter-spacing: 0.26em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+
+  .legend__list {
+    margin: 0;
+    padding: 0;
+  }
+
+  .legend__list li[hidden] {
+    display: none;
+  }
+
+  .legend__text {
+    display: grid;
+    gap: 0.1rem;
+  }
+
+  .legend__meta {
+    font-size: 0.66rem;
+    color: var(--color-muted);
+  }
+
+  @media (min-width: 56rem) {
+    .world {
+      grid-template-columns: minmax(0, 1fr) 20rem;
+      grid-template-rows: none;
+      height: calc(100svh - 3.5rem);
+    }
+
+    .legend {
+      border-top: 0;
+      border-left: 1px solid rgba(233, 255, 251, 0.14);
+    }
+
+    .legend__scroll {
+      max-height: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .world__scan,
+    .pin::before {
+      animation: none;
+    }
+  }
+
+  :global(html[data-page='world'] .wavefield) {
+    display: none;
+  }
+</style>

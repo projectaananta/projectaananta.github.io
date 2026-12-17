@@ -1,0 +1,75 @@
+---
+/**
+ * An image from `public/`, or, while that file isn't there yet, a placeholder
+ * block of the same shape that names the file to drop in. Checked at build
+ * time, so a placeholder never ships once the file is in place.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+interface Props {
+  src: string;
+  alt: string;
+  /** Width over height. */
+  ratio?: string;
+  /** For the first image on a page: load it straight away. */
+  eager?: boolean;
+  class?: string;
+}
+
+const { src, alt, ratio = '4 / 5', eager = false, class: className } = Astro.props;
+const exists = fs.existsSync(path.join(process.cwd(), 'public', src));
+const file = src.split('/').slice(-2).join('/');
+---
+
+{exists ? (
+  <img
+    class:list={['media', className]}
+    src={src}
+    alt={alt}
+    style={`aspect-ratio: ${ratio}`}
+    loading={eager ? 'eager' : 'lazy'}
+    decoding="async"
+  />
+) : (
+  <div
+    class:list={['media', 'media--placeholder', className]}
+    style={`aspect-ratio: ${ratio}`}
+    role="img"
+    aria-label={alt}
+  >
+    <span class="media__label" aria-hidden="true">
+      {file}
+    </span>
+  </div>
+)}
+
+<style>
+  .media {
+    display: block;
+    width: 100%;
+    object-fit: cover;
+  }
+
+  /* A hatched block in the page's text colour, very faint: clearly a stand-in. */
+  .media--placeholder {
+    position: relative;
+    background:
+      repeating-linear-gradient(
+        -45deg,
+        color-mix(in srgb, var(--color-text) 7%, transparent) 0 1px,
+        transparent 1px 14px
+      ),
+      color-mix(in srgb, var(--color-text) 5%, var(--color-bg));
+  }
+
+  .media__label {
+    position: absolute;
+    left: var(--space-xs);
+    bottom: var(--space-xs);
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+</style>

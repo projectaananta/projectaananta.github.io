@@ -1,0 +1,132 @@
+---
+/**
+ * The work, as a list in big type: number, title, discipline, year. On a
+ * screen with a pointer, the project's cover follows the cursor over its row
+ * (`src/scripts/pages/preview.ts`). Each link plays the ink transition.
+ */
+import { getProjects, projectNumber, projectPath } from '../lib/projects';
+import { inPublic } from '../lib/files';
+
+const projects = await getProjects();
+---
+
+<nav class="pindex" aria-label="Selected work" data-preview-list>
+  <ul role="list">
+    {projects.map(({ id, data }) => {
+      const cover = data.images[0];
+      return (
+        <li class="pindex__row" data-entrance>
+          <a
+            class="pindex__link"
+            href={projectPath(id)}
+            data-transition="columns"
+            data-preview={inPublic(cover.src) ? cover.src : ''}
+            data-preview-label={cover.src.split('/').slice(-2).join('/')}
+          >
+            <span class="pindex__num" aria-hidden="true">
+              {projectNumber(data.order)}
+            </span>
+            <span class="pindex__title display">{data.title}</span>
+            <span class="pindex__meta eyebrow">
+              {data.discipline}
+              <span aria-hidden="true"> · </span>
+              {data.year}
+            </span>
+          </a>
+        </li>
+      );
+    })}
+  </ul>
+  <div class="pindex__preview" aria-hidden="true"></div>
+</nav>
+
+<style>
+  .pindex ul {
+    border-top: 1px solid var(--color-line);
+  }
+
+  .pindex__row {
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .pindex__link {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      'num title'
+      'num meta';
+    align-items: baseline;
+    gap: 0.2rem var(--space-xs);
+    padding-block: var(--space-s);
+    text-decoration: none;
+    transition: color 0.3s;
+  }
+
+  .pindex__num {
+    grid-area: num;
+    font-size: var(--text-label);
+    color: var(--color-accent);
+  }
+
+  .pindex__title {
+    grid-area: title;
+    font-size: clamp(1.9rem, 0.6rem + 5.4vw, 6.5rem);
+    transition: transform 0.5s cubic-bezier(0.19, 1, 0.22, 1);
+  }
+
+  .pindex__meta {
+    grid-area: meta;
+    color: var(--color-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  /* Hovering one row steps the others back. */
+  @media (hover: hover) {
+    .pindex ul:has(.pindex__link:hover) .pindex__link:not(:hover, [data-chosen]) {
+      color: var(--color-dim);
+    }
+
+    .pindex__link:is(:hover, [data-chosen]) .pindex__title {
+      transform: translateX(0.12em);
+    }
+  }
+
+  @media (min-width: 60rem) {
+    .pindex__link {
+      grid-template-columns: 4rem 1fr auto;
+      grid-template-areas: 'num title meta';
+    }
+  }
+
+  /* The cover that follows the cursor: placed by the script, under the text. */
+  .pindex__preview {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 5;
+    width: clamp(14rem, 22vw, 22rem);
+    aspect-ratio: 4 / 5;
+    pointer-events: none;
+    opacity: 0;
+    background-size: cover;
+    background-position: center;
+  }
+
+  .pindex__preview[data-placeholder] {
+    background:
+      repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.1) 0 1px, transparent 1px 14px),
+      var(--red);
+  }
+
+  .pindex__preview[data-placeholder]::after {
+    content: attr(data-placeholder);
+    position: absolute;
+    left: 0.8rem;
+    bottom: 0.8rem;
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--white);
+  }
+</style>

@@ -1,0 +1,453 @@
+---
+/**
+ * The first-visit intro: a quick command-line pass (first load only), then the title screen: S's logo glowing white over the teal particle
+ * wave, his record ticking along the bottom, and "Press any key". Any key,
+ * click or tap enters the site.
+ *
+ * Plays once per browser (localStorage `aananta-boot`). `?boot` in the address
+ * plays it again. Reduced motion gets a still version. The flag is set by the
+ * inline script in `BaseLayout.astro` before anything paints.
+ */
+import Logo from './Logo.astro';
+
+const record = [
+  'Featured in Rolling Stone',
+  'Digital Talent Champion, Start Alberta 2022',
+  'Cybera Hackathon winner',
+  'SWEA scholarship, 3D printing',
+  'Nanak Nivaas rebuild, 2026',
+];
+---
+
+<div class="title" data-boot role="dialog" aria-label="Project Aananta">
+  <div class="cli" data-cli aria-hidden="true">
+    <pre class="cli__out" data-cli-out></pre>
+  </div>
+
+  <canvas class="title__wave" data-title-wave aria-hidden="true"></canvas>
+  <div class="title__glow" aria-hidden="true"></div>
+
+  <p class="title__corner title__corner--tl">Project Aananta // archive</p>
+  <p class="title__corner title__corner--tr">53.5461° N &nbsp;113.4938° W</p>
+
+  <div class="title__center">
+    <div class="title__logo">
+      <Logo class="title__logo-svg" />
+    </div>
+    <p class="title__name">Project Aananta</p>
+    <p class="title__sub">Satveer Singh · Art · Research · Direction</p>
+  </div>
+
+  <button class="title__enter" type="button" data-title-enter>
+    <span class="title__diamond" aria-hidden="true"></span>
+    Press any key
+  </button>
+
+  <ul class="title__record" role="list" aria-label="Recognition">
+    {record.map((line, i) => <li style={`--i: ${i}`}>{line}</li>)}
+  </ul>
+  <p class="title__corner title__corner--br">Systems that scale. Stories that matter.</p>
+</div>
+
+<script>
+  import { createWave } from '../scripts/wave';
+
+  const KEY = 'aananta-boot';
+  const root = document.documentElement;
+
+  function remember() {
+    try {
+      localStorage.setItem(KEY, '1');
+    } catch {
+      try {
+        sessionStorage.setItem(KEY, '1');
+      } catch {
+        /* storage blocked: it plays again next visit */
+      }
+    }
+  }
+
+  type AnantaWindow = Window & { __aanantaBooted?: boolean; __aanantaPlayIntro?: () => void };
+  const w = window as AnantaWindow;
+  w.__aanantaBooted = true;
+
+  // Plays the title screen. It looks up the screen each time, since pages swap.
+  const CLI_LINES: Array<[string, string?]> = [
+    ['> aananta --boot', 'hot'],
+    ['loading archive ................ ok', 'ok'],
+    ['record  Rolling Stone feature, India'],
+    ['record  Digital Talent Champion, Start Alberta 2022'],
+    ['record  Cybera Hackathon winner'],
+    ['record  SWEA scholarship, Sweden, 2018'],
+    ['record  Blueprint for Justice, Los Angeles'],
+    ['record  Nanak Nivaas rebuild, Australia, 2026'],
+    ['locating Satveer Singh .......... Edmonton', 'ok'],
+    ['ready.', 'ok'],
+  ];
+
+  /** Types the command-line lines, fast. Resolves when done or skipped. */
+  function runCli(screen: HTMLElement, reduced: boolean) {
+    const box = screen.querySelector<HTMLElement>('[data-cli]');
+    const out = screen.querySelector<HTMLElement>('[data-cli-out]');
+    if (!box || !out || reduced) return Promise.resolve();
+    screen.classList.add('is-cli');
+    out.textContent = '';
+    return new Promise<void>((resolve) => {
+      let i = 0;
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        window.removeEventListener('keydown', finish);
+        box.removeEventListener('click', finish);
+        box.classList.add('is-done');
+        window.setTimeout(() => {
+          screen.classList.remove('is-cli');
+          box.classList.remove('is-done');
+          resolve();
+        }, 400);
+      };
+      window.addEventListener('keydown', finish);
+      box.addEventListener('click', finish);
+      const next = () => {
+        if (finished) return;
+        if (i >= CLI_LINES.length) return void window.setTimeout(finish, 450);
+        const [text, tone] = CLI_LINES[i++];
+        const line = document.createElement('span');
+        if (tone) line.className = tone;
+        line.textContent = text + '\n';
+        out.querySelector('.caret')?.remove();
+        out.append(line);
+        const caret = document.createElement('span');
+        caret.className = 'caret';
+        out.append(caret);
+        window.setTimeout(next, i === 1 ? 380 : 170);
+      };
+      next();
+    });
+  }
+
+  function play(firstLoad = false) {
+    const screen = document.querySelector<HTMLElement>('[data-boot]');
+    if (!screen || screen.dataset.running) return;
+    screen.dataset.running = '1';
+    root.dataset.boot = 'on';
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    (firstLoad ? runCli(screen, reduced) : Promise.resolve()).then(() => showTitle(screen, reduced));
+  }
+
+  function showTitle(screen: HTMLElement, reduced: boolean) {
+    // Restart the title's entrance animations after the command line.
+    screen.querySelectorAll<HTMLElement>('.title__center, .title__logo, .title__name, .title__sub, .title__enter, .title__record li, .title__wave').forEach((el) => {
+      el.style.animation = 'none';
+      void el.offsetWidth;
+      el.style.animation = '';
+    });
+    const canvas = screen.querySelector<HTMLCanvasElement>('[data-title-wave]');
+    const stop = canvas ? createWave(canvas, { amp: 1.4, horizon: 0.58, strength: 1 }) : () => {};
+    const button = screen.querySelector<HTMLButtonElement>('[data-title-enter]');
+    let done = false;
+    let ready = false;
+
+    // Ignore presses in the first moment, so the logo gets its entrance.
+    window.setTimeout(() => (ready = true), reduced ? 0 : 900);
+    button?.focus({ preventScroll: true });
+
+    const enter = (event?: Event) => {
+      if (done || !ready) return;
+      if (event instanceof KeyboardEvent && ['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(event.key)) return;
+      done = true;
+      remember();
+      window.removeEventListener('keydown', enter);
+      screen.removeEventListener('click', enter);
+      screen.classList.add('is-leaving');
+      window.setTimeout(() => {
+        stop();
+        delete root.dataset.boot;
+        delete screen.dataset.running;
+        screen.classList.remove('is-leaving');
+        window.dispatchEvent(new CustomEvent('aananta:booted'));
+      }, reduced ? 250 : 900);
+    };
+
+    screen.addEventListener('click', enter);
+    window.addEventListener('keydown', enter);
+  }
+
+  w.__aanantaPlayIntro = play;
+  if (root.dataset.boot === 'on') play(true);
+
+  // Any "Replay intro" button on any page.
+  document.addEventListener('click', (event) => {
+    if ((event.target as HTMLElement).closest('[data-replay-intro]')) {
+      window.scrollTo({ top: 0 });
+      play(true);
+    }
+  });
+</script>
+
+<style>
+  .title {
+    display: none;
+  }
+
+  :global(html[data-boot='on']) {
+    overflow: hidden;
+  }
+
+  :global(html[data-boot='on']) .title {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    color: #f2fffc;
+    background: radial-gradient(130% 90% at 50% 60%, #0d3133 0%, #061517 55%, #020809 100%);
+    cursor: pointer;
+    font-family: var(--font-sans);
+  }
+
+  /* First load only: a quick command-line pass before the title screen. */
+  .cli {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: none;
+    padding: clamp(1.2rem, 5vw, 3rem);
+    background:
+      linear-gradient(rgba(143, 211, 203, 0.05) 1px, transparent 1px) 0 0 / 100% 2.2rem,
+      linear-gradient(90deg, rgba(143, 211, 203, 0.05) 1px, transparent 1px) 0 0 / 2.2rem 100%,
+      #020809;
+  }
+
+  .title.is-cli .cli {
+    display: block;
+  }
+
+  .title.is-cli > :not(.cli) {
+    visibility: hidden;
+  }
+
+  .cli.is-done {
+    animation: title-fade 0.4s ease reverse forwards;
+  }
+
+  .cli__out {
+    margin: 0;
+    font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+    font-size: clamp(0.72rem, 1.6vw, 0.95rem);
+    line-height: 1.7;
+    color: #bff1ea;
+    white-space: pre-wrap;
+  }
+
+  .cli__out :global(.ok) {
+    color: #8fd3cb;
+  }
+
+  .cli__out :global(.hot) {
+    color: var(--red);
+  }
+
+  .cli__out :global(.caret) {
+    display: inline-block;
+    width: 0.6em;
+    height: 1em;
+    vertical-align: -0.15em;
+    background: #bff1ea;
+    animation: title-pulse 0.8s steps(1) infinite;
+  }
+
+  .title__wave {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    animation: title-fade 1.6s ease both;
+  }
+
+  .title__glow {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    width: min(70vw, 46rem);
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    background: radial-gradient(circle, rgba(150, 240, 228, 0.22), transparent 62%);
+    pointer-events: none;
+  }
+
+  .title__center {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 0.9rem;
+    margin-top: -6vh;
+    text-align: center;
+  }
+
+  .title__logo {
+    width: clamp(7rem, 16vw, 12rem);
+    filter: drop-shadow(0 0 0.6rem rgba(200, 255, 247, 0.9)) drop-shadow(0 0 2.4rem rgba(80, 220, 205, 0.55));
+    animation: title-flicker 1.4s steps(1) both;
+  }
+
+  .title__logo :global(svg) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .title__name {
+    font-family: var(--font-display);
+    font-stretch: 125%;
+    font-size: clamp(1.4rem, 3.6vw, 2.6rem);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    animation: title-rise 1s 0.7s ease both;
+  }
+
+  .title__sub {
+    font-size: 0.72rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: #9fd6cf;
+    animation: title-rise 1s 0.9s ease both;
+  }
+
+  .title__enter {
+    position: absolute;
+    bottom: 16vh;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.7rem 1.4rem;
+    border: 1px solid rgba(200, 255, 247, 0.35);
+    background: rgba(2, 10, 11, 0.45);
+    color: inherit;
+    font: inherit;
+    font-size: 0.75rem;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    cursor: pointer;
+    animation: title-rise 0.8s 1.2s ease both, title-pulse 2.2s 2s ease-in-out infinite;
+  }
+
+  .title__enter:focus-visible {
+    outline: 1px solid #f2fffc;
+    outline-offset: 4px;
+  }
+
+  .title__diamond {
+    width: 0.55rem;
+    height: 0.55rem;
+    rotate: 45deg;
+    border: 1px solid currentColor;
+    background: rgba(200, 255, 247, 0.5);
+  }
+
+  .title__corner {
+    position: absolute;
+    margin: 0;
+    font-size: 0.64rem;
+    letter-spacing: 0.26em;
+    text-transform: uppercase;
+    color: #7fbdb5;
+    animation: title-fade 1s 1s ease both;
+  }
+
+  .title__corner--tl { top: 1.6rem; left: 1.8rem; }
+  .title__corner--tr { top: 1.6rem; right: 1.8rem; }
+  .title__corner--br { bottom: 1.6rem; right: 1.8rem; }
+
+  .title__record {
+    position: absolute;
+    bottom: 1.6rem;
+    left: 1.8rem;
+    display: grid;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0;
+    font-size: 0.64rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #a9dcd5;
+  }
+
+  .title__record li {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    animation: title-rise 0.6s calc(1.3s + var(--i) * 0.12s) ease both;
+  }
+
+  .title__record li::before {
+    content: '';
+    width: 0.9rem;
+    height: 1px;
+    background: currentColor;
+    opacity: 0.6;
+  }
+
+  .title.is-leaving {
+    animation: title-out 0.9s ease forwards;
+  }
+
+  .title.is-leaving .title__logo {
+    animation: title-zoom 0.9s ease forwards;
+  }
+
+  @media (max-width: 40rem) {
+    .title__record,
+    .title__corner--br,
+    .title__corner--tr {
+      display: none;
+    }
+  }
+
+  @keyframes title-fade {
+    from { opacity: 0; }
+  }
+
+  @keyframes title-rise {
+    from { opacity: 0; transform: translateY(0.8rem); }
+  }
+
+  @keyframes title-pulse {
+    50% { border-color: rgba(200, 255, 247, 0.8); box-shadow: 0 0 1.4rem rgba(120, 230, 215, 0.3); }
+  }
+
+  @keyframes title-flicker {
+    0% { opacity: 0; }
+    10% { opacity: 0.8; }
+    14% { opacity: 0.1; }
+    22% { opacity: 1; }
+    26% { opacity: 0.3; }
+    34% { opacity: 1; }
+    40% { opacity: 0.6; }
+    46%, 100% { opacity: 1; }
+  }
+
+  @keyframes title-zoom {
+    to { opacity: 0; }
+  }
+
+  @keyframes title-out {
+    0% { opacity: 1; }
+    30% { opacity: 1; background-color: #c8fff7; }
+    100% { opacity: 0; visibility: hidden; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .title *,
+    .title {
+      animation: none !important;
+    }
+
+    .title.is-leaving {
+      opacity: 0;
+      transition: opacity 0.25s;
+    }
+  }
+</style>
