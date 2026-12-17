@@ -56,7 +56,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
 
     <div class="world__map" data-map tabindex="0" aria-label="Map. Arrow keys jump between markers and a preview opens after a second. Enter opens a place's list, Escape steps back.">
       <div class="world__layer" data-layer>
-        <img class="world__land" src="/world/land.svg" alt="" draggable="false" />
+        <img class="world__land" src="/world/land.svg?v=2" alt="" draggable="false" />
         {[...spots.values()].map((spot) => (
           <button
             class="pin"
