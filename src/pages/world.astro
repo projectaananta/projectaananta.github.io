@@ -107,7 +107,10 @@ const byId = new Map(places.map((p) => [p.id, p]));
         ))}
       </nav>
 
-      <p class="world__hint">Click a marker or pick from the list. Drag to move, scroll to zoom.</p>
+      <p class="world__hint">
+        <span class="hint--mouse">Click a marker or pick from the list. Drag to move, scroll to zoom.</span>
+        <span class="hint--touch">Tap a marker or pick from the list below. Pinch to zoom.</span>
+      </p>
 
       <div class="world__zoom">
         <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
@@ -784,6 +787,94 @@ const byId = new Map(places.map((p) => [p.id, p]));
 
     .legend__scroll {
       max-height: none;
+    }
+  }
+
+  .hint--touch { display: none; }
+
+  @media (hover: none) {
+    .hint--mouse { display: none; }
+    .hint--touch { display: inline; }
+  }
+
+  /* Phones: controls sit in a row at the top, names show only for the open
+     marker, and the card becomes a sheet along the bottom of the map. */
+  @media (max-width: 39.99rem) {
+    .world {
+      grid-template-rows: 72svh auto;
+    }
+
+    .world__regions {
+      top: 0;
+      left: 0;
+      right: 0;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      gap: 0.3rem;
+      padding: 0.55rem 0.6rem;
+      background: linear-gradient(180deg, rgba(1, 5, 6, 0.9), rgba(1, 5, 6, 0));
+      scrollbar-width: none;
+    }
+    .world__regions::-webkit-scrollbar { display: none; }
+
+    .world__regions button {
+      flex: none;
+      padding: 0.4rem 0.65rem;
+      font-size: 0.66rem;
+    }
+
+    .pin__name {
+      display: none;
+    }
+    .pin.is-open .pin__name {
+      display: block;
+      top: 2.4rem;
+      left: 50%;
+      right: auto;
+      translate: -50% 0;
+    }
+
+    .world__zoom {
+      left: auto;
+      right: 0.6rem;
+      bottom: 0.6rem;
+      gap: 0.3rem;
+    }
+    .world__zoom-bar { display: none; }
+    .world__zoom button {
+      width: 2.4rem;
+      height: 2.4rem;
+    }
+
+    .world__hint {
+      left: 0.6rem;
+      right: 3.6rem;
+      bottom: 0.6rem;
+      font-size: 0.7rem;
+    }
+
+    .card {
+      width: 100%;
+      max-height: 62%;
+      display: flex;
+      flex-direction: column;
+      border-left: 0;
+      border-right: 0;
+      border-bottom: 0;
+    }
+    .card[hidden] { display: none; }
+    .card__media { aspect-ratio: 16 / 6; flex: none; }
+    .card__icon { width: 3.4rem; height: 3.4rem; }
+    .card__body { flex: 1 1 auto; min-height: 0; max-height: none; }
+    .card__foot { flex: none; }
+    .card {
+      background: #020a0b;
+    }
+
+    /* While the sheet is up, nothing else on the map shows through it. */
+    .world:has(.card:not([hidden])) .world__hint,
+    .world:has(.card:not([hidden])) .world__zoom {
+      display: none;
     }
   }
 

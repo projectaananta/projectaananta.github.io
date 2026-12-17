@@ -74,9 +74,13 @@ onPage('world', {
       placeCard();
     }
 
+    // Phones get the whole world across a little over two screen widths, so
+    // every marker fits on screen at the lowest zoom.
+    const narrow = () => size().w < 640;
+
     function measure() {
       const { w, h } = size();
-      base = Math.max(w, h / ratio);
+      base = narrow() ? Math.max(w, Math.min(h / ratio, w * 2.2)) : Math.max(w, h / ratio);
     }
 
     /** Screen position of a point given in map percent. */
@@ -137,7 +141,10 @@ onPage('world', {
       let left: number;
       let top: number;
       const pin = openKey ? pins.find((p) => p.dataset.pin === openKey) : null;
-      if (pin) {
+      if (narrow()) {
+        left = 0;
+        top = h - ch;
+      } else if (pin) {
         const at = toScreen(parseFloat(pin.style.left), parseFloat(pin.style.top));
         left = at.x + 22;
         top = at.y - ch / 2;
@@ -145,6 +152,11 @@ onPage('world', {
       } else {
         left = w - cw - 16;
         top = h - ch - 70;
+      }
+      if (narrow()) {
+        card!.style.left = '0px';
+        card!.style.top = `${Math.max(0, top)}px`;
+        return;
       }
       card!.style.left = `${Math.max(12, Math.min(w - cw - 12, left))}px`;
       card!.style.top = `${Math.max(12, Math.min(h - ch - 12, top))}px`;
@@ -229,8 +241,19 @@ onPage('world', {
       pins.forEach((p) => p.classList.toggle('is-open', p === pin));
       fillCard(entries, entries[0].place, pickedId);
       card!.hidden = false;
-      if (fly) flyTo({ s: Math.max(view.s, 3), cx: parseFloat(pin.style.left), cy: parseFloat(pin.style.top) });
-      else placeCard();
+      placeCard();
+      if (narrow()) {
+        // Centre the marker in the strip of map the sheet leaves open.
+        const { w, h } = size();
+        const s = Math.max(view.s, fly ? 2.4 : view.s);
+        const open = Math.max(80, h - card!.offsetHeight);
+        const px = (parseFloat(pin.style.left) / 100) * base * s;
+        const py = (parseFloat(pin.style.top) / 100) * base * ratio * s;
+        gsap.killTweensOf(view);
+        const goal = { s, x: w / 2 - px, y: open / 2 - py };
+        if (reduced) { Object.assign(view, goal); apply(); }
+        else gsap.to(view, { ...goal, duration: 0.6, ease: 'power3.out', onUpdate: apply });
+      } else if (fly) flyTo({ s: Math.max(view.s, 3), cx: parseFloat(pin.style.left), cy: parseFloat(pin.style.top) });
     }
 
     function openUnplaced(id: string) {
@@ -358,7 +381,19 @@ onPage('world', {
     let dragging = false;
     let moved = false;
     let start = { x: 0, y: 0, vx: 0, vy: 0 };
+    // Two fingers pinch to zoom.
+    const touches = new Map<number, { x: number; y: number }>();
+    let pinch = 0;
+    const spread = () => {
+      const [a, b] = [...touches.values()];
+      return { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+    };
     on(map, 'pointerdown', (e: PointerEvent) => {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2) {
+        pinch = spread().d;
+        moved = true;
+      }
       if ((e.target as HTMLElement).closest('.pin')) {
         moved = false;
       }
@@ -377,7 +412,14 @@ onPage('world', {
         const lon = Math.max(-180, Math.min(180, mx));
         coords.textContent = `${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? 'N' : 'S'} ${Math.abs(lon).toFixed(2)}° ${lon >= 0 ? 'E' : 'W'}`;
       }
-      if (!dragging) return;
+      if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2 && pinch) {
+        const now = spread();
+        zoomAt(now.d / pinch, now.mx - box.left, now.my - box.top);
+        pinch = now.d;
+        return;
+      }
+      if (!dragging || touches.size > 1) return;
       const dx = e.clientX - start.x;
       const dy = e.clientY - start.y;
       if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
@@ -386,6 +428,14 @@ onPage('world', {
       apply();
     });
     const end = (e: PointerEvent) => {
+      touches.delete(e.pointerId);
+      if (touches.size < 2) pinch = 0;
+      if (touches.size === 1) {
+        // One finger left after a pinch: carry on dragging from where it is.
+        const [t] = [...touches.values()];
+        start = { x: t.x, y: t.y, vx: view.x, vy: view.y };
+        return;
+      }
       dragging = false;
       if (map.hasPointerCapture(e.pointerId)) map.releasePointerCapture(e.pointerId);
     };
