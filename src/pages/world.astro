@@ -104,6 +104,12 @@ const byId = new Map(places.map((p) => [p.id, p]));
           <h3 class="card__title" id="card-title" data-card-title></h3>
         </div>
         <ol class="card__menu" data-card-menu hidden role="list"></ol>
+        <div class="card__peek" data-card-peek aria-hidden="true">
+          <figure class="card__peek-media"><img data-peek-img alt="" decoding="async" /></figure>
+          <p class="card__peek-kind" data-peek-kind></p>
+          <p class="card__peek-title" data-peek-title></p>
+          <p class="card__peek-line" data-peek-line></p>
+        </div>
         <p class="card__kind" data-card-kind></p>
         <div class="card__body" data-card-body tabindex="0"></div>
         <div class="card__scroll" data-card-scroll aria-hidden="true">
@@ -117,6 +123,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
             <button type="button" data-card-next aria-label="Next entry">▶</button>
           </div>
           <a class="card__link" data-card-link hidden></a>
+          <span class="card__hint" aria-hidden="true"><kbd>↑↓</kbd> Select <kbd>Enter</kbd> Open</span>
           <button class="card__back" type="button" data-card-close><kbd>Esc</kbd><span class="card__back-icon" aria-hidden="true">◀</span> Back</button>
         </div>
       </div>
@@ -547,57 +554,166 @@ const byId = new Map(places.map((p) => [p.id, p]));
   .card__menu[hidden] { display: none; }
   .card__menu {
     display: grid;
-    gap: 0.35rem;
-    margin: 0.8rem 1.1rem 0;
+    align-content: start;
+    gap: 0.15rem;
+    margin: 1rem 0 0;
     padding: 0;
     list-style: none;
   }
+  /* The list reads like a game's item column: plain words, the chosen one lit by a bar and a streak of light. */
+  .card__menu :global(.card__menu-chip) {
+    justify-self: start;
+    margin: 0 0 0.55rem 1.1rem;
+    padding: 0.2rem 0.55rem;
+    background: #e9fffb;
+    color: #020a0b;
+    font-size: 0.58rem;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
   .card__menu :global(button) {
-    display: grid;
-    grid-template-columns: auto 1fr auto;
+    position: relative;
+    display: flex;
     align-items: center;
-    gap: 0.8rem;
+    gap: 0.65rem;
     width: 100%;
-    padding: 0.6rem 0.75rem;
-    border: 1px solid rgba(233, 255, 251, 0.14);
-    border-left: 3px solid transparent;
-    background: rgba(233, 255, 251, 0.03);
-    color: #e9fffb;
-    text-align: left;
-    cursor: pointer;
-  }
-  .card__menu :global(button:hover),
-  .card__menu :global(button:focus-visible) {
-    outline: none;
-    border-color: rgba(233, 255, 251, 0.35);
-    border-left-color: var(--red);
-    background: rgba(233, 255, 251, 0.08);
-  }
-  .card__menu :global(.card__menu-icon) {
-    display: grid;
-    place-items: center;
-    width: 2.1rem;
-    height: 2.1rem;
-    border: 1.5px solid var(--pin, #8fd3cb);
-    border-radius: 50%;
-    color: var(--pin, #8fd3cb);
-  }
-  .card__menu :global(.card__menu-text) { display: grid; gap: 0.2rem; min-width: 0; }
-  .card__menu :global(.card__menu-text strong) {
+    min-height: 2.4rem;
+    padding: 0.5rem 1rem 0.5rem 1.4rem;
+    border: 0;
+    background: none;
+    color: rgba(233, 255, 251, 0.5);
     font-family: var(--font-display);
     font-stretch: 125%;
-    font-size: 0.78rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-size: 0.72rem;
     font-weight: 600;
+    letter-spacing: 0.08em;
+    text-align: left;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: color 0.15s, background-color 0.15s;
   }
-  .card__menu :global(.card__menu-text small) {
+  .card__menu :global(button::before) {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 1rem;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, #e9fffb);
+    box-shadow: 0 0 0.7rem 0.1rem rgba(233, 255, 251, 0.7);
+    transform: translateY(-50%);
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .card__menu :global(button.is-current),
+  .card__menu :global(button:focus-visible) {
+    outline: none;
+    color: #fff;
+    background: linear-gradient(90deg, rgba(233, 255, 251, 0.1), rgba(0, 0, 0, 0.55) 40%);
+  }
+  .card__menu :global(button.is-current::before),
+  .card__menu :global(button:focus-visible::before) { opacity: 1; }
+  .card__menu :global(.card__menu-dot) {
+    flex: none;
+    width: 0.45rem;
+    height: 0.45rem;
+    background: var(--pin, #8fd3cb);
+    transform: rotate(45deg);
+  }
+  .card__menu :global(.card__menu-name) { min-width: 0; }
+  .card__menu :global(.card__menu-go) {
+    margin-left: auto;
+    color: var(--red);
     font-size: 0.6rem;
+    opacity: 0;
+  }
+  .card__menu :global(button.is-current .card__menu-go) { opacity: 1; }
+
+  /* The picked entry's preview, beside the list. */
+  .card__peek { display: none; }
+  .card__hint { display: none; }
+  @media (min-width: 40rem) {
+    .card[data-mode='menu'] {
+      width: min(40rem, calc(100% - 1.5rem));
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+      grid-template-areas: 'bar bar' 'menu peek' 'foot foot';
+    }
+    .card[data-mode='menu'] .card__bar { grid-area: bar; }
+    .card[data-mode='menu'] .card__menu { grid-area: menu; }
+    .card[data-mode='menu'] .card__foot { grid-area: foot; }
+    .card[data-mode='menu'] .card__peek {
+      grid-area: peek;
+      display: grid;
+      align-content: start;
+      gap: 0.35rem;
+      margin: 1rem 1.1rem 0 0.4rem;
+      min-width: 0;
+    }
+    .card[data-mode='menu'] .card__hint {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.6rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+    }
+  }
+  .card__peek-media {
+    position: relative;
+    margin: 0 0 0.45rem;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    border: 1px solid rgba(233, 255, 251, 0.18);
+    background: #04100f;
+  }
+  .card__peek-media::before {
+    content: '';
+    position: absolute;
+    inset: -1.5rem;
+    background: var(--img, none) center / cover;
+    filter: blur(1.1rem) brightness(0.45) saturate(0.8);
+  }
+  .card__peek-media img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .card__peek-media img[hidden] { display: none; }
+  .card__peek-kind {
+    margin: 0;
+    font-size: 0.58rem;
     letter-spacing: 0.18em;
     text-transform: uppercase;
-    color: var(--color-muted);
+    color: var(--pin, #8fd3cb);
   }
-  .card__menu :global(.card__menu-go) { font-size: 0.55rem; color: #8fd3cb; }
+  .card__peek-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-stretch: 125%;
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #fff;
+  }
+  .card__peek-line {
+    margin: 0;
+    font-size: 0.78rem;
+    line-height: 1.5;
+    color: rgba(233, 255, 251, 0.72);
+  }
+  .card__hint kbd {
+    padding: 0.1rem 0.35rem;
+    border: 1px solid rgba(233, 255, 251, 0.35);
+    font-family: inherit;
+    font-size: 0.58rem;
+    color: #e9fffb;
+  }
 
   /* Desktop with a mouse: no zoom, only the button that shows everything. */
   @media (hover: hover) and (pointer: fine) and (min-width: 40rem) {
@@ -1023,12 +1139,10 @@ const byId = new Map(places.map((p) => [p.id, p]));
     .card__back { padding: 0 1rem; margin-left: auto; gap: 0.5rem; }
     .card__back kbd { display: none; }
 
-    .card__menu { margin: 0.9rem 0.8rem 1rem; gap: 0.5rem; }
+    .card__menu { margin: 0.8rem 0 0.6rem; }
     /* Pinch zooms on a phone; keep only the button that shows everything. */
     .world__zoom :is([data-zoom='in'], [data-zoom='out'], .world__zoom-bar) { display: none; }
-    .card__menu :global(button) { min-height: 4rem; padding: 0.7rem 0.8rem; }
-    .card__menu :global(.card__menu-text strong) { font-size: 0.9rem; }
-    .card__menu :global(.card__menu-text small) { font-size: 0.66rem; }
+    .card__menu :global(button) { min-height: 3.4rem; font-size: 0.82rem; }
 
     /* The list under the map: chips to filter, then one big row per place. */
     .legend { padding: 0.9rem 0.8rem 2rem; gap: 0.7rem; }

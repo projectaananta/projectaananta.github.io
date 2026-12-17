@@ -311,15 +311,22 @@ onPage('world', {
       card!.dataset.mode = 'menu';
       cardTitle.textContent = cardEntries[0].place;
       cardPlace!.textContent = `${cardEntries.length} entries here`;
+      const chip = document.createElement('li');
+      chip.className = 'card__menu-chip';
+      chip.setAttribute('aria-hidden', 'true');
+      chip.textContent = `Entries · ${cardEntries.length}`;
       cardMenu.replaceChildren(
+        chip,
         ...cardEntries.map((p, i) => {
           const li = document.createElement('li');
           const b = document.createElement('button');
           b.type = 'button';
           b.dataset.kind = p.kind;
-          b.innerHTML = `<span class="card__menu-icon" aria-hidden="true">${iconSvg(p.icon, 20)}</span><span class="card__menu-text"><strong></strong><small></small></span><span class="card__menu-go" aria-hidden="true">▶</span>`;
-          b.querySelector('strong')!.textContent = p.title;
-          b.querySelector('small')!.textContent = [kindLabel[p.kind], p.year].filter(Boolean).join(' · ');
+          b.innerHTML = `<span class="card__menu-dot" aria-hidden="true"></span><span class="card__menu-name"></span><span class="card__menu-go" aria-hidden="true">▶</span>`;
+          b.querySelector('.card__menu-name')!.textContent = p.title;
+          b.setAttribute('aria-label', [p.title, kindLabel[p.kind], p.year].filter(Boolean).join(', '));
+          b.addEventListener('pointerenter', () => peekAt(i));
+          b.addEventListener('focus', () => peekAt(i));
           b.addEventListener('click', () => {
             showEntry(i);
             q<HTMLElement>('[data-card-close]').focus({ preventScroll: true });
@@ -333,7 +340,30 @@ onPage('world', {
       cardLink.hidden = true;
       markLegend();
       requestAnimationFrame(placeCard);
+      peekAt(Math.max(0, focusAt));
       if (focusAt >= 0) menuButtons()[focusAt]?.focus({ preventScroll: true });
+    }
+    // The preview beside the list follows the row under the pointer or focus.
+    const peek = q<HTMLElement>('[data-card-peek]');
+    const peekImg = q<HTMLImageElement>('[data-peek-img]');
+    function peekAt(i: number) {
+      const p = cardEntries[i];
+      if (!p) return;
+      menuButtons().forEach((b, j) => b.classList.toggle('is-current', j === i));
+      peek.dataset.kind = p.kind;
+      q('[data-peek-kind]').textContent = [kindLabel[p.kind], p.year].filter(Boolean).join(' · ');
+      q('[data-peek-title]').textContent = p.title;
+      q('[data-peek-line]').textContent = p.line;
+      const media = peekImg.parentElement as HTMLElement;
+      if (p.image) {
+        media.style.setProperty('--img', `url("${p.image}")`);
+        peekImg.src = p.image;
+        peekImg.hidden = false;
+      } else {
+        media.style.removeProperty('--img');
+        peekImg.removeAttribute('src');
+        peekImg.hidden = true;
+      }
     }
     function fillCard(entries: Place[], placeName: string, pickedId?: string) {
       cardPlace!.textContent = placeName;
@@ -375,12 +405,18 @@ onPage('world', {
         toPanel();
         // Centre the marker in the map above the panel.
         const { w, h } = size();
-        const s = Math.max(view.s, fly ? 2.4 : view.s);
-        const open = h;
+        // Zoom in enough that any marker can sit in the middle, like a game map's focus.
+        const s = Math.min(MAX, Math.max(view.s, 2.2));
         const px = (parseFloat(pin.style.left) / 100) * base * s;
         const py = (parseFloat(pin.style.top) / 100) * base * ratio * s;
+        const bb = bounds(s);
         gsap.killTweensOf(view);
-        const goal = { s, x: w / 2 - px, y: open / 2 - py };
+        gsap.killTweensOf(zp);
+        const goal = {
+          s,
+          x: Math.min(bb.x1, Math.max(bb.x0, w / 2 - px)),
+          y: Math.min(bb.y1, Math.max(bb.y0, h / 2 - py)),
+        };
         if (reduced) { Object.assign(view, goal); apply(); }
         else gsap.to(view, { ...goal, duration: 0.6, ease: 'power3.out', onUpdate: apply });
       } else if (fly && noZoom()) {
