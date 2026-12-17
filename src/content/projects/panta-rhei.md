@@ -1,6 +1,6 @@
 ---
 title: Panta Rhei
-order: 9
+order: 12
 discipline: Print Magazine Production
 tier: academic
 year: 2019
