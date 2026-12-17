@@ -338,6 +338,21 @@ const byId = new Map(places.map((p) => [p.id, p]));
   :global(html[data-theme='light']) :is([data-kind='work'], .card__menu [data-kind='work']) { --pin: #1f6f66; }
   :global(html[data-theme='light']) :is([data-kind='award'], .card__menu [data-kind='award']) { --pin: #8a6a12; }
   :global(html[data-theme='light']) :is([data-kind='project'], .card__menu [data-kind='project']) { --pin: #3b4fa8; }
+  /* Light mode: the map stays a night screen, so it keeps the dark tokens. */
+  :global(html[data-theme='light']) .world__map {
+    --hi: #e9fffb;
+    --white: #e9fffb;
+    --soft: #d3e8e5;
+    --teal: #8fd3cb;
+    --deep: #020809;
+    --color-text: #e9fffb;
+    --color-muted: #9fbab6;
+    --color-dim: #7f9c98;
+    color: #e9fffb;
+  }
+  :global(html[data-theme='light']) .world__map :global([data-kind='work']) { --pin: #4fd1c1; }
+  :global(html[data-theme='light']) .world__map :global([data-kind='award']) { --pin: #e8c36a; }
+  :global(html[data-theme='light']) .world__map :global([data-kind='project']) { --pin: #9fb8ff; }
 
   .card {
     position: absolute;
@@ -615,7 +630,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
   .card__menu :global(button.is-current),
   .card__menu :global(button:focus-visible) {
     outline: none;
-    color: #fff;
+    color: var(--hi);
     background: linear-gradient(90deg, color-mix(in srgb, var(--hi) 10%, transparent), color-mix(in srgb, var(--deep) 55%, transparent) 40%);
   }
   .card__menu :global(button.is-current::before),
@@ -705,7 +720,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: #fff;
+    color: var(--hi);
   }
   .card__peek-line {
     margin: 0;
@@ -774,7 +789,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
     padding: 0.45rem 0.75rem;
     background: color-mix(in srgb, var(--deep) 80%, transparent);
     font-size: 0.8rem;
-    color: #cdeee9;
+    color: var(--hi);
     pointer-events: none;
   }
 
@@ -855,7 +870,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
     padding: 0.45rem 0.5rem;
     border: 0;
     background: none;
-    color: #e3f6f3;
+    color: var(--hi);
     font: inherit;
     font-size: 0.78rem;
     text-align: left;
