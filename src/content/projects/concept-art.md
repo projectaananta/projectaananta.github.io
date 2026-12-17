@@ -18,7 +18,7 @@ images:
   - { src: /work/concept-art/mk_01-raiden.webp, alt: 'Mortal Kombat x Hip-Hop: DaBaby as Raiden' }
   - { src: /work/concept-art/mk_02-scorpion.webp, alt: 'Mortal Kombat x Hip-Hop: Kendrick Lamar as Scorpion' }
   - { src: /work/concept-art/mk_03-kitana.webp, alt: 'Mortal Kombat x Hip-Hop: Megan Thee Stallion as Kitana' }
-  - { src: /work/concept-art/mk_04-sindel.webp, alt: 'Mortal Kombat x Hip-Hop: Sindel' }
+  - { src: /work/concept-art/mk_04-sindel.webp, alt: 'Mortal Kombat x Hip-Hop: Rico Nasty as Sindel' }
   - { src: /work/concept-art/mk_05-kabal-or-jax.webp, alt: 'Mortal Kombat x Hip-Hop: Stormzy as Jax' }
   - { src: /work/concept-art/mk_06-kano.webp, alt: 'Mortal Kombat x Hip-Hop: A$AP Ferg as Kano' }
 ---
@@ -27,6 +27,6 @@ images:
 
 The film pieces imagine characters ahead of their release, or ones not yet on screen. Doctor Strange carries weapons from Hindu lore. Hawkwoman draws on Ancient Egypt. The Ant-Man and the Wasp background was generated in Mandelbulb 3D to show quantum travel.
 
-Mortal Kombat x Hip-Hop pairs hip-hop artists with Mortal Kombat fighters, matching each artist's look or lyrics to a character's personality: DaBaby as Raiden, Kendrick Lamar as Scorpion, Megan Thee Stallion as Kitana, Stormzy as Jax and A$AP Ferg as Kano.
+Mortal Kombat x Hip-Hop pairs hip-hop artists with Mortal Kombat fighters, matching each artist's look or lyrics to a character's personality: DaBaby as Raiden, Kendrick Lamar as Scorpion, Megan Thee Stallion as Kitana, Rico Nasty as Sindel, Stormzy as Jax and A$AP Ferg as Kano.
 
 Fan art. All characters belong to their owners.
