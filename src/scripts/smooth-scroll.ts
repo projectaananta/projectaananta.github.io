@@ -20,7 +20,7 @@ function update() {
     lenis?.destroy();
     lenis = null;
   } else if (!lenis) {
-    lenis = new Lenis({ autoRaf: true, anchors: true });
+    lenis = new Lenis({ autoRaf: true });
     // Started during a transition, or on a first page rendered covered
     // (Interlude's `revealOnLoad`): still until the page is shown.
     if (layer && layer.dataset.state !== 'idle') lenis.stop();
@@ -46,3 +46,26 @@ document.addEventListener('interlude:idle', () => {
   sync();
   lenis?.start();
 });
+
+// In-page links (contents, chapter chips, the progress rail). Handled here in
+// the capture phase so the router and Lenis can't swallow the jump.
+document.addEventListener(
+  'click',
+  (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = (e.target as Element | null)?.closest?.<HTMLAnchorElement>('a[href^="#"]');
+    if (!a) return;
+    const id = decodeURIComponent(a.getAttribute('href')!.slice(1));
+    const target = id && document.getElementById(id);
+    if (!target) return;
+    e.preventDefault();
+    e.stopPropagation();
+    history.replaceState(history.state, '', `#${id}`);
+    const top = target.getBoundingClientRect().top + window.scrollY - 24;
+    if (lenis) lenis.scrollTo(top, { force: true });
+    else window.scrollTo({ top, behavior: motion.matches ? 'auto' : 'smooth' });
+    if (target.tabIndex < 0 && !/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) target.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
+  },
+  true,
+);
