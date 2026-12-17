@@ -24,6 +24,8 @@ const projects = defineCollection({
     ground: z.enum(['night', 'cream']).default('night'),
     /** Paths under `public/`, the first is the cover. */
     images: z.array(z.object({ src: z.string(), alt: z.string(), wide: z.boolean().optional(), poster: z.string().optional(), width: z.number().optional(), height: z.number().optional() })),
+    /** main: the headline list. earlier: the smaller Earlier work list. */
+    tier: z.enum(['main', 'earlier']).default('main'),
     /** Old Wix address, kept for redirects. */
     wixPath: z.string().optional(),
   }),

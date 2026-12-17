@@ -1,6 +1,6 @@
 ---
 title: Blueprint for Justice
-order: 1
+order: 2
 discipline: Service Design
 year: 2022
 summary: A trauma-informed platform that helps people affected by police violence find legal aid, support and a path to justice.

@@ -1,6 +1,6 @@
 ---
 title: Uzma
-order: 5
+order: 6
 discipline: Model Photography
 year: 2019
 summary: Early portfolio photography of model Uzma, studying form, light and on-screen presence.

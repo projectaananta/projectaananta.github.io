@@ -1,6 +1,6 @@
 ---
 title: Nanak Nivaas
-order: 6
+order: 7
 discipline: Service Design
 year: 2026
 summary: A full rebuild of the Nanak Nivaas Gurmat learning platform in 2026, a branding guide drawn from it, and the groundwork for a dedicated LMS.

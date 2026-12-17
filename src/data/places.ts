@@ -116,8 +116,11 @@ export const places: Place[] = [
     kind: 'project',
     place: 'Lahore, Punjab',
     at: [31.5204, 74.3587],
-    line: 'A recreation of the city as it stood in 1835.',
-    summary: ["A recreation of Lahore as it stood in 1835, at the height of Maharaja Ranjit Singh's reign.", "An ongoing personal project."],
+    year: 2026,
+    line: 'A playable recreation of the walled city as it stood in 1835.',
+    href: '/work/lahore-1835/',
+    image: '/work/lahore/00_bazaar_street.webp',
+    summary: ["A recreation of Lahore as it stood in 1835, at the height of Maharaja Ranjit Singh's reign, built as a game level.", "The Wazir Khan district is blocked out first, from a 19th-century model of the city."],
   },
   {
     id: 'blueprint-for-justice',

@@ -7,8 +7,17 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getProjects, projectNumber, projectPath } from '../../lib/projects';
 
-const projects = await getProjects();
+const all = await getProjects();
+const projects = all.filter((p) => p.data.tier === 'main');
+const earlier = all.filter((p) => p.data.tier === 'earlier');
 const first = projects[0];
+const groupOf = (d: string) =>
+  /design|research|brand/i.test(d) ? 'design' : 'art';
+const filters = [
+  { id: 'all', label: 'All' },
+  { id: 'design', label: 'Design & research' },
+  { id: 'art', label: 'Art & 3D' },
+];
 ---
 
 <BaseLayout
@@ -24,10 +33,18 @@ const first = projects[0];
       <p class="db__count">{projects.length} entries · 2019 to 2026</p>
     </header>
 
+    <div class="db__filters" role="group" aria-label="Filter the work">
+      {filters.map((f, i) => (
+        <button type="button" class="db__filter" aria-pressed={i === 0 ? 'true' : 'false'} data-db-filter={f.id}>
+          {f.label}
+        </button>
+      ))}
+    </div>
+
     <div class="db__grid">
       <ol class="db__list" role="list">
         {projects.map(({ id, data }, i) => (
-          <li>
+          <li data-group={groupOf(data.discipline)}>
             <a
               class:list={['db__item', { 'is-picked': i === 0 }]}
               href={projectPath(id)}
@@ -48,6 +65,35 @@ const first = projects[0];
           </li>
         ))}
       </ol>
+
+      {earlier.length > 0 && (
+        <div class="db__earlier">
+          <h2 class="db__sub">Earlier work</h2>
+          <ol class="db__list db__list--earlier" role="list">
+            {earlier.map(({ id, data }) => (
+              <li data-group={groupOf(data.discipline)}>
+                <a
+                  class="db__item"
+                  href={projectPath(id)}
+                  data-transition="columns"
+                  data-db-item
+                  data-title={data.title}
+                  data-summary={data.summary}
+                  data-meta={`${data.discipline} · ${data.year}`}
+                  data-role={data.role ?? ''}
+                  data-image={data.images[0].src}
+                  data-alt={data.images[0].alt}
+                >
+                  <span class="db__num">··</span>
+                  <span class="db__name">{data.title}</span>
+                  <span class="db__meta">{data.discipline}</span>
+                  <span class="db__year">{data.year}</span>
+                </a>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
 
       <aside class="db__panel" aria-live="polite">
         <figure class="db__media">
@@ -120,6 +166,61 @@ const first = projects[0];
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--color-muted);
+  }
+
+  .db__filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding-block: 1rem 0.25rem;
+  }
+
+  .db__filter {
+    padding: 0.55rem 0.9rem;
+    border: 1px solid rgba(233, 255, 251, 0.18);
+    background: rgba(4, 16, 18, 0.6);
+    color: var(--color-dim, #9fb7b3);
+    font: inherit;
+    font-size: 0.7rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+  }
+
+  .db__filter:hover,
+  .db__filter:focus-visible {
+    color: #e9fffb;
+    border-color: rgba(143, 211, 203, 0.6);
+  }
+
+  .db__filter[aria-pressed='true'] {
+    color: #e9fffb;
+    border-color: #8fd3cb;
+    box-shadow: inset 3px 0 0 var(--red, #c8281c);
+  }
+
+  .db__earlier {
+    grid-column: 1;
+    margin-top: 1.5rem;
+  }
+
+  .db__sub {
+    margin: 0 0 0.4rem;
+    font-size: 0.66rem;
+    font-weight: 500;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: #8fd3cb;
+  }
+
+  .db__list--earlier .db__name {
+    font-size: 0.92em;
+    opacity: 0.85;
+  }
+
+  li[hidden] {
+    display: none;
   }
 
   .db__grid {

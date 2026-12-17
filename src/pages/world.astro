@@ -54,7 +54,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
   <section class="world" aria-labelledby="world-title" data-world data-regions={JSON.stringify(regions)}>
     <h1 id="world-title" class="visually-hidden">World</h1>
 
-    <div class="world__map" data-map tabindex="0" aria-label="Map. Drag to move, scroll or press plus and minus to zoom.">
+    <div class="world__map" data-map tabindex="0" aria-label="Map. Arrow keys jump between markers, Enter opens one, plus and minus zoom, 0 shows everything.">
       <div class="world__layer" data-layer>
         <img class="world__land" src="/world/land.svg" alt="" draggable="false" />
         {[...spots.values()].map((spot) => (
@@ -108,8 +108,8 @@ const byId = new Map(places.map((p) => [p.id, p]));
       </nav>
 
       <p class="world__hint">
-        <span class="hint--mouse">Click a marker or pick from the list. Drag to move, scroll to zoom.</span>
-        <span class="hint--touch">Tap a marker or pick from the list below. Pinch to zoom.</span>
+        <span class="hint--mouse">Click a marker or pick from the list. Drag and scroll to explore; arrow keys jump between places.</span>
+        <span class="hint--touch">Tap a marker or pick from the list below. Pinch or double-tap to zoom.</span>
       </p>
 
       <div class="world__zoom">
@@ -204,6 +204,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
     top: 0;
     aspect-ratio: 2000 / 788.89;
     transform-origin: 0 0;
+    will-change: transform;
   }
 
   .world__land {
@@ -228,7 +229,8 @@ const byId = new Map(places.map((p) => [p.id, p]));
     background: none;
     color: #f2fffc;
     cursor: pointer;
-    transform: translate(-50%, -50%);
+    /* --k keeps markers their own size while the map scales mid-zoom. */
+    transform: translate(-50%, -50%) scale(var(--k, 1));
   }
 
   .pin[hidden] {
@@ -268,6 +270,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
   }
 
   .pin:hover::after,
+  .pin.is-near::after,
   .pin.is-open::after,
   .pin:focus-visible::after {
     opacity: 1;

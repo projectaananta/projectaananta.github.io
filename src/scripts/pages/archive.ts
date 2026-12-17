@@ -32,6 +32,28 @@ onPage('work', {
     };
 
     const ctrl = new AbortController();
+
+    // Filters: show one group, keep the panel on a visible entry.
+    const chips = [...main.querySelectorAll<HTMLButtonElement>('[data-db-filter]')];
+    chips.forEach((c) =>
+      c.addEventListener(
+        'click',
+        () => {
+          const g = c.dataset.dbFilter!;
+          chips.forEach((d) => d.setAttribute('aria-pressed', String(d === c)));
+          items.forEach((a) => {
+            const li = a.closest('li')!;
+            li.hidden = g !== 'all' && li.dataset.group !== g;
+          });
+          main.querySelectorAll<HTMLElement>('.db__earlier').forEach((box) => {
+            box.hidden = !box.querySelector('li:not([hidden])');
+          });
+          const firstShown = items.find((a) => !a.closest('li')!.hidden);
+          if (firstShown) pick(firstShown);
+        },
+        { signal: ctrl.signal },
+      ),
+    );
     items.forEach((a) => {
       a.addEventListener('pointerenter', () => pick(a), { signal: ctrl.signal });
       a.addEventListener('focus', () => pick(a), { signal: ctrl.signal });

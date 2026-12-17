@@ -56,20 +56,57 @@ onPage('world', {
 
     const size = () => ({ w: map.clientWidth, h: map.clientHeight });
 
-    function clamp() {
+    /** Where the layer's top-left may sit at scale s. */
+    function bounds(s = view.s) {
       const { w, h } = size();
-      const lw = base * view.s;
+      const lw = base * s;
       const lh = lw * ratio;
-      view.x = lw < w ? (w - lw) / 2 : Math.min(0, Math.max(w - lw, view.x));
-      view.y = lh < h ? (h - lh) / 2 : Math.min(0, Math.max(h - lh, view.y));
+      const cx = (w - lw) / 2, cy = (h - lh) / 2;
+      return {
+        x0: lw < w ? cx : w - lw, x1: lw < w ? cx : 0,
+        y0: lh < h ? cy : h - lh, y1: lh < h ? cy : 0,
+      };
+    }
+
+    function clamp() {
+      const b = bounds();
+      view.x = Math.min(b.x1, Math.max(b.x0, view.x));
+      view.y = Math.min(b.y1, Math.max(b.y0, view.y));
+    }
+
+    // Past the edge the map stretches a little and springs back, like a game map.
+    const RUB = 140;
+    const rubber = (v: number, lo: number, hi: number) =>
+      v < lo ? lo - RUB * (1 - 1 / ((lo - v) / RUB * 0.55 + 1))
+      : v > hi ? hi + RUB * (1 - 1 / ((v - hi) / RUB * 0.55 + 1))
+      : v;
+
+    let free = false;
+
+    // While moving, the layer is only translated and scaled, which the GPU
+    // does cheaply. Once the scale holds still it is redrawn at its real size
+    // so the map and labels stay sharp.
+    let drawnS = 0;
+    let commitTimer = 0;
+    function commit() {
+      drawnS = view.s;
+      layer!.style.width = `${base * view.s}px`;
+      layer!.style.setProperty('--k', '1');
+      layer!.style.transform = `translate(${view.x}px, ${view.y}px)`;
     }
 
     function apply() {
-      clamp();
-      // Size the layer itself rather than scaling it, so the map and the
-      // marker labels are drawn sharp at every zoom level.
-      layer!.style.width = `${base * view.s}px`;
-      layer!.style.transform = `translate(${view.x}px, ${view.y}px)`;
+      if (!free) clamp();
+      if (!drawnS || Math.abs(view.s - drawnS) < 1e-4) {
+        if (!drawnS) commit();
+        layer!.style.transform = `translate(${view.x}px, ${view.y}px)`;
+      } else {
+        const k = view.s / drawnS;
+        layer!.style.setProperty('--k', String(1 / k));
+        layer!.style.transform = `translate(${view.x}px, ${view.y}px) scale(${k})`;
+        window.clearTimeout(commitTimer);
+        commitTimer = window.setTimeout(commit, 140);
+      }
       if (zoomLevel) zoomLevel.style.setProperty('--z', `${((view.s - MIN) / (MAX - MIN)) * 100}%`);
       placeCard();
     }
@@ -122,6 +159,34 @@ onPage('world', {
       const spanY = Math.max(8, maxY - minY + 18) / 100 * base * ratio;
       const s = Math.min(w / spanX, h / spanY, 3.2);
       flyTo({ s, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 }, duration);
+    }
+
+    // Smooth zoom: each wheel notch or button press moves a target scale, and
+    // the view eases toward it while the point under the cursor stays put.
+    const zp = { s: 1 };
+    let zoomGoal = 1;
+    let anchor = { sx: 0, sy: 0, fx: 0, fy: 0 };
+    function zoomSmooth(factor: number, sx: number, sy: number, duration = 0.4) {
+      gsap.killTweensOf(view);
+      if (!gsap.isTweening(zp)) zoomGoal = view.s;
+      zoomGoal = Math.min(MAX, Math.max(minS(), zoomGoal * factor));
+      anchor = { sx, sy, fx: (sx - view.x) / (base * view.s), fy: (sy - view.y) / (base * ratio * view.s) };
+      clearNear();
+      if (reduced) return zoomAt(zoomGoal / view.s, sx, sy);
+      zp.s = view.s;
+      gsap.killTweensOf(zp);
+      gsap.to(zp, {
+        s: zoomGoal,
+        duration,
+        ease: 'power3.out',
+        onUpdate: () => {
+          view.s = zp.s;
+          view.x = anchor.sx - anchor.fx * base * zp.s;
+          view.y = anchor.sy - anchor.fy * base * ratio * zp.s;
+          apply();
+        },
+        onComplete: () => settleSoon(120),
+      });
     }
 
     function zoomAt(factor: number, sx: number, sy: number) {
@@ -270,6 +335,7 @@ onPage('world', {
     }
 
     function closeCard() {
+      if (!card!.hidden) pins.forEach((p) => p.classList.remove('is-near'));
       card!.hidden = true;
       openKey = null;
       pins.forEach((p) => p.classList.remove('is-open'));
@@ -350,9 +416,9 @@ onPage('world', {
       on(b, 'click', (e: Event) => {
         e.stopPropagation();
         const { w, h } = size();
-        if (b.dataset.zoom === 'in') zoomAt(1.5, w / 2, h / 2);
-        else if (b.dataset.zoom === 'out') zoomAt(1 / 1.5, w / 2, h / 2);
-        else home();
+        if (b.dataset.zoom === 'in') zoomSmooth(1.6, w / 2, h / 2, 0.5);
+        else if (b.dataset.zoom === 'out') zoomSmooth(1 / 1.6, w / 2, h / 2, 0.5);
+        else { clearNear(); home(); }
       });
     });
 
@@ -381,10 +447,64 @@ onPage('world', {
     });
     on(map, 'wheel', () => markRegion(null), { passive: true });
 
-    // Drag to move.
+    // Snap: once the map comes to rest zoomed in, it glides the nearest
+    // marker to the centre and marks it, so you always land on something.
+    let settleTimer = 0;
+    function clearNear() {
+      window.clearTimeout(settleTimer);
+      pins.forEach((p) => p.classList.remove('is-near'));
+    }
+    function focusPoint() {
+      const { w, h } = size();
+      const open = narrow() && !card!.hidden ? Math.max(80, h - card!.offsetHeight) : h;
+      return { x: w / 2, y: open / 2 };
+    }
+    function pinScreen(p: HTMLElement) {
+      return toScreen(parseFloat(p.style.left), parseFloat(p.style.top));
+    }
+    function centreOn(pin: HTMLElement, s = view.s, duration = 0.6) {
+      const c = focusPoint();
+      const px = (parseFloat(pin.style.left) / 100) * base * s;
+      const py = (parseFloat(pin.style.top) / 100) * base * ratio * s;
+      const b = bounds(s);
+      const goal = {
+        s,
+        x: Math.min(b.x1, Math.max(b.x0, c.x - px)),
+        y: Math.min(b.y1, Math.max(b.y0, c.y - py)),
+      };
+      gsap.killTweensOf(view);
+      gsap.killTweensOf(zp);
+      if (reduced) { Object.assign(view, goal); apply(); }
+      else gsap.to(view, { ...goal, duration, ease: 'power3.out', onUpdate: apply });
+    }
+    function settle() {
+      if (dragging || touches.size || !card!.hidden) return;
+      if (view.s < 1.7) return clearNear();
+      const c = focusPoint();
+      const { w, h } = size();
+      let best: HTMLButtonElement | null = null;
+      let bestD = Math.min(w, h) * 0.28;
+      for (const p of pins) {
+        if (p.hidden) continue;
+        const q2 = pinScreen(p);
+        const d = Math.hypot(q2.x - c.x, q2.y - c.y);
+        if (d < bestD) { bestD = d; best = p; }
+      }
+      pins.forEach((p) => p.classList.toggle('is-near', p === best));
+      if (best && bestD > 6) centreOn(best, view.s, 0.55);
+    }
+    function settleSoon(ms = 260) {
+      window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(settle, ms);
+    }
+    offs.push(() => window.clearTimeout(settleTimer));
+
+    // Drag to move, with momentum when you let go.
     let dragging = false;
     let moved = false;
     let start = { x: 0, y: 0, vx: 0, vy: 0 };
+    let samples: Array<{ x: number; y: number; t: number }> = [];
+    let lastTap = { t: 0, x: 0, y: 0 };
     // Two fingers pinch to zoom.
     const touches = new Map<number, { x: number; y: number }>();
     let pinch = 0;
@@ -393,19 +513,18 @@ onPage('world', {
       return { d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
     };
     on(map, 'pointerdown', (e: PointerEvent) => {
+      if (e.button > 0) return;
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (touches.size === 2) {
-        pinch = spread().d;
-        moved = true;
-      }
-      if ((e.target as HTMLElement).closest('.pin')) {
-        moved = false;
-      }
+      if (touches.size === 2) pinch = spread().d;
       dragging = true;
-      moved = false;
+      moved = touches.size > 1;
       gsap.killTweensOf(view);
+      gsap.killTweensOf(zp);
+      clearNear();
       start = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
+      samples = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
       map.setPointerCapture(e.pointerId);
+      map.classList.add('is-dragging');
     });
     on(map, 'pointermove', (e: PointerEvent) => {
       const box = map.getBoundingClientRect();
@@ -426,11 +545,40 @@ onPage('world', {
       if (!dragging || touches.size > 1) return;
       const dx = e.clientX - start.x;
       const dy = e.clientY - start.y;
-      if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
-      view.x = start.vx + dx;
-      view.y = start.vy + dy;
+      if (Math.abs(dx) + Math.abs(dy) > 5) moved = true;
+      if (!moved) return;
+      const t = performance.now();
+      samples.push({ x: e.clientX, y: e.clientY, t });
+      while (samples.length > 2 && t - samples[0].t > 90) samples.shift();
+      const b = bounds();
+      free = true;
+      view.x = rubber(start.vx + dx, b.x0, b.x1);
+      view.y = rubber(start.vy + dy, b.y0, b.y1);
       apply();
+      free = false;
     });
+    function release() {
+      // Glide on with the speed of the last few moments, then ease to rest
+      // inside the edges.
+      const a = samples[0], z = samples[samples.length - 1];
+      const dt = Math.max(16, (z?.t ?? 0) - (a?.t ?? 0));
+      const idle = performance.now() - (z?.t ?? 0) > 80;
+      const vx = idle || !a ? 0 : (z.x - a.x) / dt;
+      const vy = idle || !a ? 0 : (z.y - a.y) / dt;
+      const b = bounds();
+      const tx = Math.min(b.x1, Math.max(b.x0, view.x + vx * 320));
+      const ty = Math.min(b.y1, Math.max(b.y0, view.y + vy * 320));
+      const speed = Math.hypot(vx, vy);
+      if (reduced) { view.x = tx; view.y = ty; apply(); return settleSoon(); }
+      gsap.to(view, {
+        x: tx,
+        y: ty,
+        duration: Math.min(1.1, 0.45 + speed * 0.35),
+        ease: 'power3.out',
+        onUpdate: () => { free = true; apply(); free = false; },
+        onComplete: () => { apply(); settleSoon(80); },
+      });
+    }
     const end = (e: PointerEvent) => {
       touches.delete(e.pointerId);
       if (touches.size < 2) pinch = 0;
@@ -438,9 +586,11 @@ onPage('world', {
         // One finger left after a pinch: carry on dragging from where it is.
         const [t] = [...touches.values()];
         start = { x: t.x, y: t.y, vx: view.x, vy: view.y };
+        samples = [{ x: t.x, y: t.y, t: performance.now() }];
         return;
       }
       dragging = false;
+      map.classList.remove('is-dragging');
       if (map.hasPointerCapture(e.pointerId)) map.releasePointerCapture(e.pointerId);
     };
     on(map, 'pointerup', (e: PointerEvent) => {
@@ -448,30 +598,79 @@ onPage('world', {
       if (!dragging) return;
       const wasMoved = moved;
       end(e);
+      if (dragging) return;
+      if (wasMoved) release();
       // A click on open ground closes the card; a click on a marker opens it.
       const pin = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLButtonElement>('.pin');
       if (!wasMoved && pin && pin.dataset.pin) openSpot(pin.dataset.pin);
-      else if (!wasMoved && !pin) closeCard();
+      else if (!wasMoved && !pin) {
+        // A quick second tap on open ground zooms in there.
+        const now = performance.now();
+        const box = map.getBoundingClientRect();
+        if (now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) {
+          zoomSmooth(2, e.clientX - box.left, e.clientY - box.top, 0.5);
+          lastTap.t = 0;
+        } else {
+          lastTap = { t: now, x: e.clientX, y: e.clientY };
+          if (card!.hidden) settleSoon(340);
+          closeCard();
+        }
+      }
       window.setTimeout(() => (moved = false), 0);
     });
-    on(map, 'pointercancel', end);
+    on(map, 'pointercancel', (e: PointerEvent) => {
+      end(e);
+      if (!dragging) release();
+    });
 
     on(map, 'wheel', (e: WheelEvent) => {
       e.preventDefault();
       const box = map.getBoundingClientRect();
-      zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - box.left, e.clientY - box.top);
+      // Trackpad pinch arrives as a wheel with ctrl held and small steps.
+      const k = e.ctrlKey ? 0.012 : e.deltaMode === 1 ? 0.06 : 0.0022;
+      const d = Math.max(-120, Math.min(120, e.deltaY));
+      zoomSmooth(Math.exp(-d * k), e.clientX - box.left, e.clientY - box.top, 0.42);
     }, { passive: false });
 
+    // Arrow keys jump marker to marker, the way a game map moves its cursor.
+    // Shift and an arrow pans; plus and minus zoom; 0 shows everything.
+    function jump(dx: number, dy: number) {
+      const cur = pins.find((p) => p.classList.contains('is-open') || p.classList.contains('is-near'));
+      const o = cur ? pinScreen(cur) : focusPoint();
+      let best: HTMLButtonElement | null = null;
+      let bestScore = Infinity;
+      for (const p of pins) {
+        if (p.hidden || p === cur) continue;
+        const q2 = pinScreen(p);
+        const vx = q2.x - o.x, vy = q2.y - o.y;
+        const dist = Math.hypot(vx, vy) || 1;
+        const along = (vx * dx + vy * dy) / dist;
+        if (along < 0.35) continue;
+        const score = dist * (2.2 - along);
+        if (score < bestScore) { bestScore = score; best = p; }
+      }
+      if (!best) return;
+      const wasOpen = !card!.hidden;
+      pins.forEach((p) => p.classList.toggle('is-near', p === best));
+      best.focus({ preventScroll: true });
+      if (wasOpen && best.dataset.pin) openSpot(best.dataset.pin);
+      centreOn(best, Math.max(view.s, 2.2), 0.7);
+    }
     on(map, 'keydown', (e: KeyboardEvent) => {
       const { w, h } = size();
-      const step = 60;
-      if (e.key === '+' || e.key === '=') zoomAt(1.4, w / 2, h / 2);
-      else if (e.key === '-' || e.key === '_') zoomAt(1 / 1.4, w / 2, h / 2);
-      else if (e.key === 'ArrowLeft') { view.x += step; apply(); }
-      else if (e.key === 'ArrowRight') { view.x -= step; apply(); }
-      else if (e.key === 'ArrowUp') { view.y += step; apply(); }
-      else if (e.key === 'ArrowDown') { view.y -= step; apply(); }
-      else if (e.key === 'Escape') closeCard();
+      const step = 90;
+      const dir: Record<string, [number, number]> = {
+        ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
+      };
+      if (e.key === '+' || e.key === '=') zoomSmooth(1.6, w / 2, h / 2, 0.5);
+      else if (e.key === '-' || e.key === '_') zoomSmooth(1 / 1.6, w / 2, h / 2, 0.5);
+      else if (e.key === '0' || e.key === 'Home') { clearNear(); home(); }
+      else if (dir[e.key] && e.shiftKey) {
+        const [dx, dy] = dir[e.key];
+        gsap.killTweensOf(view);
+        gsap.to(view, { x: view.x - dx * step, y: view.y - dy * step, duration: 0.35, ease: 'power2.out', onUpdate: apply });
+      } else if (dir[e.key]) jump(...dir[e.key]);
+      else if (e.key === 'Escape') { closeCard(); clearNear(); }
       else return;
       e.preventDefault();
     });
@@ -484,10 +683,11 @@ onPage('world', {
         view.x *= k;
         view.y *= k;
       }
+      drawnS = 0;
       apply();
     });
     ro.observe(map);
-    offs.push(() => ro.disconnect());
+    offs.push(() => ro.disconnect(), () => window.clearTimeout(commitTimer));
 
     // Start on the whole world, then glide in to the markers.
     measure();

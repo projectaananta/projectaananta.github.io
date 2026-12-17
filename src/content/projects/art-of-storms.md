@@ -1,6 +1,6 @@
 ---
 title: Art of Storms
-order: 4
+order: 5
 discipline: Illustration
 year: 2025
 summary: An illustration collection on natural power and movement, made with longtime collaborator Chris Munoz.
