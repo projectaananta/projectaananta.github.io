@@ -13,7 +13,7 @@ const earlier = all.filter((p) => p.data.tier === 'earlier');
 const academic = all.filter((p) => p.data.tier === 'academic');
 const extras = [
   { id: 'academic', label: 'Academic projects', prefix: 'A', list: academic },
-  { id: 'earlier', label: 'Earlier work', prefix: 'E', list: earlier },
+  { id: 'earlier', label: 'Branding', prefix: 'B', list: earlier },
 ].filter((x) => x.list.length > 0);
 const first = projects[0];
 const groupOf = (d: string) =>
@@ -23,7 +23,7 @@ const filters = [
   { id: 'design', label: 'Design & research' },
   { id: 'art', label: 'Art & 3D' },
   { id: 'academic', label: 'Academic' },
-  { id: 'earlier', label: 'Earlier work' },
+  { id: 'earlier', label: 'Branding' },
 ];
 ---
 
