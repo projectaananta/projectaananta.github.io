@@ -201,7 +201,7 @@ export const places: Place[] = [
     id: 'uzma',
     icon: 'camera',
     title: 'Uzma',
-    kind: 'project',
+    kind: 'work',
     year: 2019,
     place: 'Toronto, Ontario',
     at: [43.6577, -79.3788],

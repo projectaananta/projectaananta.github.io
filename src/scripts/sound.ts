@@ -46,10 +46,23 @@ function music() {
     a.volume = 0;
     a.addEventListener('canplay', () => (s.hasTrack = true));
     a.addEventListener('error', () => (s.hasTrack = false));
+    // The theme sits under the page: quieter than the menu sounds, and lower again once it loops.
+    let lastT = 0;
+    a.addEventListener('timeupdate', () => {
+      if (a.currentTime + 1 < lastT && plays < 2) {
+        plays++;
+        if (s.pref.on && !a.paused) fadeTo(level(), 2500);
+      }
+      lastT = a.currentTime;
+    });
     s.music = a;
   }
   return s.music;
 }
+
+let plays = 1;
+/** Music volume: 45% of the slider on the first play, 25% from the second play on. */
+const level = () => s.pref.vol * (plays > 1 ? 0.25 : 0.45);
 
 let fade = 0;
 function fadeTo(target: number, ms = 900) {
@@ -69,7 +82,7 @@ function fadeTo(target: number, ms = 900) {
 function startMusic() {
   const a = music();
   if (a.paused) a.play().catch(() => {});
-  fadeTo(s.pref.vol);
+  fadeTo(level());
 }
 
 /** A short tone: kind 'hover' is a soft tick, 'select' a two-step blip, 'back' a low drop. */
@@ -114,7 +127,7 @@ export function setVol(v: number) {
   save();
   if (s.pref.on && s.music && !s.music.paused) {
     cancelAnimationFrame(fade);
-    s.music.volume = s.pref.vol;
+    s.music.volume = level();
   }
   render();
 }
