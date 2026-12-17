@@ -132,7 +132,6 @@ chapters:
     points:
       - { k: Delivered, v: 'Name, logo, icon, palette, type system, letterhead, brand guide' }
       - { k: Built for, v: 'Volunteers at any skill level' }
-    small: 'Shown as my own design work. It doesn''t imply endorsement by the organization.'
 ---
 
 A brand for a new social enterprise in Calgary focused on inclusive usability testing.
