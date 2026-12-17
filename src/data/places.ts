@@ -129,7 +129,7 @@ export const places: Place[] = [
     kind: 'project',
     year: 2019,
     place: 'Linköping, Sweden',
-    at: [58.3980, 15.5770],
+    at: [58.4108, 15.6214],
     line: 'An investigative interactive magazine that introduced a Swedish audience to India\'s godmen.',
     href: '/work/godmen/',
     image: '/work/godmen/01_debunking_miracles.webp',
