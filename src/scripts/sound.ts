@@ -69,7 +69,7 @@ function fadeTo(target: number, ms = 900) {
 function startMusic() {
   const a = music();
   if (a.paused) a.play().catch(() => {});
-  fadeTo(s.pref.vol * 0.6);
+  fadeTo(s.pref.vol);
 }
 
 /** A short tone: kind 'hover' is a soft tick, 'select' a two-step blip, 'back' a low drop. */
@@ -79,7 +79,7 @@ export function sfx(kind: 'hover' | 'select' | 'back' = 'hover') {
   if (!c) return;
   const now = c.currentTime;
   const out = c.createGain();
-  out.gain.value = s.pref.vol * (kind === 'hover' ? 0.05 : 0.09);
+  out.gain.value = s.pref.vol * (kind === 'hover' ? 0.14 : 0.24);
   out.connect(c.destination);
   const notes: [number, number, number][] =
     kind === 'hover' ? [[1760, 0, 0.05]] : kind === 'select' ? [[880, 0, 0.07], [1320, 0.06, 0.1]] : [[440, 0, 0.12]];
@@ -114,7 +114,7 @@ export function setVol(v: number) {
   save();
   if (s.pref.on && s.music && !s.music.paused) {
     cancelAnimationFrame(fade);
-    s.music.volume = s.pref.vol * 0.6;
+    s.music.volume = s.pref.vol;
   }
   render();
 }

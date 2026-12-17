@@ -43,7 +43,8 @@ onPage('work', {
           chips.forEach((d) => d.setAttribute('aria-pressed', String(d === c)));
           items.forEach((a) => {
             const li = a.closest('li')!;
-            li.hidden = g !== 'all' && li.dataset.group !== g;
+            const early = !!li.closest('.db__earlier');
+            li.hidden = g === 'all' ? false : g === 'earlier' ? !early : early || li.dataset.group !== g;
           });
           main.querySelectorAll<HTMLElement>('.db__earlier').forEach((box) => {
             box.hidden = !box.querySelector('li:not([hidden])');

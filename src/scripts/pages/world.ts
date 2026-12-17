@@ -114,8 +114,8 @@ onPage('world', {
     // Phones get the whole world across a little over two screen widths, so
     // every marker fits on screen at the lowest zoom.
     const narrow = () => size().w < 640;
-    // On a phone you can zoom out until the whole world fits the screen width.
-    const minS = () => (narrow() ? Math.min(MIN, size().w / base) : MIN);
+    // You can always zoom out until the whole world fits the width, so every marker can be framed at once.
+    const minS = () => Math.min(MIN, size().w / base);
 
     function measure() {
       const { w, h } = size();
@@ -656,7 +656,13 @@ onPage('world', {
       if (wasOpen && best.dataset.pin) openSpot(best.dataset.pin);
       centreOn(best, Math.max(view.s, 2.2), 0.7);
     }
-    on(map, 'keydown', (e: KeyboardEvent) => {
+    // Keys work anywhere on this page, not only once the map has focus.
+    on(window, 'keydown', (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+      if (document.documentElement.dataset.boot === 'on') return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest('input, textarea, select, [contenteditable]')) return;
+      if (t?.closest('.legend, [data-card]') && e.key !== 'Escape') return;
       const { w, h } = size();
       const step = 90;
       const dir: Record<string, [number, number]> = {
