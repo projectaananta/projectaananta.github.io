@@ -9,6 +9,7 @@ import { getProjects, projectPath } from '../../lib/projects';
 import { inPublic } from '../../lib/files';
 import ChapterStudy from '../../components/ChapterStudy.astro';
 import ProgressRail from '../../components/ProgressRail.astro';
+import ImmersiveGallery from '../../components/ImmersiveGallery.astro';
 
 export async function getStaticPaths() {
   const projects = await getProjects();
@@ -104,7 +105,9 @@ const railItems = [
       </div>
     </div>
 
-    {gallery.length > 0 && (
+    {data.gallery === 'immersive' ? (
+      <ImmersiveGallery images={data.images} />
+    ) : gallery.length > 0 && (
       <section class="entry__gallery" id="records" aria-label="Gallery">
         <p class="entry__label">Records</p>
         <ul role="list">

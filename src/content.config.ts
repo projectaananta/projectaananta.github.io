@@ -23,6 +23,8 @@ const projects = defineCollection({
     /** The page's colours: night (dark) or cream. */
     ground: z.enum(['night', 'cream']).default('night'),
     /** Paths under `public/`, the first is the cover. */
+    /** Optional: 'immersive' swaps the Records grid for the full-screen gallery. */
+    gallery: z.enum(['immersive']).optional(),
     images: z.array(z.object({ src: z.string(), alt: z.string(), wide: z.boolean().optional(), poster: z.string().optional(), width: z.number().optional(), height: z.number().optional() })),
     /** main: the headline list. academic: school projects. earlier: the smaller Earlier work list. */
     tier: z.enum(['main', 'academic', 'earlier']).default('main'),

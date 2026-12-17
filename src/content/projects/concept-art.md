@@ -7,6 +7,7 @@ summary: Film concept art and a Mortal Kombat x Hip-Hop character series, made b
 role: Concept art, photo manipulation, overpainting
 ground: night
 wixPath: /work/concept-art
+gallery: immersive
 images:
   - { src: /work/concept-art/ca_05-antman-wasp.webp, alt: 'Ant-Man and the Wasp, quantum travel with a Mandelbulb 3D background', wide: true }
   - { src: /work/concept-art/ca_01-doctor-strange.webp, alt: 'Doctor Strange in the Multiverse of Madness, weapons from Hindu lore' }

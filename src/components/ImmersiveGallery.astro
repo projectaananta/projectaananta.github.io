@@ -1,0 +1,443 @@
+---
+/**
+ * The immersive gallery: one piece at a time on a full-width stage, lit by a
+ * blurred glow of its own colours, tilting toward the pointer, with a
+ * thumbnail reel below and a full-resolution viewer you can zoom and drag.
+ * Driven by `src/scripts/pages/gallery.ts`.
+ */
+interface Item {
+  src: string;
+  alt: string;
+}
+interface Props {
+  images: Item[];
+}
+const { images } = Astro.props;
+
+const thumb = (src: string) => src.replace(/\/([^/]+)$/, '/thumbs/$1');
+const parse = (alt: string) => {
+  const mk = alt.match(/^Mortal Kombat x Hip-Hop: (.+?) as (.+)$/);
+  if (mk) return { set: 'mk', title: mk[2], note: mk[1] };
+  if (alt.startsWith('Mortal Kombat x Hip-Hop: ')) return { set: 'mk', title: alt.split(': ')[1], note: '' };
+  const [title, ...rest] = alt.split(', ');
+  return { set: 'film', title, note: rest.join(', ') };
+};
+const items = images.map((img) => ({ ...img, thumb: thumb(img.src), ...parse(img.alt) }));
+const sets = [
+  { id: 'all', label: 'All' },
+  { id: 'film', label: 'Film concepts' },
+  { id: 'mk', label: 'Mortal Kombat x Hip-Hop' },
+];
+---
+
+<section class="ig" id="records" aria-label="Gallery" data-immersive>
+  <div class="ig__top">
+    <p class="ig__label">Records</p>
+    <div class="ig__sets" role="tablist" aria-label="Series">
+      {sets.map((s, i) => (
+        <button type="button" role="tab" aria-selected={i === 0 ? 'true' : 'false'} data-set={s.id}>{s.label}</button>
+      ))}
+    </div>
+  </div>
+
+  <div class="ig__stage" data-stage>
+    <div class="ig__glow" aria-hidden="true" data-glow></div>
+    <button type="button" class="ig__arrow ig__arrow--prev" data-prev aria-label="Previous piece">◀</button>
+    <figure class="ig__piece" data-piece>
+      <div class="ig__tilt" data-tilt>
+        <img data-main src={items[0].src} alt={items[0].alt} decoding="async" />
+        <span class="ig__sheen" aria-hidden="true" data-sheen></span>
+      </div>
+    </figure>
+    <button type="button" class="ig__arrow ig__arrow--next" data-next aria-label="Next piece">▶</button>
+    <button type="button" class="ig__open" data-open>View full size <kbd>F</kbd></button>
+  </div>
+
+  <div class="ig__caption" aria-live="polite">
+    <span class="ig__num" data-num>01 / {String(items.length).padStart(2, '0')}</span>
+    <strong data-title>{items[0].title}</strong>
+    <span class="ig__note" data-note>{items[0].note}</span>
+  </div>
+
+  <ul class="ig__reel" role="list" data-reel>
+    {items.map((it, i) => (
+      <li data-item={i} data-set-of={it.set}>
+        <button
+          type="button"
+          aria-label={it.alt}
+          aria-current={i === 0 ? 'true' : undefined}
+          data-go={i}
+          data-src={it.src}
+          data-alt={it.alt}
+          data-title={it.title}
+          data-note={it.set === 'mk' && it.note ? `${it.note} as ${it.title}` : it.note}
+        >
+          <img src={it.thumb} alt="" loading="lazy" decoding="async" />
+        </button>
+      </li>
+    ))}
+  </ul>
+
+  <dialog class="ig__viewer" data-viewer aria-label="Full size view">
+    <div class="ig__viewport" data-viewport>
+      <img data-full alt="" draggable="false" />
+    </div>
+    <div class="ig__vbar">
+      <span data-vcap></span>
+      <span class="ig__hint">Scroll or pinch to zoom · drag to move</span>
+      <button type="button" data-close>Close <kbd>Esc</kbd></button>
+    </div>
+  </dialog>
+</section>
+
+<style>
+  .ig {
+    margin-top: var(--space-l);
+    scroll-margin-top: 5rem;
+  }
+
+  .ig__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-xs);
+    padding-bottom: var(--space-xs);
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .ig__label {
+    font-size: var(--text-label);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+
+  .ig__sets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .ig__sets button {
+    padding: 0.45rem 0.9rem;
+    border: 1px solid var(--color-line);
+    background: none;
+    color: var(--color-muted);
+    font: inherit;
+    font-size: var(--text-label);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .ig__sets button[aria-selected='true'] {
+    color: var(--color-text);
+    border-color: color-mix(in srgb, var(--color-text) 45%, transparent);
+    box-shadow: inset 0 -2px 0 var(--red);
+  }
+
+  .ig__stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: min(82vh, 60rem);
+    margin-top: var(--space-s);
+    overflow: hidden;
+    isolation: isolate;
+    background: #030a0b;
+    border: 1px solid var(--color-line);
+    perspective: 1400px;
+  }
+
+  .ig__glow {
+    position: absolute;
+    inset: -12%;
+    z-index: -1;
+    background-size: cover;
+    background-position: center;
+    filter: blur(60px) saturate(1.4) brightness(0.55);
+    transform: scale(1.1);
+    transition: background-image 0.6s;
+  }
+
+  .ig__stage::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(ellipse at center, transparent 40%, rgba(3, 10, 11, 0.85) 100%),
+      repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px);
+    pointer-events: none;
+  }
+
+  .ig__piece {
+    margin: 0;
+    height: 88%;
+    max-width: 88%;
+    display: grid;
+    place-items: center;
+  }
+
+  .ig__tilt {
+    position: relative;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+
+  .ig__tilt img {
+    max-height: 100%;
+    max-width: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    box-shadow:
+      0 2rem 5rem rgba(0, 0, 0, 0.65),
+      0 0 0 1px rgba(246, 241, 231, 0.08);
+    cursor: zoom-in;
+  }
+
+  .ig__sheen {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    mix-blend-mode: soft-light;
+    background: radial-gradient(circle at var(--sx, 50%) var(--sy, 30%), rgba(255, 255, 255, 0.35), transparent 45%);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .ig__stage:hover .ig__sheen {
+    opacity: 1;
+  }
+
+  .ig__arrow {
+    position: absolute;
+    top: 50%;
+    z-index: 2;
+    translate: 0 -50%;
+    width: 3rem;
+    height: 3rem;
+    border: 1px solid var(--color-line);
+    background: rgba(6, 19, 21, 0.6);
+    color: var(--color-text);
+    font-size: 0.85rem;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+  }
+
+  .ig__arrow:hover,
+  .ig__arrow:focus-visible {
+    border-color: var(--red);
+    outline: none;
+  }
+
+  .ig__arrow--prev {
+    left: var(--space-s);
+  }
+
+  .ig__arrow--next {
+    right: var(--space-s);
+  }
+
+  .ig__open {
+    position: absolute;
+    right: var(--space-s);
+    bottom: var(--space-s);
+    z-index: 2;
+    padding: 0.5rem 0.8rem;
+    border: 1px solid var(--color-line);
+    background: rgba(6, 19, 21, 0.6);
+    color: var(--color-text);
+    font: inherit;
+    font-size: var(--text-label);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+  }
+
+  .ig kbd {
+    margin-left: 0.4rem;
+    padding: 0.05rem 0.35rem;
+    border: 1px solid var(--color-line);
+    font: inherit;
+    font-size: 0.7rem;
+  }
+
+  .ig__caption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem var(--space-s);
+    padding-block: var(--space-xs);
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .ig__num {
+    font-size: var(--text-label);
+    letter-spacing: 0.15em;
+    color: var(--red);
+  }
+
+  .ig__caption strong {
+    font-size: var(--text-lead);
+    font-weight: 600;
+  }
+
+  .ig__note {
+    color: var(--color-muted);
+  }
+
+  .ig__reel {
+    display: flex;
+    gap: 0.5rem;
+    margin: var(--space-xs) 0 0;
+    padding: 0 0 0.5rem;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scroll-snap-type: x proximity;
+  }
+
+  .ig__reel li[hidden] {
+    display: none;
+  }
+
+  .ig__reel button {
+    display: block;
+    width: 6.5rem;
+    height: 8rem;
+    padding: 0;
+    border: 1px solid var(--color-line);
+    background: #030a0b;
+    cursor: pointer;
+    scroll-snap-align: start;
+    opacity: 0.5;
+    transition: opacity 0.2s, border-color 0.2s;
+  }
+
+  .ig__reel button:hover,
+  .ig__reel button:focus-visible {
+    opacity: 0.85;
+    outline: none;
+  }
+
+  .ig__reel button[aria-current='true'] {
+    opacity: 1;
+    border-color: var(--red);
+  }
+
+  .ig__reel img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .ig__viewer {
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: #020607;
+    color: var(--white);
+  }
+
+  .ig__viewer::backdrop {
+    background: #020607;
+  }
+
+  .ig__viewport {
+    position: absolute;
+    inset: 0 0 3.25rem;
+    overflow: hidden;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .ig__viewport.is-drag {
+    cursor: grabbing;
+  }
+
+  .ig__viewport img {
+    position: absolute;
+    left: 0;
+    top: 0;
+    max-width: none;
+    transform-origin: 0 0;
+    user-select: none;
+  }
+
+  .ig__vbar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3.25rem;
+    display: flex;
+    align-items: center;
+    gap: var(--space-s);
+    padding-inline: var(--gutter);
+    border-top: 1px solid rgba(246, 241, 231, 0.12);
+    font-size: var(--text-label);
+  }
+
+  .ig__vbar [data-vcap] {
+    flex: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .ig__hint {
+    color: #9fbab6;
+  }
+
+  .ig__vbar button {
+    padding: 0.4rem 0.8rem;
+    border: 1px solid rgba(246, 241, 231, 0.2);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+  }
+
+  @media (max-width: 47.99rem) {
+    .ig__stage {
+      height: 70vh;
+    }
+    .ig__piece {
+      max-width: 100%;
+      height: 82%;
+    }
+    .ig__arrow {
+      top: auto;
+      bottom: var(--space-xs);
+      translate: none;
+      width: 2.6rem;
+      height: 2.6rem;
+    }
+    .ig__arrow--prev {
+      left: var(--space-xs);
+    }
+    .ig__arrow--next {
+      right: auto;
+      left: calc(var(--space-xs) + 3rem);
+    }
+    .ig__open {
+      right: var(--space-xs);
+      bottom: var(--space-xs);
+    }
+    .ig__hint {
+      display: none;
+    }
+  }
+</style>
