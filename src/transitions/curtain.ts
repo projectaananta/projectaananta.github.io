@@ -7,13 +7,13 @@ import { gsap } from 'gsap';
 import { defineTransition, panel, sign } from '../lib/interlude';
 
 // Settings
-const LEAVE = { duration: 1, ease: 'power2.inOut' }; // covering
-const ENTER = { duration: 1, ease: 'power2.out' }; // revealing
+const LEAVE = { duration: 0.5, ease: 'power2.inOut' }; // covering
+const ENTER = { duration: 0.55, ease: 'power2.out' }; // revealing
 const DRIFT = 100; // px the content moves as it goes and comes
 
 export default defineTransition({
   name: 'curtain',
-  entrance: 0.2, // the page's content starts coming in 0.2 s into enter()
+  entrance: 0.1, // the page's content starts coming in 0.1 s into enter()
 
   leave(context) {
     const up = sign(context) > 0; // going back, everything runs the other way

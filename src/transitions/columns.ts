@@ -6,9 +6,9 @@ import { gsap } from 'gsap';
 import { defineTransition, panel, sign, type TransitionContext } from '../lib/interlude';
 
 // Settings
-const LEAVE = { duration: 0.7, ease: 'power2.inOut' }; // each bar, covering
-const ENTER = { duration: 0.7, ease: 'power2.out' }; // each bar, revealing
-const STAGGER = 0.06; // seconds between one bar and the next
+const LEAVE = { duration: 0.45, ease: 'power2.inOut' }; // each bar, covering
+const ENTER = { duration: 0.5, ease: 'power2.out' }; // each bar, revealing
+const STAGGER = 0.04; // seconds between one bar and the next
 const BARS = 5; // how many bars across the screen
 const BARS_SMALL = 3; // on screens narrower than 768px
 

@@ -94,6 +94,40 @@ onPage('world', {
       layer!.style.width = `${base * view.s}px`;
       layer!.style.setProperty('--k', '1');
       layer!.style.transform = `translate(${view.x}px, ${view.y}px)`;
+      spreadPins();
+    }
+
+    /** Markers closer than a marker's width (LA and San Bernardino) are pushed
+     *  apart on screen, so each one can be read and tapped at any zoom. */
+    function spreadPins() {
+      const gap = 46;
+      const shown = pins.filter((p) => !p.hidden);
+      const pts = shown.map((p) => ({
+        p,
+        x: (parseFloat(p.style.left) / 100) * base * view.s,
+        y: (parseFloat(p.style.top) / 100) * base * ratio * view.s,
+        dx: 0,
+        dy: 0,
+      }));
+      for (let pass = 0; pass < 6; pass++) {
+        for (let i = 0; i < pts.length; i++) {
+          for (let j = i + 1; j < pts.length; j++) {
+            const a = pts[i], b = pts[j];
+            let vx = b.x + b.dx - (a.x + a.dx);
+            let vy = b.y + b.dy - (a.y + a.dy);
+            let d = Math.hypot(vx, vy);
+            if (d >= gap) continue;
+            if (d < 0.5) { vx = 1; vy = 0; d = 1; }
+            const push = (gap - d) / 2;
+            a.dx -= (vx / d) * push; a.dy -= (vy / d) * push;
+            b.dx += (vx / d) * push; b.dy += (vy / d) * push;
+          }
+        }
+      }
+      for (const q of pts) {
+        q.p.style.setProperty('--dx', `${q.dx.toFixed(1)}px`);
+        q.p.style.setProperty('--dy', `${q.dy.toFixed(1)}px`);
+      }
     }
 
     function apply() {
@@ -467,6 +501,7 @@ onPage('world', {
         pin.hidden = visible.length === 0;
         if (visible.length) pin.dataset.kind = visible[0];
       });
+      if (drawnS) spreadPins();
       main.querySelectorAll<HTMLElement>('[data-entry-kind]').forEach((li) => {
         li.hidden = !on.has(li.dataset.entryKind!);
       });

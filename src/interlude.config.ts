@@ -42,5 +42,5 @@ export const interlude = {
    * the fonts to be ready, but never longer than this (ms). On a first load
    * with `revealOnLoad`, the same goes for the transition to be ready.
    */
-  mediaTimeout: 1500,
+  mediaTimeout: 600,
 };

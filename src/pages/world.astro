@@ -239,7 +239,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
     color: var(--hi);
     cursor: pointer;
     /* --k keeps markers their own size while the map scales mid-zoom. */
-    transform: translate(-50%, -50%) scale(var(--k, 1));
+    transform: translate(var(--dx, 0px), var(--dy, 0px)) translate(-50%, -50%) scale(var(--k, 1));
   }
 
   .pin[hidden] {
