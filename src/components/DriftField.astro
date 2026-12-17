@@ -64,7 +64,7 @@ const data = lanes.map((l) => ({ label: l.label, ids: l.ids ?? items.map((i) => 
       {
         items.map((t) => (
           <a class="db__tile" href={`/work/${t.id}/`} data-db-tile={t.id} data-title={t.title} data-sub={t.sub} tabindex="-1">
-            {t.img && <img src={t.img} alt={t.alt} loading="lazy" decoding="async" draggable="false" />}
+            {t.img && <img src={t.img} alt={t.alt} loading="eager" fetchpriority="low" decoding="async" draggable="false" />}
           </a>
         ))
       }
