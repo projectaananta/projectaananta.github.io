@@ -1,148 +1,192 @@
 ---
 /**
- * Drift mode: every piece of work as a preview tile, floating slowly over the
- * title screen's wave. Visitors wander, hover what catches the eye, and click
- * to open it. Opened by any [data-float-open] button (title screen, top bar).
- * Reduced motion gets the tiles still.
+ * Drift mode, built like the Assassin's Creed II database: categories down the
+ * left with red tabs, the work as a ring of preview tiles in the centre with
+ * the picked piece in front and its name under it, and a control bar along
+ * the bottom. Opened by any [data-float-open] button (title screen, top bar).
+ *
+ * Keys: Left/Right browse, Up/Down change category, Enter opens, Esc closes.
+ * Phones: categories become a row of chips, swipe the ring to browse.
  */
 import { getProjects } from '../lib/projects';
 
 const projects = await getProjects();
 const isVideo = (s: string) => /\.(mp4|webm|mov)$/i.test(s);
-const tiles = projects.map((p) => {
+const items = projects.map((p) => {
   const first = p.data.images[0];
   const still = p.data.images.find((i) => !isVideo(i.src));
   const img = first && isVideo(first.src) ? first.poster ?? still?.src : first?.src;
-  return {
-    id: p.id,
-    title: p.data.title,
-    sub: `${p.data.discipline} · ${p.data.year}`,
-    img: img ?? '',
-    alt: (first && !isVideo(first.src) ? first.alt : still?.alt) ?? '',
-  };
+  return { id: p.id, title: p.data.title, sub: `${p.data.discipline} · ${p.data.year}`, img: img ?? '', alt: (first && !isVideo(first.src) ? first.alt : still?.alt) ?? '' };
 });
+
+const lanes: { label: string; ids: string[] | null }[] = [
+  { label: 'All work', ids: null },
+  { label: 'UX & service design', ids: ['blueprint-for-justice', 'caltrans', 'alberta-connectivity', 'nanak-nivaas', 'aggudo'] },
+  { label: 'Sikh storytelling', ids: ['lahore-1835', 'ink-and-iron', 'nanak-nivaas'] },
+  { label: 'Illustration', ids: ['ink-and-iron', 'art-of-storms', 'concept-art'] },
+  { label: '3D worlds', ids: ['lahore-1835'] },
+  { label: 'Branding & print', ids: ['inclucity', 'quicksilver', 'panta-rhei', 'godmen'] },
+  { label: 'Photography', ids: ['uzma'] },
+];
+const data = lanes.map((l) => ({ label: l.label, ids: l.ids ?? items.map((i) => i.id) }));
 ---
 
-<div class="float" data-float hidden role="dialog" aria-modal="true" aria-labelledby="float-title">
-  <canvas class="float__wave" data-float-wave aria-hidden="true"></canvas>
-  <div class="float__glow" aria-hidden="true"></div>
+<div class="db" data-float hidden role="dialog" aria-modal="true" aria-label="Drift, browse the work">
+  <canvas class="db__wave" data-float-wave aria-hidden="true"></canvas>
+  <div class="db__glow" aria-hidden="true"></div>
 
-  <div class="float__bar">
-    <p class="float__chip">Drift</p>
-    <h2 id="float-title" class="float__title">Wander the work. Open what catches your eye.</h2>
-    <button class="float__close" type="button" data-float-close aria-label="Close drift mode">Esc</button>
+  <div class="db__head">
+    <span class="db__line" aria-hidden="true"></span>
+    <h2 class="db__title">Work</h2>
   </div>
 
-  <div class="float__field" data-float-field>
+  <ul class="db__cats" role="list" data-db-cats>
     {
-      tiles.map((t, i) => (
-        <a class="tile" href={`/work/${t.id}/`} data-tile style={`--i: ${i}`}>
-          <span class="tile__img">{t.img && <img src={t.img} alt={t.alt} loading="lazy" decoding="async" />}</span>
-          <span class="tile__text">
-            <span class="tile__name">{t.title}</span>
-            <span class="tile__sub">{t.sub}</span>
-          </span>
-        </a>
+      data.map((l, i) => (
+        <li>
+          <button type="button" class="db__cat" data-db-cat={i} aria-pressed={i === 0 ? 'true' : 'false'}>
+            <span class="db__tab" aria-hidden="true" />
+            <span class="db__tick" aria-hidden="true" />
+            {l.label}
+          </button>
+        </li>
       ))
     }
+  </ul>
+
+  <div class="db__count" aria-live="polite">
+    <span class="db__count-label">Filter</span>
+    <span class="db__count-value" data-db-filter>All</span>
+  </div>
+
+  <div class="db__stage" data-db-stage>
+    <div class="db__ring" data-db-ring>
+      {
+        items.map((t) => (
+          <a class="db__tile" href={`/work/${t.id}/`} data-db-tile={t.id} data-title={t.title} data-sub={t.sub} tabindex="-1">
+            {t.img && <img src={t.img} alt={t.alt} loading="lazy" decoding="async" draggable="false" />}
+          </a>
+        ))
+      }
+    </div>
+    <p class="db__name" data-db-name aria-live="polite"></p>
+    <p class="db__sub" data-db-sub></p>
+  </div>
+
+  <div class="db__bar">
+    <span class="db__brand"><span class="db__diamond" aria-hidden="true"></span>Database</span>
+    <span class="db__hints">
+      <button type="button" class="db__hint" data-db-prev><kbd>◀</kbd>Browse<kbd>▶</kbd></button>
+      <button type="button" class="db__hint" data-db-open><kbd>↵</kbd>Select</button>
+      <button type="button" class="db__hint" data-float-close><kbd>Esc</kbd>Back</button>
+    </span>
   </div>
 </div>
+
+<script type="application/json" data-db-data set:html={JSON.stringify(data)}></script>
 
 <script>
   import { navigate } from 'astro:transitions/client';
   import { createWave } from '../scripts/wave';
 
+  type Lane = { label: string; ids: string[] };
   const w = window as Window & { __aanantaFloat?: boolean };
   const q = <T extends Element>(s: string) => document.querySelector<T>(s);
 
-  type Body = { el: HTMLElement; x: number; y: number; depth: number; ph: number; sp: number; r: number; calm: number };
-  let bodies: Body[] = [];
-  let raf = 0;
+  let cat = 0;
+  let pos = 0;
   let stopWave: () => void = () => {};
   let opener: HTMLElement | null = null;
-  let px = 0;
-  let py = 0;
-  let hovered: HTMLElement | null = null;
-  const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Seeded so the layout is the same each time it opens.
-  function rand(seed: number) {
-    const s = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
-    return s - Math.floor(s);
-  }
+  const lanes = (): Lane[] => JSON.parse(q('[data-db-data]')?.textContent || '[]');
+  const tiles = () => [...document.querySelectorAll<HTMLAnchorElement>('[data-db-tile]')];
+  const shown = () => {
+    const ids = lanes()[cat]?.ids ?? [];
+    const all = tiles();
+    return ids.map((id) => all.find((t) => t.dataset.dbTile === id)).filter(Boolean) as HTMLAnchorElement[];
+  };
 
-  function layout(field: HTMLElement) {
-    const tiles = [...field.querySelectorAll<HTMLElement>('[data-tile]')];
-    const W = field.clientWidth;
-    const narrow = W < 640;
-    const cols = narrow ? 2 : W < 1100 ? 3 : 4;
-    const rows = Math.ceil(tiles.length / cols);
-    const cellW = W / cols;
-    const tw = tiles[0]?.offsetWidth || 220;
-    const th = Math.max(230, ...tiles.map((t) => t.offsetHeight));
-    const cellH = Math.max(th * 1.2, narrow ? 0 : (window.innerHeight - 90) / rows);
-    const pad = 16;
-    field.style.height = `${rows * cellH + 40}px`;
-    bodies = tiles.map((el, i) => {
-      const c = i % cols;
-      // Nudge alternate rows sideways so it reads as a scatter, not a grid.
-      const row = Math.floor(i / cols);
-      const shift = narrow ? 0 : (row % 2 ? 1 : -1) * Math.max(0, cellW - tw - 40) * 0.25;
-      const jx = (rand(i + 1) - 0.5) * Math.max(0, cellW - tw - 40);
-      const jy = (rand(i + 50) - 0.5) * Math.max(0, cellH - th - 40);
-      const depth = 0.85 + rand(i + 99) * 0.2;
-      el.style.setProperty('--depth', depth.toFixed(3));
-      el.style.zIndex = String(Math.round(depth * 10));
-      return {
-        el,
-        x: Math.min(W - tw / 2 - pad, Math.max(tw / 2 + pad, c * cellW + cellW / 2 + jx + shift)),
-        y: row * cellH + cellH / 2 + jy + 20,
-        depth,
-        ph: rand(i + 7) * Math.PI * 2,
-        sp: 0.25 + rand(i + 13) * 0.25,
-        r: 8 + rand(i + 21) * 12,
-        calm: 1,
-      };
+  function place() {
+    const stage = q<HTMLElement>('[data-db-stage]');
+    if (!stage) return;
+    const list = shown();
+    const n = list.length;
+    const W = stage.clientWidth;
+    const narrow = W < 560;
+    // The ring: an ellipse seen from slightly above, the picked tile in front.
+    const R = Math.min(W * (narrow ? 0.42 : 0.36), 520);
+    const step = n > 1 ? (Math.PI * 2) / Math.max(n, 7) : 0;
+    tiles().forEach((t) => {
+      if (!list.includes(t)) {
+        t.style.opacity = '0';
+        t.style.pointerEvents = 'none';
+        t.style.transform = 'translate(-50%, -50%) scale(0.4)';
+        t.classList.remove('is-current');
+        return;
+      }
     });
+    list.forEach((t, i) => {
+      let d = i - pos;
+      if (d > n / 2) d -= n;
+      if (d < -n / 2) d += n;
+      const a = d * step;
+      const x = Math.sin(a) * R;
+      const depth = (Math.cos(a) + 1) / 2; // 1 front, 0 back
+      const y = -(1 - depth) * (narrow ? 70 : 110);
+      const scale = 0.42 + depth * 0.58;
+      t.style.transform = `translate(calc(-50% + ${x.toFixed(1)}px), calc(-50% + ${y.toFixed(1)}px)) scale(${scale.toFixed(3)})`;
+      t.style.zIndex = String(Math.round(depth * 100));
+      t.style.opacity = String(Math.max(0.25, depth).toFixed(2));
+      t.style.filter = d === 0 ? 'none' : `saturate(${(0.4 + depth * 0.5).toFixed(2)}) brightness(${(0.55 + depth * 0.35).toFixed(2)})`;
+      t.style.pointerEvents = 'auto';
+      t.classList.toggle('is-current', d === 0);
+      t.tabIndex = d === 0 ? 0 : -1;
+    });
+    const cur = list[pos];
+    q<HTMLElement>('[data-db-name]')!.textContent = cur?.dataset.title ?? '';
+    q<HTMLElement>('[data-db-sub]')!.textContent = cur?.dataset.sub ?? '';
+    q<HTMLElement>('[data-db-filter]')!.textContent = cat === 0 ? 'All' : `${pos + 1} / ${n}`;
   }
 
-  function frame(t: number) {
-    const s = t / 1000;
-    for (const b of bodies) {
-      b.calm += ((b.el === hovered ? 0.15 : 1) - b.calm) * 0.08;
-      const calm = b.calm;
-      const dx = Math.sin(s * b.sp + b.ph) * b.r * calm - px * 18 * b.depth;
-      const dy = Math.cos(s * b.sp * 0.8 + b.ph) * b.r * 0.8 * calm - py * 14 * b.depth;
-      const rot = Math.sin(s * b.sp * 0.6 + b.ph) * 1.6 * calm;
-      b.el.style.transform = `translate(${b.x + dx}px, ${b.y + dy}px) translate(-50%, -50%) rotate(${rot}deg) scale(${b.depth})`;
-    }
-    raf = requestAnimationFrame(frame);
+  function setCat(i: number) {
+    const all = lanes();
+    cat = (i + all.length) % all.length;
+    pos = 0;
+    document.querySelectorAll<HTMLElement>('[data-db-cat]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.dbCat) === cat)));
+    document.querySelector<HTMLElement>(`[data-db-cat="${cat}"]`)?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    place();
+  }
+
+  function browse(dir: number) {
+    const n = shown().length;
+    if (!n) return;
+    pos = (pos + dir + n) % n;
+    place();
+  }
+
+  function openCurrent() {
+    const cur = shown()[pos];
+    if (!cur) return;
+    close(false);
+    navigate(cur.getAttribute('href')!);
   }
 
   function open(from?: HTMLElement | null) {
     const el = q<HTMLElement>('[data-float]');
-    const field = q<HTMLElement>('[data-float-field]');
-    if (!el || !field) return;
+    if (!el) return;
     opener = from ?? null;
     el.hidden = false;
-    el.scrollTop = 0;
     document.documentElement.dataset.float = 'on';
-    layout(field);
+    setCat(0);
     const canvas = q<HTMLCanvasElement>('[data-float-wave]');
-    stopWave = canvas ? createWave(canvas, { amp: 1.4, horizon: 0.58, strength: 1 }) : () => {};
-    cancelAnimationFrame(raf);
-    if (still()) {
-      frame(0);
-      cancelAnimationFrame(raf);
-    } else raf = requestAnimationFrame(frame);
-    q<HTMLElement>('[data-float-close]')?.focus({ preventScroll: true });
+    stopWave = canvas ? createWave(canvas, { amp: 1.4, horizon: 0.58, strength: 0.8 }) : () => {};
+    q<HTMLElement>('[data-db-cat="0"]')?.focus({ preventScroll: true });
   }
 
   function close(restore = true) {
     const el = q<HTMLElement>('[data-float]');
     if (!el || el.hidden) return;
     el.hidden = true;
-    cancelAnimationFrame(raf);
     stopWave();
     stopWave = () => {};
     delete document.documentElement.dataset.float;
@@ -151,6 +195,9 @@ const tiles = projects.map((p) => {
 
   if (!w.__aanantaFloat) {
     w.__aanantaFloat = true;
+    let swipeX: number | null = null;
+    let swiped = false;
+
     document.addEventListener('click', (e) => {
       const t = e.target as Element | null;
       const btn = t?.closest<HTMLElement>('[data-float-open]');
@@ -160,190 +207,349 @@ const tiles = projects.map((p) => {
         else open(btn);
         return;
       }
-      const tile = t?.closest<HTMLAnchorElement>('[data-float] [data-tile]');
+      if (!t?.closest('[data-float]')) return;
+      const tile = t.closest<HTMLAnchorElement>('[data-db-tile]');
       if (tile) {
         e.preventDefault();
-        close(false);
-        navigate(tile.getAttribute('href')!);
+        if (swiped) return;
+        const i = shown().indexOf(tile);
+        if (i === pos) openCurrent();
+        else if (i >= 0) { pos = i; place(); }
         return;
       }
-      if (t?.closest('[data-float-close]')) close();
+      const c = t.closest<HTMLElement>('[data-db-cat]');
+      if (c) return setCat(Number(c.dataset.dbCat));
+      if (t.closest('[data-db-prev]')) {
+        const r = (t.closest('[data-db-prev]') as HTMLElement).getBoundingClientRect();
+        return browse((e as MouseEvent).clientX < r.left + r.width / 2 ? -1 : 1);
+      }
+      if (t.closest('[data-db-open]')) return openCurrent();
+      if (t.closest('[data-float-close]')) close();
     });
+
     window.addEventListener('keydown', (e) => {
       const el = q<HTMLElement>('[data-float]');
       if (!el || el.hidden) return;
-      if (e.key === 'Escape') {
+      const k = e.key;
+      if (k === 'Escape' || k === 'Backspace') { e.preventDefault(); e.stopPropagation(); close(); }
+      else if (k === 'ArrowRight') { e.preventDefault(); browse(1); }
+      else if (k === 'ArrowLeft') { e.preventDefault(); browse(-1); }
+      else if (k === 'ArrowDown') { e.preventDefault(); setCat(cat + 1); }
+      else if (k === 'ArrowUp') { e.preventDefault(); setCat(cat - 1); }
+      else if (k === 'Enter' || k === ' ') {
+        if ((e.target as Element | null)?.closest?.('[data-db-cat], [data-float-close], .db__hint')) return;
         e.preventDefault();
-        e.stopPropagation();
-        close();
+        openCurrent();
       }
     }, true);
-    window.addEventListener('pointermove', (e) => {
-      px = e.clientX / window.innerWidth - 0.5;
-      py = e.clientY / window.innerHeight - 0.5;
+
+    document.addEventListener('pointerdown', (e) => {
+      if ((e.target as Element | null)?.closest('[data-db-stage]')) { swipeX = e.clientX; swiped = false; }
     });
-    document.addEventListener('pointerover', (e) => {
-      hovered = (e.target as Element | null)?.closest<HTMLElement>('[data-float] [data-tile]') ?? null;
+    document.addEventListener('pointerup', (e) => {
+      if (swipeX === null) return;
+      const dx = e.clientX - swipeX;
+      swipeX = null;
+      if (Math.abs(dx) > 40) { swiped = true; browse(dx < 0 ? 1 : -1); setTimeout(() => (swiped = false), 50); }
     });
-    document.addEventListener('focusin', (e) => {
-      const t = (e.target as Element | null)?.closest<HTMLElement>('[data-float] [data-tile]');
-      if (t) hovered = t;
-    });
-    window.addEventListener('resize', () => {
-      const field = q<HTMLElement>('[data-float-field]');
-      if (field && !q<HTMLElement>('[data-float]')?.hidden) layout(field);
-    });
+    document.addEventListener('wheel', (e) => {
+      if (!(e.target as Element | null)?.closest('[data-db-stage]')) return;
+      if (Math.abs(e.deltaX) + Math.abs(e.deltaY) < 20) return;
+      browse((Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) > 0 ? 1 : -1);
+    }, { passive: true });
+    window.addEventListener('resize', () => { if (!q<HTMLElement>('[data-float]')?.hidden) place(); });
     document.addEventListener('astro:before-swap', () => close(false));
   }
 </script>
 
 <style>
-  .float {
+  .db {
     position: fixed;
     inset: 0;
     z-index: 65;
-    overflow-x: hidden;
-    overflow-y: auto;
+    display: grid;
+    grid-template-columns: minmax(12rem, 17rem) 1fr;
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas: 'head count' 'cats stage' 'bar bar';
+    overflow: hidden;
     color: #e9fffb;
     background: radial-gradient(130% 90% at 50% 60%, #0d3133 0%, #061517 55%, #020809 100%);
     font-family: var(--font-sans);
+    user-select: none;
   }
-  .float[hidden] { display: none; }
+  .db[hidden] { display: none; }
   :global(html[data-float='on']) { overflow: hidden; }
 
-  .float__wave {
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-  }
-  .float__glow {
-    position: fixed;
-    left: 50%;
-    top: 46%;
+  .db__wave { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .db__glow {
+    position: absolute;
+    left: 58%;
+    top: 50%;
     width: min(70vw, 46rem);
     aspect-ratio: 1;
     translate: -50% -50%;
-    background: radial-gradient(circle, rgba(150, 240, 228, 0.18), transparent 62%);
+    background: radial-gradient(circle, rgba(150, 240, 228, 0.16), transparent 62%);
     pointer-events: none;
   }
 
-  .float__bar {
-    position: sticky;
-    top: 0;
-    z-index: 30;
+  /* Heading: a long rule from the left edge into a dark label, as in the game. */
+  .db__head {
+    grid-area: head;
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 1rem;
-    padding: 1rem var(--gutter);
-    background: linear-gradient(#020809cc, transparent);
+    margin-top: clamp(1rem, 6vh, 3.5rem);
   }
-  .float__chip {
+  .db__line {
+    width: clamp(1.5rem, 4vw, 3.5rem);
+    height: 2px;
+    background: linear-gradient(90deg, transparent, #e9fffb);
+  }
+  .db__title {
     margin: 0;
-    padding: 0.2rem 0.55rem;
-    background: #e9fffb;
-    color: #020809;
-    font-size: 0.6rem;
-    font-weight: 600;
+    padding: 0.45rem 1.4rem 0.45rem 0.9rem;
+    background: rgba(2, 8, 9, 0.85);
+    border-left: 2px solid #e9fffb;
+    font-family: var(--font-display);
+    font-stretch: 125%;
+    font-size: 1rem;
+    font-weight: 700;
     letter-spacing: 0.2em;
     text-transform: uppercase;
   }
-  .float__title {
-    flex: 1;
-    margin: 0;
-    font-size: 0.78rem;
-    font-weight: 500;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+
+  .db__cats {
+    grid-area: cats;
+    position: relative;
+    z-index: 2;
+    display: grid;
+    align-content: start;
+    gap: 0.2rem;
+    margin: 1.2rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .db__cat {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: 0.35rem 0.8rem 0.35rem 0;
+    border: 0;
+    background: transparent;
     color: #d3e8e5;
-  }
-  .float__close {
-    height: 2.25rem;
-    padding: 0 0.9rem;
-    border: 1px solid rgba(233, 255, 251, 0.35);
-    background: rgba(2, 8, 9, 0.5);
-    color: inherit;
     font: inherit;
-    font-size: 0.68rem;
-    letter-spacing: 0.2em;
+    font-size: 0.74rem;
+    letter-spacing: 0.16em;
+    text-align: left;
     text-transform: uppercase;
     cursor: pointer;
   }
-  .float__close:hover,
-  .float__close:focus-visible { border-color: #e9fffb; outline: none; }
-
-  .float__field {
-    position: relative;
-    margin: 0 auto;
-    width: min(100%, 90rem);
+  .db__tab {
+    flex: none;
+    width: clamp(1.4rem, 3vw, 2.4rem);
+    height: 0.95rem;
+    margin-right: 0.6rem;
+    background: #6e1712;
+    clip-path: polygon(0 0, 100% 0, 88% 100%, 0 100%);
+    transition: background-color 0.2s;
   }
+  .db__tick {
+    flex: none;
+    width: 1.4rem;
+    height: 1px;
+    margin-right: 0.5rem;
+    background: rgba(233, 255, 251, 0.45);
+    position: relative;
+  }
+  .db__tick::after {
+    content: '';
+    position: absolute;
+    right: -3px;
+    top: -3px;
+    width: 5px;
+    height: 5px;
+    border: 1px solid rgba(233, 255, 251, 0.6);
+    rotate: 45deg;
+  }
+  .db__cat:hover, .db__cat:focus-visible { outline: none; color: #fff; }
+  .db__cat:hover .db__tab, .db__cat:focus-visible .db__tab { background: #a4221b; }
+  .db__cat[aria-pressed='true'] { color: #fff; }
+  .db__cat[aria-pressed='true'] .db__tab { background: #c0392b; }
+  .db__cat[aria-pressed='true'] .db__tick { background: #e05445; }
+  .db__cat[aria-pressed='true'] .db__tick::after { border-color: #e05445; }
+  .db__cat[aria-pressed='true'] { text-shadow: 0 0 0.8rem rgba(224, 84, 69, 0.45); }
 
-  .tile {
+  .db__count {
+    grid-area: count;
+    position: relative;
+    z-index: 2;
+    justify-self: end;
+    align-self: end;
+    display: grid;
+    justify-items: end;
+    padding: 0 var(--gutter) 0 0;
+  }
+  .db__count-label { font-size: 0.6rem; letter-spacing: 0.24em; text-transform: uppercase; color: #8fd3cb; }
+  .db__count-value { font-family: var(--font-display); font-stretch: 125%; font-weight: 700; font-size: 1.1rem; letter-spacing: 0.1em; text-transform: uppercase; }
+
+  .db__stage {
+    grid-area: stage;
+    position: relative;
+    z-index: 1;
+    touch-action: pan-y;
+  }
+  .db__ring {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    width: 0;
+    height: 0;
+  }
+  .db__tile {
     position: absolute;
     left: 0;
     top: 0;
-    display: grid;
-    width: clamp(9rem, 15vw, 14.5rem);
-    color: inherit;
-    text-decoration: none;
-    background: rgba(2, 8, 9, 0.78);
-    border: 1px solid rgba(233, 255, 251, 0.2);
-    box-shadow: 0 1rem 2.4rem rgba(0, 0, 0, 0.45);
-    transition: border-color 0.25s, box-shadow 0.25s;
-    will-change: transform;
-    animation: tile-in 0.6s calc(var(--i) * 40ms) ease both;
-  }
-  .tile:hover,
-  .tile:focus-visible {
-    z-index: 25 !important;
-    outline: none;
-    border-color: #a4221b;
-    box-shadow: 0 0 0 1px #c0392b, 0 1.4rem 3rem rgba(0, 0, 0, 0.6), 0 0 2.4rem rgba(150, 240, 228, 0.18);
-  }
-  .tile__img {
-    display: block;
+    width: clamp(9rem, 17vw, 15rem);
     aspect-ratio: 4 / 3;
     overflow: hidden;
     background: #061517;
+    border: 1px solid rgba(233, 255, 251, 0.25);
+    box-shadow: 0 0.8rem 2rem rgba(0, 0, 0, 0.5);
+    transition: transform 0.55s cubic-bezier(0.22, 0.8, 0.28, 1), opacity 0.45s, filter 0.45s, border-color 0.25s;
+    cursor: pointer;
   }
-  .tile__img img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    transition: scale 0.5s ease;
+  .db__tile img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+  .db__tile.is-current {
+    border: 2px solid #e9fffb;
+    box-shadow: 0 0 0 1px rgba(2, 8, 9, 0.8), 0 1.2rem 3rem rgba(0, 0, 0, 0.6), 0 0 2.6rem rgba(150, 240, 228, 0.22);
   }
-  .tile:hover .tile__img img,
-  .tile:focus-visible .tile__img img { scale: 1.06; }
-  .tile__text {
-    display: grid;
-    gap: 0.2rem;
-    padding: 0.6rem 0.75rem 0.7rem;
-  }
-  .tile__name {
+  .db__tile.is-current:focus-visible { outline: 2px solid #c0392b; outline-offset: 3px; }
+
+  .db__name {
+    position: absolute;
+    left: 50%;
+    top: calc(46% + clamp(4.6rem, 7.5vw, 6.6rem));
+    translate: -50% 0;
+    margin: 0;
+    width: max-content;
+    max-width: 90%;
+    text-align: center;
     font-family: var(--font-display);
     font-stretch: 125%;
+    font-size: clamp(0.85rem, 1.4vw, 1.1rem);
     font-weight: 700;
-    font-size: 0.85rem;
-    letter-spacing: 0.04em;
-  }
-  .tile__sub {
-    font-size: 0.6rem;
     letter-spacing: 0.16em;
     text-transform: uppercase;
+  }
+  .db__sub {
+    position: absolute;
+    left: 50%;
+    top: calc(46% + clamp(6.4rem, 9.6vw, 8.6rem));
+    translate: -50% 0;
+    margin: 0;
+    font-size: 0.62rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
     color: #8fd3cb;
+    white-space: nowrap;
   }
 
-  @keyframes tile-in {
-    from { opacity: 0; }
-    to { opacity: 1; }
+  /* Bottom bar: brand on the left, button hints on the right. */
+  .db__bar {
+    grid-area: bar;
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0 var(--gutter) clamp(0.8rem, 4vh, 2rem);
+    padding: 0.5rem 0.9rem;
+    background: rgba(2, 8, 9, 0.7);
+    border-top: 1px solid rgba(233, 255, 251, 0.25);
+    border-bottom: 1px solid rgba(233, 255, 251, 0.1);
+  }
+  .db__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    font-size: 0.72rem;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+  }
+  .db__diamond {
+    width: 0.9rem;
+    height: 0.9rem;
+    rotate: 45deg;
+    background: #c0392b;
+    box-shadow: -0.35rem 0.35rem 0 -0.12rem rgba(233, 255, 251, 0.6);
+  }
+  .db__hints { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem 1.1rem; }
+  .db__hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.2rem 0;
+    border: 0;
+    background: transparent;
+    color: #d3e8e5;
+    font: inherit;
+    font-size: 0.64rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .db__hint:hover, .db__hint:focus-visible { outline: none; color: #fff; }
+  .db__hint kbd {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.3rem;
+    height: 1.3rem;
+    padding: 0 0.25rem;
+    border: 1px solid rgba(233, 255, 251, 0.4);
+    border-radius: 50%;
+    font: inherit;
+    font-size: 0.55rem;
+    letter-spacing: 0;
   }
 
   @media (max-width: 40rem) {
-    .float__title { font-size: 0.62rem; letter-spacing: 0.1em; }
-    .tile { width: 40vw; }
+    .db {
+      grid-template-columns: 1fr auto;
+      grid-template-rows: auto auto 1fr auto;
+      grid-template-areas: 'head count' 'cats cats' 'stage stage' 'bar bar';
+    }
+    .db__head { margin-top: 1rem; }
+    .db__count { padding-top: 1rem; }
+    .db__cats {
+      display: flex;
+      gap: 0.4rem;
+      margin: 0.9rem 0 0;
+      padding: 0 var(--gutter) 0.3rem;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .db__cats::-webkit-scrollbar { display: none; }
+    .db__cat {
+      width: auto;
+      padding: 0.45rem 0.7rem;
+      border: 1px solid rgba(233, 255, 251, 0.2);
+      background: rgba(2, 8, 9, 0.6);
+      font-size: 0.62rem;
+      white-space: nowrap;
+    }
+    .db__cat[aria-pressed='true'] { border-color: #c0392b; background: rgba(192, 57, 43, 0.25); }
+    .db__tab, .db__tick { display: none; }
+    .db__tile { width: 52vw; }
+    .db__name { top: calc(46% + 22vw); font-size: 0.85rem; }
+    .db__sub { top: calc(46% + 22vw + 1.6rem); }
+    .db__bar { margin-inline: 0.6rem; padding: 0.5rem 0.6rem; }
+    .db__brand { font-size: 0.6rem; letter-spacing: 0.16em; }
+    .db__hints { gap: 0.3rem 0.7rem; }
+    .db__hint { font-size: 0.56rem; letter-spacing: 0.1em; }
   }
+
   @media (prefers-reduced-motion: reduce) {
-    .tile { animation: none; }
+    .db__tile { transition: none; }
   }
 </style>

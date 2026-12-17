@@ -400,7 +400,27 @@ const isCurrent = (href: string) => path.startsWith(href);
     }
 
     .header__inner {
-      grid-template-columns: auto 1fr auto;
+      grid-template-columns: auto 1fr;
+      grid-template-areas: 'name end' 'tabs tabs';
+      row-gap: 0;
     }
+  }
+
+  /* Phones: logo and buttons on the first row, the tabs full width under them. */
+  @media (max-width: 36rem) {
+    .header__inner {
+      grid-template-columns: auto 1fr;
+      grid-template-areas: 'name end' 'tabs tabs';
+      row-gap: 0;
+    }
+    .header__name { grid-area: name; }
+    .header__end { grid-area: end; }
+    .header__tabs {
+      grid-area: tabs;
+      justify-content: space-between;
+      border-top: 1px solid color-mix(in srgb, var(--hi) 10%, transparent);
+    }
+    .header__tabs ul { width: 100%; justify-content: space-around; }
+    .header__tab { padding-block: 0.6rem; }
   }
 </style>
