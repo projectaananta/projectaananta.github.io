@@ -101,6 +101,7 @@ onPage('world', {
      *  apart on screen, so each one can be read and tapped at any zoom. */
     function spreadPins() {
       const gap = 46;
+      const cap = 18;
       const shown = pins.filter((p) => !p.hidden);
       const pts = shown.map((p) => ({
         p,
@@ -109,20 +110,24 @@ onPage('world', {
         dx: 0,
         dy: 0,
       }));
-      for (let pass = 0; pass < 6; pass++) {
-        for (let i = 0; i < pts.length; i++) {
-          for (let j = i + 1; j < pts.length; j++) {
-            const a = pts[i], b = pts[j];
-            let vx = b.x + b.dx - (a.x + a.dx);
-            let vy = b.y + b.dy - (a.y + a.dy);
-            let d = Math.hypot(vx, vy);
-            if (d >= gap) continue;
-            if (d < 0.5) { vx = 1; vy = 0; d = 1; }
-            const push = (gap - d) / 2;
-            a.dx -= (vx / d) * push; a.dy -= (vy / d) * push;
-            b.dx += (vx / d) * push; b.dy += (vy / d) * push;
-          }
+      // One pass from the true positions, so pins never chain away from their
+      // city, and a hard cap on how far any pin moves.
+      for (let i = 0; i < pts.length; i++) {
+        for (let j = i + 1; j < pts.length; j++) {
+          const a = pts[i], b = pts[j];
+          let vx = b.x - a.x;
+          let vy = b.y - a.y;
+          let d = Math.hypot(vx, vy);
+          if (d >= gap) continue;
+          if (d < 0.5) { vx = 1; vy = 0; d = 1; }
+          const push = (gap - d) / 2;
+          a.dx -= (vx / d) * push; a.dy -= (vy / d) * push;
+          b.dx += (vx / d) * push; b.dy += (vy / d) * push;
         }
+      }
+      for (const q of pts) {
+        const m = Math.hypot(q.dx, q.dy);
+        if (m > cap) { q.dx *= cap / m; q.dy *= cap / m; }
       }
       for (const q of pts) {
         q.p.style.setProperty('--dx', `${q.dx.toFixed(1)}px`);
