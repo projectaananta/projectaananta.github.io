@@ -322,6 +322,8 @@ onPage('world', {
     }));
 
     entryButtons.forEach((b) => on(b, 'click', () => {
+      // On a phone the list sits under the map: bring the map back into view first.
+      if (narrow()) map.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
       if (b.dataset.spot) openSpot(b.dataset.spot, b.dataset.entry, true);
       else openUnplaced(b.dataset.entry!);
     }));
