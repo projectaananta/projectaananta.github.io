@@ -154,7 +154,7 @@ export const places: Place[] = [
     title: 'Cybera Hackathon',
     kind: 'award',
     place: 'Calgary, Alberta',
-    at: [51.0784, -114.1300],
+    at: [51.0447, -114.0719],
     line: 'Winner, rural connectivity.',
     href: 'https://www.cybera.ca/industry-hackathon-helps-solve-digital-divide-while-supporting-professional-development/',
     summary: ["Won the Cybera industry hackathon on rural connectivity.", "The challenge was closing the digital divide for rural communities."],

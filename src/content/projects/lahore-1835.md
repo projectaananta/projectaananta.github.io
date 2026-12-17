@@ -11,7 +11,6 @@ images:
   - { src: /work/lahore/01_wazir_khan_chowk.webp, alt: 'The Wazir Khan Mosque front with its kashi tile panels, minarets and market stalls in the chowk', wide: true }
   - { src: /work/lahore/02_bazaar_route.webp, alt: 'The route through the bazaar toward the Wazir Khan Mosque gate', wide: true }
   - { src: /work/lahore/04_block_aerial.webp, alt: 'A bazaar block from above: stepped rooftops, chhatris and charpais, with blockout buildings behind', wide: true }
-  - { src: /work/lahore/03_jaspreet_hero.webp, alt: 'Jaspreet, a Sikh hero character in a long coat with a revolver and talwar' }
 ---
 
 Lahore in 1835 was the capital of the Sikh Empire, a walled city of thirteen gates at the height of Maharaja Ranjit Singh's reign. Almost nothing of that city survives as it stood. I'm rebuilding it in 3D as a game level you can walk through.

@@ -5,7 +5,7 @@
  */
 import { render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { getProjects, projectNumber, projectPath } from '../../lib/projects';
+import { getProjects, projectPath } from '../../lib/projects';
 import { inPublic } from '../../lib/files';
 
 export async function getStaticPaths() {
@@ -17,11 +17,12 @@ export async function getStaticPaths() {
       prev: projects[(i - 1 + projects.length) % projects.length],
       next: projects[(i + 1) % projects.length],
       total: projects.length,
+      position: i + 1,
     },
   }));
 }
 
-const { project, prev, next, total } = Astro.props;
+const { project, prev, next, total, position } = Astro.props;
 const { data } = project;
 const { Content, headings } = await render(project);
 const [cover, ...gallery] = data.images;
@@ -39,7 +40,7 @@ const sections = headings.filter((h) => h.depth === 2);
   <article class="entry wrap">
     <p class="entry__crumb">
       <a href="/work/" data-transition="columns">Archive / Work</a>
-      <span>Entry {projectNumber(data.order)} of {String(total).padStart(2, '0')}</span>
+      <span>Entry {String(position).padStart(2, '0')} of {String(total).padStart(2, '0')}</span>
     </p>
 
     <header class="entry__head">

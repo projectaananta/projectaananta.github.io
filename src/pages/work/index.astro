@@ -71,7 +71,7 @@ const filters = [
         <div class="db__earlier">
           <h2 class="db__sub">Earlier work</h2>
           <ol class="db__list db__list--earlier" role="list">
-            {earlier.map(({ id, data }) => (
+            {earlier.map(({ id, data }, i) => (
               <li data-group={groupOf(data.discipline)}>
                 <a
                   class="db__item"
@@ -85,7 +85,7 @@ const filters = [
                   data-image={data.images[0].src}
                   data-alt={data.images[0].alt}
                 >
-                  <span class="db__num">··</span>
+                  <span class="db__num">E{i + 1}</span>
                   <span class="db__name">{data.title}</span>
                   <span class="db__meta">{data.discipline}</span>
                   <span class="db__year">{data.year}</span>
@@ -321,10 +321,16 @@ const filters = [
   }
 
   @media (min-width: 60rem) {
+    /* The preview stays beside the list from the top, over both lists. */
     .db__panel {
       position: sticky;
       top: 5rem;
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      align-self: start;
     }
+    .db__list:first-child { grid-column: 1; grid-row: 1; }
+    .db__earlier { grid-row: 2; }
   }
 
   .db__media {

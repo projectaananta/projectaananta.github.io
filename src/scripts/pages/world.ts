@@ -38,6 +38,7 @@ onPage('world', {
     const cardCount = q<HTMLElement>('[data-card-count]');
     const cardLink = q<HTMLAnchorElement>('[data-card-link]');
     const cardList = cardBody;
+    const cardMenu = q<HTMLElement>('[data-card-menu]');
     const coords = main.querySelector<HTMLElement>('[data-coords]');
     const zoomLevel = main.querySelector<HTMLElement>('[data-zoom-level]');
     const data = main.querySelector<HTMLScriptElement>('[data-places]');
@@ -114,6 +115,9 @@ onPage('world', {
     // Phones get the whole world across a little over two screen widths, so
     // every marker fits on screen at the lowest zoom.
     const narrow = () => size().w < 640;
+    // On a desktop with a mouse the map stays at one scale: no zoom.
+    const fine = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const noZoom = () => fine.matches && !narrow();
     // You can always zoom out until the whole world fits the width, so every marker can be framed at once.
     const minS = () => Math.min(MIN, size().w / base);
 
@@ -243,17 +247,22 @@ onPage('world', {
       const p = cardEntries[i];
       if (!p) return;
       cardIndex = i;
+      card!.dataset.mode = 'entry';
+      cardMenu.hidden = true;
+      cardPlace!.textContent = p.place;
       cardTitle.textContent = p.title;
       cardKind.textContent = [kindLabel[p.kind], p.year].filter(Boolean).join(' · ');
       cardMedia.dataset.kind = p.kind;
       cardIcon.innerHTML = iconSvg(p.icon, 44);
       if (p.image) {
+        cardMedia.style.setProperty('--img', `url("${p.image}")`);
         cardImg.src = p.image;
         cardImg.alt = p.title;
         cardImg.hidden = false;
       } else {
         cardImg.removeAttribute('src');
         cardImg.hidden = true;
+        cardMedia.style.removeProperty('--img');
       }
       const paras = p.summary?.length ? p.summary : [p.line];
       cardBody.replaceChildren(
@@ -288,11 +297,56 @@ onPage('world', {
       });
     }
 
+    // A place with more than one entry opens on a list of them first.
+    const menuButtons = () => [...cardMenu.querySelectorAll<HTMLButtonElement>('button')];
+    function showMenu(focusAt = -1) {
+      card!.dataset.mode = 'menu';
+      cardTitle.textContent = cardEntries[0].place;
+      cardPlace!.textContent = `${cardEntries.length} entries here`;
+      cardMenu.replaceChildren(
+        ...cardEntries.map((p, i) => {
+          const li = document.createElement('li');
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.dataset.kind = p.kind;
+          b.innerHTML = `<span class="card__menu-icon" aria-hidden="true">${iconSvg(p.icon, 20)}</span><span class="card__menu-text"><strong></strong><small></small></span><span class="card__menu-go" aria-hidden="true">▶</span>`;
+          b.querySelector('strong')!.textContent = p.title;
+          b.querySelector('small')!.textContent = [kindLabel[p.kind], p.year].filter(Boolean).join(' · ');
+          b.addEventListener('click', () => {
+            showEntry(i);
+            q<HTMLElement>('[data-card-close]').focus({ preventScroll: true });
+          });
+          li.append(b);
+          return li;
+        }),
+      );
+      cardMenu.hidden = false;
+      cardPager.hidden = true;
+      cardLink.hidden = true;
+      markLegend();
+      requestAnimationFrame(placeCard);
+      if (focusAt >= 0) menuButtons()[focusAt]?.focus({ preventScroll: true });
+    }
     function fillCard(entries: Place[], placeName: string, pickedId?: string) {
       cardPlace!.textContent = placeName;
       cardEntries = entries;
+      if (entries.length > 1 && !pickedId) return showMenu();
       const at = Math.max(0, entries.findIndex((p) => p.id === pickedId));
       showEntry(at);
+    }
+    // Back steps out one level: entry to list, list to map.
+    function back() {
+      if (!card!.hidden && card!.dataset.mode === 'entry' && cardEntries.length > 1) {
+        showMenu(cardIndex);
+        return;
+      }
+      const pin = openKey ? pins.find((p) => p.dataset.pin === openKey) : null;
+      closeCard();
+      clearNear();
+      if (pin) {
+        pin.classList.add('is-near');
+        pin.focus({ preventScroll: true });
+      }
     }
 
     function pickEntries(key: string) {
@@ -320,6 +374,10 @@ onPage('world', {
         const goal = { s, x: w / 2 - px, y: open / 2 - py };
         if (reduced) { Object.assign(view, goal); apply(); }
         else gsap.to(view, { ...goal, duration: 0.6, ease: 'power3.out', onUpdate: apply });
+      } else if (fly && noZoom()) {
+        const q = pinScreen(pin);
+        const { w, h } = size();
+        if (q.x < 40 || q.y < 40 || q.x > w - 40 || q.y > h - 40) centreOn(pin, view.s, 0.6);
       } else if (fly) flyTo({ s: Math.max(view.s, 3), cx: parseFloat(pin.style.left), cy: parseFloat(pin.style.top) });
     }
 
@@ -337,6 +395,7 @@ onPage('world', {
     function closeCard() {
       if (!card!.hidden) pins.forEach((p) => p.classList.remove('is-near'));
       card!.hidden = true;
+      card!.dataset.mode = '';
       openKey = null;
       pins.forEach((p) => p.classList.remove('is-open'));
       markLegend();
@@ -401,7 +460,15 @@ onPage('world', {
 
     on(card, 'click', (e: Event) => e.stopPropagation());
     on(card, 'pointerdown', (e: Event) => e.stopPropagation());
-    on(main.querySelector('[data-card-close]') as HTMLElement, 'click', closeCard);
+    on(main.querySelector('[data-card-close]') as HTMLElement, 'click', back);
+    on(cardMenu, 'keydown', (e: KeyboardEvent) => {
+      const list = menuButtons();
+      const i = list.indexOf(document.activeElement as HTMLButtonElement);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') list[(i + 1) % list.length]?.focus();
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') list[(i - 1 + list.length) % list.length]?.focus();
+      else return;
+      e.preventDefault();
+    });
     on(cardBody, 'scroll', syncScroll);
     on(cardUp, 'click', () => cardBody.scrollBy({ top: -80, behavior: 'smooth' }));
     on(cardDown, 'click', () => cardBody.scrollBy({ top: 80, behavior: 'smooth' }));
@@ -607,7 +674,7 @@ onPage('world', {
         // A quick second tap on open ground zooms in there.
         const now = performance.now();
         const box = map.getBoundingClientRect();
-        if (now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) {
+        if (!noZoom() && now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) {
           zoomSmooth(2, e.clientX - box.left, e.clientY - box.top, 0.5);
           lastTap.t = 0;
         } else {
@@ -624,6 +691,7 @@ onPage('world', {
     });
 
     on(map, 'wheel', (e: WheelEvent) => {
+      if (noZoom()) return;
       e.preventDefault();
       const box = map.getBoundingClientRect();
       // Trackpad pinch arrives as a wheel with ctrl held and small steps.
@@ -631,6 +699,22 @@ onPage('world', {
       const d = Math.max(-120, Math.min(120, e.deltaY));
       zoomSmooth(Math.exp(-d * k), e.clientX - box.left, e.clientY - box.top, 0.42);
     }, { passive: false });
+
+    // Rest on a marker for a second, by mouse or by arrow keys, to preview it.
+    let dwellTimer = 0;
+    function dwell(pin: HTMLElement) {
+      window.clearTimeout(dwellTimer);
+      dwellTimer = window.setTimeout(() => {
+        if (card!.hidden && pin.dataset.pin && !pin.hidden) openSpot(pin.dataset.pin);
+      }, 1000);
+    }
+    const stopDwell = () => window.clearTimeout(dwellTimer);
+    offs.push(stopDwell);
+    pins.forEach((pin) => {
+      on(pin, 'pointerenter', (e: PointerEvent) => { if (e.pointerType === 'mouse' && !dragging) dwell(pin); });
+      on(pin, 'pointerleave', stopDwell);
+    });
+    on(map, 'pointerdown', stopDwell);
 
     // Arrow keys jump marker to marker, the way a game map moves its cursor.
     // Shift and an arrow pans; plus and minus zoom; 0 shows everything.
@@ -654,7 +738,12 @@ onPage('world', {
       pins.forEach((p) => p.classList.toggle('is-near', p === best));
       best.focus({ preventScroll: true });
       if (wasOpen && best.dataset.pin) openSpot(best.dataset.pin);
-      centreOn(best, Math.max(view.s, 2.2), 0.7);
+      else dwell(best);
+      if (noZoom()) {
+        const q = pinScreen(best);
+        const { w, h } = size();
+        if (q.x < 60 || q.y < 60 || q.x > w - 60 || q.y > h - 60) centreOn(best, view.s, 0.6);
+      } else centreOn(best, Math.max(view.s, 2.2), 0.7);
     }
     // Keys work anywhere on this page, not only once the map has focus.
     on(window, 'keydown', (e: KeyboardEvent) => {
@@ -668,7 +757,10 @@ onPage('world', {
       const dir: Record<string, [number, number]> = {
         ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
       };
-      if (e.key === '+' || e.key === '=') zoomSmooth(1.6, w / 2, h / 2, 0.5);
+      if (noZoom() && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '_')) return;
+      if (e.key === 'Enter' && !card!.hidden && card!.dataset.mode === 'menu') {
+        menuButtons()[0]?.focus();
+      } else if (e.key === '+' || e.key === '=') zoomSmooth(1.6, w / 2, h / 2, 0.5);
       else if (e.key === '-' || e.key === '_') zoomSmooth(1 / 1.6, w / 2, h / 2, 0.5);
       else if (e.key === '0' || e.key === 'Home') { clearNear(); home(); }
       else if (dir[e.key] && e.shiftKey) {
@@ -676,7 +768,7 @@ onPage('world', {
         gsap.killTweensOf(view);
         gsap.to(view, { x: view.x - dx * step, y: view.y - dy * step, duration: 0.35, ease: 'power2.out', onUpdate: apply });
       } else if (dir[e.key]) jump(...dir[e.key]);
-      else if (e.key === 'Escape') { closeCard(); clearNear(); }
+      else if (e.key === 'Escape') back();
       else return;
       e.preventDefault();
     });
