@@ -193,7 +193,11 @@ const menu = [
     background: var(--deep);
   }
 
+  /* The video fills the frame but never sizes it: an HD file's own size
+     would otherwise stretch the column past the screen in some browsers. */
   .menu__video {
+    position: absolute;
+    inset: 0;
     display: block;
     width: 100%;
     height: 100%;
@@ -279,8 +283,10 @@ const menu = [
     .menu {
       grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
       align-items: stretch;
+      grid-template-rows: minmax(0, 1fr);
       height: calc(100svh - 3.6rem);
       min-height: 34rem;
+      overflow: hidden;
     }
 
     .menu__left {
@@ -292,6 +298,8 @@ const menu = [
     .menu__frame {
       width: auto;
       height: 100%;
+      min-height: 0;
+      max-width: 34vw;
     }
 
     .menu__cards {
