@@ -46,6 +46,20 @@ const year = new Date().getFullYear();
       </li>
     </ul>
 
+    <p class="footer__credits">
+      {site.credits.music && (
+        <span>
+          Music:{' '}
+          {site.credits.music.href ? (
+            <a href={site.credits.music.href} target="_blank" rel="noopener">{site.credits.music.label}</a>
+          ) : (
+            site.credits.music.label
+          )}
+        </span>
+      )}
+      <span>{site.credits.sounds}</span>
+    </p>
+
     <p class="footer__legal">
       <span>© {year} {site.person}</span>
       <span>Project Aananta // archive</span>
@@ -54,6 +68,20 @@ const year = new Date().getFullYear();
 </footer>
 
 <style>
+  .footer__credits {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem var(--space-s);
+    margin-top: var(--space-s);
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    color: var(--color-muted);
+  }
+
+  .footer__credits a {
+    color: inherit;
+  }
+
   .footer {
     margin-top: var(--space-xl);
     padding-block: var(--space-m) var(--space-s);

@@ -18,6 +18,11 @@ export const site = {
     { label: 'Work', href: '/work/' },
     { label: 'About', href: '/about/' },
   ],
+  /** Credits shown in the footer. Fill music in once the track and its credit line are in. */
+  credits: {
+    music: null as null | { label: string; href?: string },
+    sounds: 'Menu sounds made in code for this site',
+  },
   contact: {
     email: 'projectaananta@gmail.com',
     instagram: { label: '@projectaananta', href: 'https://www.instagram.com/projectaananta/' },

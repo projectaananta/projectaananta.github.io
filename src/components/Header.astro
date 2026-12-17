@@ -37,11 +37,27 @@ const isCurrent = (href: string) => path.startsWith(href);
       <span class="header__key" aria-hidden="true">E</span>
     </nav>
 
-    <a class="header__contact" href={`mailto:${site.contact.email}`}>Contact</a>
+    <div class="header__end">
+      <div class="sound" data-sound data-on="false">
+        <button class="sound__toggle" type="button" data-sound-toggle aria-pressed="false" aria-label="Sound off. Turn sound on">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />
+            <path class="sound__waves" d="M16 9.5a3.5 3.5 0 0 1 0 5M18.5 7a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            <path class="sound__x" d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+        </button>
+        <label class="sound__vol">
+          <span class="visually-hidden">Volume</span>
+          <input type="range" min="0" max="100" step="5" value="50" data-sound-vol />
+        </label>
+      </div>
+      <a class="header__contact" href={`mailto:${site.contact.email}`}>Contact</a>
+    </div>
   </div>
 </header>
 
 <script>
+  import '../scripts/sound';
   import { navigate } from 'astro:transitions/client';
 
   // Q and E step through the tabs, as on a game menu. Typing in a field is left alone.
@@ -165,6 +181,111 @@ const isCurrent = (href: string) => path.startsWith(href);
     color: var(--color-muted);
   }
 
+  .header__end {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-xs);
+  }
+
+  .sound {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.2rem 0.5rem 0.2rem 0.2rem;
+    border: 1px solid rgba(200, 255, 247, 0.18);
+    border-radius: 0.2rem;
+    color: var(--color-muted);
+  }
+
+  .sound[data-on='true'] {
+    color: #f2fffc;
+    border-color: rgba(200, 255, 247, 0.4);
+  }
+
+  .sound__toggle {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .sound__toggle:focus-visible {
+    outline: 1px solid #e9fffb;
+    outline-offset: 1px;
+  }
+
+  .sound .sound__waves {
+    display: none;
+  }
+
+  .sound[data-on='true'] .sound__waves {
+    display: inline;
+  }
+
+  .sound[data-on='true'] .sound__x {
+    display: none;
+  }
+
+  .sound__vol input {
+    --fill: 50%;
+    display: block;
+    width: 4.5rem;
+    height: 1.5rem;
+    margin: 0;
+    background: transparent;
+    appearance: none;
+    cursor: pointer;
+  }
+
+  .sound__vol input::-webkit-slider-runnable-track {
+    height: 2px;
+    background: linear-gradient(to right, currentColor var(--fill), rgba(200, 255, 247, 0.2) var(--fill));
+  }
+
+  .sound__vol input::-moz-range-track {
+    height: 2px;
+    background: linear-gradient(to right, currentColor var(--fill), rgba(200, 255, 247, 0.2) var(--fill));
+  }
+
+  .sound__vol input::-webkit-slider-thumb {
+    appearance: none;
+    width: 0.7rem;
+    height: 0.7rem;
+    margin-top: -0.3rem;
+    background: var(--red);
+    border: 0;
+    transform: rotate(45deg);
+  }
+
+  .sound__vol input::-moz-range-thumb {
+    width: 0.7rem;
+    height: 0.7rem;
+    background: var(--red);
+    border: 0;
+    border-radius: 0;
+    transform: rotate(45deg);
+  }
+
+  .sound__vol input:focus-visible {
+    outline: 1px solid #e9fffb;
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 40rem) {
+    .sound__vol {
+      display: none;
+    }
+
+    .sound {
+      padding: 0;
+    }
+  }
+
   .header__contact {
     font-size: 0.72rem;
     letter-spacing: 0.22em;
@@ -193,7 +314,7 @@ const isCurrent = (href: string) => path.startsWith(href);
     }
 
     .header__inner {
-      grid-template-columns: auto 1fr;
+      grid-template-columns: auto 1fr auto;
     }
   }
 </style>
