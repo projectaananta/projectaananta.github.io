@@ -8,8 +8,15 @@ function mark(el: HTMLElement) {
   el.toggleAttribute('data-more-end', max > 1 && el.scrollLeft < max - 1);
 }
 
+// Measured whenever a row changes size, including when a hidden page or
+// overlay is first shown and the row goes from no size to its real one.
+const sizes = new ResizeObserver((entries) => entries.forEach((e) => mark(e.target as HTMLElement)));
+
 function all() {
-  document.querySelectorAll<HTMLElement>('[data-edge-fade]').forEach(mark);
+  document.querySelectorAll<HTMLElement>('[data-edge-fade]').forEach((el) => {
+    sizes.observe(el);
+    mark(el);
+  });
 }
 
 document.addEventListener(
@@ -20,10 +27,7 @@ document.addEventListener(
   },
   { capture: true, passive: true },
 );
-window.addEventListener('resize', all, { passive: true });
 document.addEventListener('astro:page-load', all);
 document.addEventListener('interlude:idle', all);
 document.fonts?.ready.then(all);
-// Rows inside overlays (Drift) only get a size once opened.
-document.addEventListener('click', () => requestAnimationFrame(all), { passive: true });
 all();
