@@ -20,6 +20,7 @@ onPage('project', {
     const num = $<HTMLElement>('[data-num]');
     const title = $<HTMLElement>('[data-title]');
     const note = $<HTMLElement>('[data-note]');
+    const kicker = root.querySelector<HTMLElement>('[data-kicker]');
     const reel = $<HTMLElement>('[data-reel]');
     const viewer = $<HTMLDialogElement>('[data-viewer]');
     const viewport = $<HTMLElement>('[data-viewport]');
@@ -54,6 +55,7 @@ onPage('project', {
       num.textContent = `${String(list.indexOf(b) + 1).padStart(2, '0')} / ${String(list.length).padStart(2, '0')}`;
       title.textContent = b.dataset.title!;
       note.textContent = b.dataset.note!;
+      if (kicker) kicker.textContent = b.dataset.kicker ?? '';
       setGlow(b.dataset.src!);
       const next = new Image();
       next.decoding = 'async';

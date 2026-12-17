@@ -9,6 +9,7 @@ role: Research, editorial and interaction design
 ground: night
 wixPath: /work/godmen
 images:
+  - { src: /work/godmen/00_cover.webp, alt: 'Godmen: The Fake Sages of India, cover with the magazine icon set', wide: true }
   - { src: /work/godmen/01_debunking_miracles.webp, alt: 'Debunking Miracles: how the tricks are done', wide: true }
   - { src: /work/godmen/02_chronology.webp, alt: 'A Chronology of Controversy, a draggable timeline', wide: true }
 ---

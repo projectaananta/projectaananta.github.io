@@ -144,7 +144,7 @@ export const places: Place[] = [
     at: [58.4108, 15.6214],
     line: 'An investigative interactive magazine that introduced a Swedish audience to India\'s godmen.',
     href: '/work/godmen/',
-    image: '/work/godmen/01_debunking_miracles.webp',
+    image: '/work/godmen/00_cover.webp',
     summary: ["Assigned to investigate a topic at Linköping University, I chose India's self-styled godmen, a story most people in Sweden had never heard of.", "It earned a high mark for bringing an unfamiliar subject to a new audience, with my professor's support from the start."],
   },
   {

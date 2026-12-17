@@ -8,6 +8,9 @@
 interface Item {
   src: string;
   alt: string;
+  title?: string;
+  kicker?: string;
+  caption?: string;
 }
 interface Props {
   images: Item[];
@@ -22,7 +25,17 @@ const parse = (alt: string) => {
   const [title, ...rest] = alt.split(', ');
   return { set: 'film', title, note: rest.join(', ') };
 };
-const items = images.map((img) => ({ ...img, thumb: thumb(img.src), ...parse(img.alt) }));
+const items = images.map((img) => {
+  const p = parse(img.alt);
+  return {
+    ...img,
+    thumb: thumb(img.src),
+    set: p.set,
+    title: img.title ?? p.title,
+    kicker: img.kicker ?? (p.set === 'mk' ? 'Mortal Kombat x Hip-Hop' : ''),
+    caption: img.caption ?? (p.set === 'mk' && p.note ? `${p.note} as ${p.title}` : p.note),
+  };
+});
 const sets = [
   { id: 'all', label: 'All' },
   { id: 'film', label: 'Film concepts' },
@@ -54,9 +67,12 @@ const sets = [
   </div>
 
   <div class="ig__caption" aria-live="polite">
-    <span class="ig__num" data-num>01 / {String(items.length).padStart(2, '0')}</span>
-    <strong data-title>{items[0].title}</strong>
-    <span class="ig__note" data-note>{items[0].note}</span>
+    <p class="ig__kicker">
+      <span class="ig__num" data-num>01 / {String(items.length).padStart(2, '0')}</span>
+      <span data-kicker>{items[0].kicker}</span>
+    </p>
+    <strong class="ig__title" data-title>{items[0].title}</strong>
+    <p class="ig__note" data-note>{items[0].caption}</p>
   </div>
 
   <ul class="ig__reel" role="list" data-reel>
@@ -70,7 +86,8 @@ const sets = [
           data-src={it.src}
           data-alt={it.alt}
           data-title={it.title}
-          data-note={it.set === 'mk' && it.note ? `${it.note} as ${it.title}` : it.note}
+          data-kicker={it.kicker}
+          data-note={it.caption}
         >
           <img src={it.thumb} alt="" loading="lazy" decoding="async" />
         </button>
@@ -270,10 +287,8 @@ const sets = [
   }
 
   .ig__caption {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.4rem var(--space-s);
+    display: grid;
+    gap: 0.35rem;
     padding-block: var(--space-xs);
     border-bottom: 1px solid var(--color-line);
   }
@@ -284,12 +299,25 @@ const sets = [
     color: var(--red);
   }
 
-  .ig__caption strong {
+  .ig__kicker {
+    display: flex;
+    gap: 0.8rem;
+    margin: 0;
+    font-size: var(--text-label);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--teal);
+  }
+
+  .ig__title {
     font-size: var(--text-lead);
     font-weight: 600;
   }
 
   .ig__note {
+    margin: 0;
+    max-width: 60ch;
+    line-height: 1.55;
     color: var(--color-muted);
   }
 

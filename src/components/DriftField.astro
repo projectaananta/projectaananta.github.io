@@ -69,8 +69,10 @@ const data = lanes.map((l) => ({ label: l.label, ids: l.ids ?? items.map((i) => 
         ))
       }
     </div>
-    <p class="db__name" data-db-name aria-live="polite"></p>
-    <p class="db__sub" data-db-sub></p>
+    <div class="db__caption">
+      <p class="db__name" data-db-name aria-live="polite"></p>
+      <p class="db__sub" data-db-sub></p>
+    </div>
   </div>
 
   <div class="db__bar">
@@ -425,33 +427,37 @@ const data = lanes.map((l) => ({ label: l.label, ids: l.ids ?? items.map((i) => 
   }
   .db__tile.is-current:focus-visible { outline: 2px solid #c0392b; outline-offset: 3px; }
 
-  .db__name {
+  /* Title and line under it stack in one block, so a two-line title pushes
+     the line down instead of running into it. */
+  .db__caption {
     position: absolute;
     left: 50%;
     top: calc(46% + clamp(4.6rem, 7.5vw, 6.6rem));
     translate: -50% 0;
-    margin: 0;
-    width: max-content;
-    max-width: 90%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.45rem;
+    width: min(90%, 40rem);
     text-align: center;
+  }
+  .db__name {
+    margin: 0;
     font-family: var(--font-display);
     font-stretch: 125%;
     font-size: clamp(0.85rem, 1.4vw, 1.1rem);
     font-weight: 700;
+    line-height: 1.35;
     letter-spacing: 0.16em;
     text-transform: uppercase;
+    text-wrap: balance;
   }
   .db__sub {
-    position: absolute;
-    left: 50%;
-    top: calc(46% + clamp(6.4rem, 9.6vw, 8.6rem));
-    translate: -50% 0;
     margin: 0;
     font-size: 0.62rem;
     letter-spacing: 0.2em;
     text-transform: uppercase;
     color: #8fd3cb;
-    white-space: nowrap;
   }
 
   /* Bottom bar: brand on the left, button hints on the right. */
@@ -541,8 +547,8 @@ const data = lanes.map((l) => ({ label: l.label, ids: l.ids ?? items.map((i) => 
     .db__cat[aria-pressed='true'] { border-color: #c0392b; background: rgba(192, 57, 43, 0.25); }
     .db__tab, .db__tick { display: none; }
     .db__tile { width: 52vw; }
-    .db__name { top: calc(46% + 22vw); font-size: 0.85rem; }
-    .db__sub { top: calc(46% + 22vw + 1.6rem); }
+    .db__caption { top: calc(46% + 22vw); }
+    .db__name { font-size: 0.85rem; }
     .db__bar { margin-inline: 0.6rem; padding: 0.5rem 0.6rem; }
     .db__brand { font-size: 0.6rem; letter-spacing: 0.16em; }
     .db__hints { gap: 0.3rem 0.7rem; }

@@ -25,7 +25,7 @@ const projects = defineCollection({
     /** Paths under `public/`, the first is the cover. */
     /** Optional: 'immersive' swaps the Records grid for the full-screen gallery. */
     gallery: z.enum(['immersive']).optional(),
-    images: z.array(z.object({ src: z.string(), alt: z.string(), wide: z.boolean().optional(), poster: z.string().optional(), width: z.number().optional(), height: z.number().optional() })),
+    images: z.array(z.object({ src: z.string(), alt: z.string(), title: z.string().optional(), kicker: z.string().optional(), caption: z.string().optional(), wide: z.boolean().optional(), poster: z.string().optional(), width: z.number().optional(), height: z.number().optional() })),
     /** main: the headline list. academic: school projects. earlier: the smaller Earlier work list. */
     tier: z.enum(['main', 'academic', 'earlier']).default('main'),
     /**

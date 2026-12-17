@@ -16,6 +16,7 @@ const extras = [
   { id: 'earlier', label: 'Branding', prefix: 'B', list: earlier },
 ].filter((x) => x.list.length > 0);
 const first = projects[0];
+const thumbOf = (src: string) => `/thumbs/${src.replace(/^\//, '').replace(/\//g, '__').replace(/\.[^.]+$/, '')}.webp`;
 const groupOf = (d: string) =>
   /design|research|brand/i.test(d) ? 'design' : 'art';
 const filters = [
@@ -64,6 +65,7 @@ const filters = [
               data-image={data.images[0].src}
               data-alt={data.images[0].alt}
             >
+              <img class="db__thumb" src={thumbOf(data.images[0].src)} alt="" loading="lazy" decoding="async" />
               <span class="db__num">{projectNumber(data.order)}</span>
               <span class="db__name">{data.title}</span>
               <span class="db__meta">{data.discipline}</span>
@@ -91,6 +93,7 @@ const filters = [
                   data-image={data.images[0].src}
                   data-alt={data.images[0].alt}
                 >
+                  <img class="db__thumb" src={thumbOf(data.images[0].src)} alt="" loading="lazy" decoding="async" />
                   <span class="db__num">{x.prefix}{i + 1}</span>
                   <span class="db__name">{data.title}</span>
                   <span class="db__meta">{data.discipline}</span>
@@ -284,6 +287,46 @@ const filters = [
 
   .db__item.is-picked::before {
     opacity: 1;
+  }
+
+  .db__thumb {
+    display: none;
+  }
+
+  /* Phones: no preview panel below the lists. Each row carries its own cover
+     and opens the entry on tap. */
+  @media (max-width: 59.99rem) {
+    .db__panel {
+      display: none;
+    }
+
+    .db__item {
+      grid-template-columns: 5.2rem 1fr auto;
+      grid-template-areas: 'thumb name year' 'thumb meta year';
+      padding: 0.7rem 0.8rem 0.7rem 0.7rem;
+    }
+
+    .db__thumb {
+      display: block;
+      grid-area: thumb;
+      width: 5.2rem;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+      border: 1px solid color-mix(in srgb, var(--hi) 16%, transparent);
+      background: var(--deep);
+    }
+
+    .db__num {
+      display: none;
+    }
+
+    .db__item.is-picked {
+      background: none;
+    }
+
+    .db__item.is-picked::before {
+      opacity: 0;
+    }
   }
 
   .db__num {
