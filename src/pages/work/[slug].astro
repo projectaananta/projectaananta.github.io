@@ -199,7 +199,7 @@ const railItems = [
   }
 
   .entry__crumb a {
-    color: #8fd3cb;
+    color: var(--teal);
     text-decoration: none;
   }
 
@@ -209,8 +209,8 @@ const railItems = [
 
   .entry__head {
     position: relative;
-    background: linear-gradient(180deg, rgba(4, 14, 16, 0.92), rgba(1, 5, 6, 0.92));
-    border: 1px solid rgba(233, 255, 251, 0.16);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--deep) 92%, transparent), color-mix(in srgb, var(--deep) 92%, transparent));
+    border: 1px solid color-mix(in srgb, var(--hi) 16%, transparent);
     padding-bottom: 1.3rem;
   }
 
@@ -218,7 +218,7 @@ const railItems = [
     margin: 0;
     aspect-ratio: 21 / 9;
     overflow: hidden;
-    background: #020809;
+    background: var(--deep);
   }
 
   .entry__cover img {
@@ -233,9 +233,9 @@ const railItems = [
     margin-top: -2.4rem;
     width: min(42rem, 88%);
     padding: 0.9rem 1.4rem 0.8rem;
-    background: linear-gradient(90deg, rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0.4));
-    border-top: 1px solid rgba(233, 255, 251, 0.14);
-    border-bottom: 1px solid rgba(233, 255, 251, 0.14);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--deep) 92%, transparent), color-mix(in srgb, var(--deep) 40%, transparent));
+    border-top: 1px solid color-mix(in srgb, var(--hi) 14%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--hi) 14%, transparent);
   }
 
   .entry__bar::before {
@@ -253,7 +253,7 @@ const railItems = [
     font-size: 0.64rem;
     letter-spacing: 0.22em;
     text-transform: uppercase;
-    color: #8fd3cb;
+    color: var(--teal);
   }
 
   .entry__title {
@@ -271,7 +271,7 @@ const railItems = [
     max-width: 62ch;
     font-size: var(--text-lead);
     line-height: 1.45;
-    color: #dcefec;
+    color: var(--soft);
   }
 
   .entry__body {
@@ -297,8 +297,8 @@ const railItems = [
     gap: 0.9rem;
     margin: 0;
     padding: 1rem 1.1rem;
-    border: 1px solid rgba(233, 255, 251, 0.12);
-    background: rgba(1, 6, 7, 0.6);
+    border: 1px solid color-mix(in srgb, var(--hi) 12%, transparent);
+    background: color-mix(in srgb, var(--deep) 60%, transparent);
   }
 
   .entry__facts dt {
@@ -311,13 +311,13 @@ const railItems = [
   .entry__facts dd {
     margin: 0.2rem 0 0;
     font-size: 0.9rem;
-    color: #e9fffb;
+    color: var(--hi);
   }
 
   .entry__toc {
     margin-top: 1rem;
     padding: 1rem 1.1rem;
-    border: 1px solid rgba(233, 255, 251, 0.12);
+    border: 1px solid color-mix(in srgb, var(--hi) 12%, transparent);
   }
 
   .entry__toc p {
@@ -338,7 +338,7 @@ const railItems = [
 
   .entry__toc a {
     font-size: 0.82rem;
-    color: #cfe6e3;
+    color: var(--soft);
     text-decoration: none;
   }
 
@@ -380,17 +380,17 @@ const railItems = [
   .entry__text :global(li) {
     font-size: 1.02rem;
     line-height: 1.7;
-    color: #d3e8e5;
+    color: var(--soft);
   }
 
   .entry__label {
     margin: 0 0 1rem;
     padding-bottom: 0.6rem;
-    border-bottom: 1px solid rgba(233, 255, 251, 0.14);
+    border-bottom: 1px solid color-mix(in srgb, var(--hi) 14%, transparent);
     font-size: 0.66rem;
     letter-spacing: 0.24em;
     text-transform: uppercase;
-    color: #8fd3cb;
+    color: var(--teal);
   }
 
   .entry__gallery ul {
@@ -413,14 +413,14 @@ const railItems = [
 
   .entry__gallery figure {
     margin: 0;
-    border: 1px solid rgba(233, 255, 251, 0.12);
-    background: #020809;
+    border: 1px solid color-mix(in srgb, var(--hi) 12%, transparent);
+    background: var(--deep);
   }
 
   .entry__frame {
     display: grid;
     place-items: center;
-    background: #020809;
+    background: var(--deep);
   }
 
   .entry__gallery img,
@@ -438,7 +438,7 @@ const railItems = [
     padding: 0.6rem 0.8rem;
     font-size: 0.75rem;
     color: var(--color-muted);
-    border-top: 1px solid rgba(233, 255, 251, 0.1);
+    border-top: 1px solid color-mix(in srgb, var(--hi) 10%, transparent);
   }
 
   .entry__gallery figcaption span {
@@ -451,7 +451,7 @@ const railItems = [
     align-items: center;
     margin-top: var(--space-l);
     padding-top: 1.2rem;
-    border-top: 1px solid rgba(233, 255, 251, 0.14);
+    border-top: 1px solid color-mix(in srgb, var(--hi) 14%, transparent);
   }
 
   @media (min-width: 48rem) {
@@ -468,7 +468,7 @@ const railItems = [
     display: grid;
     gap: 0.25rem;
     padding: 0.8rem 1rem;
-    border: 1px solid rgba(233, 255, 251, 0.12);
+    border: 1px solid color-mix(in srgb, var(--hi) 12%, transparent);
     text-decoration: none;
     color: inherit;
     transition: border-color 0.15s ease;
@@ -509,14 +509,14 @@ const railItems = [
   .entry__back kbd {
     padding: 0.15rem 0.4rem;
     border-radius: 0.2rem;
-    background: #e9fffb;
-    color: #020809;
+    background: var(--hi);
+    color: var(--deep);
     font: inherit;
     font-size: 0.6rem;
   }
 
   .entry__back:hover kbd {
     background: var(--red);
-    color: #fff8f5;
+    color: var(--hi);
   }
 </style>

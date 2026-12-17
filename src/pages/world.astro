@@ -204,7 +204,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
   }
 
   .world__map:focus-visible {
-    box-shadow: inset 0 0 0 1px rgba(233, 255, 251, 0.6);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hi) 60%, transparent);
   }
 
   .world__layer {
@@ -236,7 +236,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
     padding: 0;
     border: 0;
     background: none;
-    color: #f2fffc;
+    color: var(--hi);
     cursor: pointer;
     /* --k keeps markers their own size while the map scales mid-zoom. */
     transform: translate(-50%, -50%) scale(var(--k, 1));
@@ -251,11 +251,11 @@ const byId = new Map(places.map((p) => [p.id, p]));
     place-items: center;
     width: 1.9rem;
     height: 1.9rem;
-    border: 1.5px solid var(--pin, #8fd3cb);
+    border: 1.5px solid var(--pin, var(--teal));
     border-radius: 50%;
-    background: rgba(2, 10, 11, 0.88);
-    color: var(--pin, #8fd3cb);
-    box-shadow: 0 0 0.9rem color-mix(in srgb, var(--pin, #8fd3cb) 55%, transparent);
+    background: color-mix(in srgb, var(--deep) 88%, transparent);
+    color: var(--pin, var(--teal));
+    box-shadow: 0 0 0.9rem color-mix(in srgb, var(--pin, var(--teal)) 55%, transparent);
   }
 
 
@@ -296,8 +296,8 @@ const byId = new Map(places.map((p) => [p.id, p]));
     min-width: 1rem;
     padding: 0 0.2rem;
     border-radius: 0.5rem;
-    background: #020a0b;
-    border: 1px solid rgba(233, 255, 251, 0.6);
+    background: var(--deep);
+    border: 1px solid color-mix(in srgb, var(--hi) 60%, transparent);
     font-size: 0.55rem;
     line-height: 0.95rem;
   }
@@ -311,8 +311,8 @@ const byId = new Map(places.map((p) => [p.id, p]));
     font-size: 0.72rem;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: #e9fffb;
-    text-shadow: 0 0 0.4rem #020a0b, 0 0 0.4rem #020a0b;
+    color: var(--hi);
+    text-shadow: 0 0 0.4rem var(--deep), 0 0 0.4rem var(--deep);
   }
   .pin__name[data-side='left'],
   .pin__name[data-side='right'] {
@@ -327,23 +327,26 @@ const byId = new Map(places.map((p) => [p.id, p]));
     left: calc(100% + 0.6rem);
   }
 
-  [data-kind='studio'] { --pin: #f2fffc; }
+  [data-kind='studio'] { --pin: var(--hi); }
   [data-kind='work'] { --pin: #4fd1c1; }
   [data-kind='award'] { --pin: #e8c36a; }
   [data-kind='project'] { --pin: #9fb8ff; }
-  .card__menu :global([data-kind='studio']) { --pin: #f2fffc; }
+  .card__menu :global([data-kind='studio']) { --pin: var(--hi); }
   .card__menu :global([data-kind='work']) { --pin: #4fd1c1; }
   .card__menu :global([data-kind='award']) { --pin: #e8c36a; }
   .card__menu :global([data-kind='project']) { --pin: #9fb8ff; }
+  :global(html[data-theme='light']) :is([data-kind='work'], .card__menu [data-kind='work']) { --pin: #1f6f66; }
+  :global(html[data-theme='light']) :is([data-kind='award'], .card__menu [data-kind='award']) { --pin: #8a6a12; }
+  :global(html[data-theme='light']) :is([data-kind='project'], .card__menu [data-kind='project']) { --pin: #3b4fa8; }
 
   .card {
     position: absolute;
     z-index: 3;
     width: min(27rem, calc(100% - 1.5rem));
     padding: 0 0 0.9rem;
-    background: linear-gradient(180deg, rgba(4, 14, 16, 0.96), rgba(1, 5, 6, 0.96));
-    border: 1px solid rgba(233, 255, 251, 0.18);
-    box-shadow: 0 1.2rem 3rem rgba(0, 0, 0, 0.6);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--deep) 96%, transparent), color-mix(in srgb, var(--deep) 96%, transparent));
+    border: 1px solid color-mix(in srgb, var(--hi) 18%, transparent);
+    box-shadow: 0 1.2rem 3rem color-mix(in srgb, var(--deep) 60%, transparent);
     cursor: auto;
   }
 
@@ -355,11 +358,11 @@ const byId = new Map(places.map((p) => [p.id, p]));
     width: 100%;
     aspect-ratio: 16 / 9;
     overflow: hidden;
-    color: var(--pin, #8fd3cb);
-    border-bottom: 1px solid rgba(233, 255, 251, 0.18);
+    color: var(--pin, var(--teal));
+    border-bottom: 1px solid color-mix(in srgb, var(--hi) 18%, transparent);
     background:
-      repeating-linear-gradient(135deg, rgba(143, 211, 203, 0.06) 0 1px, transparent 1px 14px),
-      radial-gradient(circle at 50% 45%, rgba(40, 110, 105, 0.35), rgba(2, 10, 11, 0.95) 70%);
+      repeating-linear-gradient(135deg, color-mix(in srgb, var(--teal) 6%, transparent) 0 1px, transparent 1px 14px),
+      radial-gradient(circle at 50% 45%, rgba(40, 110, 105, 0.35), color-mix(in srgb, var(--deep) 95%, transparent) 70%);
   }
 
   .card__icon {
@@ -396,9 +399,9 @@ const byId = new Map(places.map((p) => [p.id, p]));
   .card__bar {
     position: relative;
     padding: 0.7rem 1.1rem 0.6rem;
-    background: linear-gradient(90deg, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.25));
-    border-top: 1px solid rgba(233, 255, 251, 0.12);
-    border-bottom: 1px solid rgba(233, 255, 251, 0.12);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--deep) 85%, transparent), color-mix(in srgb, var(--deep) 25%, transparent));
+    border-top: 1px solid color-mix(in srgb, var(--hi) 12%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--hi) 12%, transparent);
   }
 
   .card__media + .card__bar {
@@ -421,7 +424,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
     font-size: 0.6rem;
     letter-spacing: 0.24em;
     text-transform: uppercase;
-    color: #8fd3cb;
+    color: var(--teal);
   }
 
   .card__title {
@@ -431,7 +434,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
     font-size: 1rem;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: #f2fffc;
+    color: var(--hi);
   }
 
   .card__kind {
@@ -457,7 +460,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
     margin: 0 0 0.7rem;
     font-size: 0.86rem;
     line-height: 1.55;
-    color: #cfe6e3;
+    color: var(--soft);
   }
 
   .card__body :global(p:last-child) { margin-bottom: 0; }
@@ -476,7 +479,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
     padding: 0.1rem 0.3rem;
     border: 0;
     background: none;
-    color: #e9fffb;
+    color: var(--hi);
     font-size: 0.6rem;
     line-height: 1;
     cursor: pointer;
@@ -490,7 +493,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
     gap: 0.9rem;
     margin: 0.9rem 1.1rem 0;
     padding-top: 0.7rem;
-    border-top: 1px solid rgba(233, 255, 251, 0.12);
+    border-top: 1px solid color-mix(in srgb, var(--hi) 12%, transparent);
   }
 
   .card__pager {
@@ -499,16 +502,16 @@ const byId = new Map(places.map((p) => [p.id, p]));
     gap: 0.4rem;
     font-size: 0.66rem;
     letter-spacing: 0.12em;
-    color: #8fd3cb;
+    color: var(--teal);
   }
 
   .card__pager[hidden], .card__link[hidden] { display: none; }
 
   .card__pager button {
     padding: 0.2rem 0.35rem;
-    border: 1px solid rgba(233, 255, 251, 0.25);
+    border: 1px solid color-mix(in srgb, var(--hi) 25%, transparent);
     background: none;
-    color: #e9fffb;
+    color: var(--hi);
     font-size: 0.55rem;
     cursor: pointer;
   }
@@ -519,7 +522,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
     font-size: 0.64rem;
     letter-spacing: 0.2em;
     text-transform: uppercase;
-    color: #f2fffc;
+    color: var(--hi);
   }
 
   .card__link:hover { color: var(--red); }
@@ -532,7 +535,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
     padding: 0;
     border: 0;
     background: none;
-    color: #e9fffb;
+    color: var(--hi);
     font-size: 0.7rem;
     letter-spacing: 0.12em;
     cursor: pointer;
@@ -541,13 +544,13 @@ const byId = new Map(places.map((p) => [p.id, p]));
   .card__back kbd {
     padding: 0.15rem 0.35rem;
     border-radius: 0.2rem;
-    background: #e9fffb;
-    color: #020809;
+    background: var(--hi);
+    color: var(--deep);
     font: inherit;
     font-size: 0.58rem;
   }
 
-  .card__back:hover kbd { background: var(--red); color: #fff8f5; }
+  .card__back:hover kbd { background: var(--red); color: var(--hi); }
 
   /* A place with several entries: a list to pick from, like a game map's stack. */
   .card[data-mode='menu'] :is(.card__media, .card__kind, .card__body, .card__scroll) { display: none; }
@@ -568,8 +571,8 @@ const byId = new Map(places.map((p) => [p.id, p]));
     justify-self: start;
     margin: 0 0 0.55rem 1.1rem;
     padding: 0.2rem 0.55rem;
-    background: #e9fffb;
-    color: #020a0b;
+    background: var(--hi);
+    color: var(--deep);
     font-size: 0.58rem;
     font-weight: 600;
     letter-spacing: 0.2em;
@@ -585,7 +588,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
     padding: 0.5rem 1rem 0.5rem 1.4rem;
     border: 0;
     background: none;
-    color: rgba(233, 255, 251, 0.5);
+    color: color-mix(in srgb, var(--hi) 50%, transparent);
     font-family: var(--font-display);
     font-stretch: 125%;
     font-size: 0.72rem;
@@ -603,8 +606,8 @@ const byId = new Map(places.map((p) => [p.id, p]));
     top: 50%;
     width: 1rem;
     height: 2px;
-    background: linear-gradient(90deg, transparent, #e9fffb);
-    box-shadow: 0 0 0.7rem 0.1rem rgba(233, 255, 251, 0.7);
+    background: linear-gradient(90deg, transparent, var(--hi));
+    box-shadow: 0 0 0.7rem 0.1rem color-mix(in srgb, var(--hi) 70%, transparent);
     transform: translateY(-50%);
     opacity: 0;
     transition: opacity 0.15s;
@@ -613,7 +616,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
   .card__menu :global(button:focus-visible) {
     outline: none;
     color: #fff;
-    background: linear-gradient(90deg, rgba(233, 255, 251, 0.1), rgba(0, 0, 0, 0.55) 40%);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--hi) 10%, transparent), color-mix(in srgb, var(--deep) 55%, transparent) 40%);
   }
   .card__menu :global(button.is-current::before),
   .card__menu :global(button:focus-visible::before) { opacity: 1; }
@@ -621,7 +624,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
     flex: none;
     width: 0.45rem;
     height: 0.45rem;
-    background: var(--pin, #8fd3cb);
+    background: var(--pin, var(--teal));
     transform: rotate(45deg);
   }
   .card__menu :global(.card__menu-name) { min-width: 0; }
@@ -669,7 +672,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
     margin: 0 0 0.45rem;
     aspect-ratio: 16 / 10;
     overflow: hidden;
-    border: 1px solid rgba(233, 255, 251, 0.18);
+    border: 1px solid color-mix(in srgb, var(--hi) 18%, transparent);
     background: #04100f;
   }
   .card__peek-media::before {
@@ -692,7 +695,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
     font-size: 0.58rem;
     letter-spacing: 0.18em;
     text-transform: uppercase;
-    color: var(--pin, #8fd3cb);
+    color: var(--pin, var(--teal));
   }
   .card__peek-title {
     margin: 0;
@@ -708,14 +711,14 @@ const byId = new Map(places.map((p) => [p.id, p]));
     margin: 0;
     font-size: 0.78rem;
     line-height: 1.5;
-    color: rgba(233, 255, 251, 0.72);
+    color: color-mix(in srgb, var(--hi) 72%, transparent);
   }
   .card__hint kbd {
     padding: 0.1rem 0.35rem;
-    border: 1px solid rgba(233, 255, 251, 0.35);
+    border: 1px solid color-mix(in srgb, var(--hi) 35%, transparent);
     font-family: inherit;
     font-size: 0.58rem;
-    color: #e9fffb;
+    color: var(--hi);
   }
 
   /* Desktop with a mouse: no zoom, only the button that shows everything. */
@@ -740,9 +743,9 @@ const byId = new Map(places.map((p) => [p.id, p]));
 
   .world__regions button {
     padding: 0.55rem 0.9rem;
-    border: 1px solid rgba(233, 255, 251, 0.25);
-    background: rgba(1, 5, 6, 0.85);
-    color: #e9fffb;
+    border: 1px solid color-mix(in srgb, var(--hi) 25%, transparent);
+    background: color-mix(in srgb, var(--deep) 85%, transparent);
+    color: var(--hi);
     font: inherit;
     font-size: 0.8rem;
     letter-spacing: 0.08em;
@@ -753,7 +756,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
 
   .world__regions button:hover,
   .world__regions button:focus-visible {
-    background: rgba(160, 245, 233, 0.14);
+    background: color-mix(in srgb, var(--hi) 14%, transparent);
     outline: none;
   }
 
@@ -769,7 +772,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
     bottom: 1rem;
     margin: 0;
     padding: 0.45rem 0.75rem;
-    background: rgba(1, 5, 6, 0.8);
+    background: color-mix(in srgb, var(--deep) 80%, transparent);
     font-size: 0.8rem;
     color: #cdeee9;
     pointer-events: none;
@@ -787,22 +790,22 @@ const byId = new Map(places.map((p) => [p.id, p]));
   .world__zoom button {
     width: 1.8rem;
     height: 1.8rem;
-    border: 1px solid rgba(233, 255, 251, 0.3);
-    background: rgba(1, 5, 6, 0.8);
-    color: #f2fffc;
+    border: 1px solid color-mix(in srgb, var(--hi) 30%, transparent);
+    background: color-mix(in srgb, var(--deep) 80%, transparent);
+    color: var(--hi);
     font: inherit;
     cursor: pointer;
   }
 
   .world__zoom button:hover {
-    border-color: #e9fffb;
+    border-color: var(--hi);
   }
 
   .world__zoom-bar {
     position: relative;
     width: 2px;
     height: 4.5rem;
-    background: rgba(233, 255, 251, 0.2);
+    background: color-mix(in srgb, var(--hi) 20%, transparent);
   }
 
   .world__zoom-bar i {
@@ -811,7 +814,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
     width: 8px;
     height: 8px;
     rotate: 45deg;
-    background: #e9fffb;
+    background: var(--hi);
     bottom: var(--z, 0%);
     translate: 0 50%;
   }
@@ -821,8 +824,8 @@ const byId = new Map(places.map((p) => [p.id, p]));
     grid-template-rows: auto auto minmax(0, 1fr);
     gap: 0.6rem;
     padding: var(--space-s) var(--space-s) var(--space-m);
-    background: rgba(1, 6, 7, 0.88);
-    border-top: 1px solid rgba(233, 255, 251, 0.14);
+    background: color-mix(in srgb, var(--deep) 88%, transparent);
+    border-top: 1px solid color-mix(in srgb, var(--hi) 14%, transparent);
   }
 
   .legend__title {
@@ -832,7 +835,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
     font-size: 0.85rem;
     letter-spacing: 0.24em;
     text-transform: uppercase;
-    color: #f2fffc;
+    color: var(--hi);
   }
 
   .legend__filters {
@@ -840,7 +843,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
     gap: 0.15rem;
     margin: 0;
     padding: 0 0 0.6rem;
-    border-bottom: 1px solid rgba(233, 255, 251, 0.12);
+    border-bottom: 1px solid color-mix(in srgb, var(--hi) 12%, transparent);
   }
 
   .legend__filter,
@@ -866,7 +869,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
   .legend__filter:hover,
   .legend__entry:hover,
   .legend__entry.is-picked {
-    background: rgba(160, 245, 233, 0.1);
+    background: color-mix(in srgb, var(--hi) 10%, transparent);
     box-shadow: inset 3px 0 0 var(--red);
   }
 
@@ -930,7 +933,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
     overflow-y: auto;
     padding-right: 0.5rem;
     scrollbar-width: thin;
-    scrollbar-color: #8fd3cb rgba(233, 255, 251, 0.08);
+    scrollbar-color: var(--teal) color-mix(in srgb, var(--hi) 8%, transparent);
   }
 
   .legend__scroll::-webkit-scrollbar {
@@ -938,11 +941,11 @@ const byId = new Map(places.map((p) => [p.id, p]));
   }
 
   .legend__scroll::-webkit-scrollbar-track {
-    background: rgba(233, 255, 251, 0.08);
+    background: color-mix(in srgb, var(--hi) 8%, transparent);
   }
 
   .legend__scroll::-webkit-scrollbar-thumb {
-    background: #8fd3cb;
+    background: var(--teal);
     border-radius: 0;
   }
 
@@ -985,7 +988,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
       min-height: 0;
       overflow: hidden;
       border-top: 0;
-      border-left: 1px solid rgba(233, 255, 251, 0.14);
+      border-left: 1px solid color-mix(in srgb, var(--hi) 14%, transparent);
     }
 
     .legend__scroll {
@@ -1017,7 +1020,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
       overflow-x: auto;
       gap: 0.3rem;
       padding: 0.55rem 0.6rem;
-      background: linear-gradient(180deg, rgba(1, 5, 6, 0.9), rgba(1, 5, 6, 0));
+      background: linear-gradient(180deg, color-mix(in srgb, var(--deep) 90%, transparent), color-mix(in srgb, var(--deep) 0%, transparent));
       scrollbar-width: none;
     }
     .world__regions::-webkit-scrollbar { display: none; }
@@ -1073,7 +1076,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
       top: 0;
       z-index: 2;
       height: 44svh;
-      border-bottom: 1px solid rgba(233, 255, 251, 0.16);
+      border-bottom: 1px solid color-mix(in srgb, var(--hi) 16%, transparent);
     }
     .world__hint { display: none; }
 
@@ -1091,7 +1094,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
       padding: 0;
       border: 0;
       box-shadow: none;
-      background: #020a0b;
+      background: var(--deep);
       display: flex;
       flex-direction: column;
     }
@@ -1123,11 +1126,11 @@ const byId = new Map(places.map((p) => [p.id, p]));
       gap: 0.5rem;
       margin: 0;
       padding: 0.6rem 0.8rem calc(0.6rem + env(safe-area-inset-bottom));
-      background: #020a0b !important;
+      background: var(--deep) !important;
       opacity: 1;
       isolation: isolate;
-      box-shadow: 0 -1.2rem 1.2rem -0.4rem #020a0b;
-      border-top: 1px solid rgba(233, 255, 251, 0.16);
+      box-shadow: 0 -1.2rem 1.2rem -0.4rem var(--deep);
+      border-top: 1px solid color-mix(in srgb, var(--hi) 16%, transparent);
     }
     .card__pager { gap: 0.3rem; font-size: 0.8rem; }
     .card__pager button,
@@ -1138,7 +1141,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      border: 1px solid rgba(233, 255, 251, 0.25);
+      border: 1px solid color-mix(in srgb, var(--hi) 25%, transparent);
       font-size: 0.72rem;
     }
     .card__pager button { font-size: 0.7rem; }
@@ -1169,14 +1172,14 @@ const byId = new Map(places.map((p) => [p.id, p]));
       padding: 0 0.8rem;
       white-space: nowrap;
       min-height: 2.6rem;
-      border: 1px solid rgba(233, 255, 251, 0.16);
+      border: 1px solid color-mix(in srgb, var(--hi) 16%, transparent);
       font-size: 0.74rem;
       letter-spacing: 0.04em;
     }
     .legend__scroll { max-height: none; overflow: visible; padding-right: 0; }
     .legend__entry {
       min-height: 3.6rem;
-      border-bottom: 1px solid rgba(233, 255, 251, 0.08);
+      border-bottom: 1px solid color-mix(in srgb, var(--hi) 8%, transparent);
       font-size: 0.9rem;
     }
     .legend__icon { width: 2.2rem; height: 2.2rem; }
@@ -1186,9 +1189,9 @@ const byId = new Map(places.map((p) => [p.id, p]));
       margin-left: auto;
       padding-left: 0.6rem;
       font-size: 0.55rem;
-      color: rgba(233, 255, 251, 0.35);
+      color: color-mix(in srgb, var(--hi) 35%, transparent);
     }
-    .legend__entry:active { background: rgba(143, 211, 203, 0.12); }
+    .legend__entry:active { background: color-mix(in srgb, var(--teal) 12%, transparent); }
     .legend__meta { font-size: 0.74rem; }
   }
 

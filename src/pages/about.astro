@@ -216,7 +216,7 @@ const records = [
   }
 
   .entry__crumb a {
-    color: #8fd3cb;
+    color: var(--teal);
     text-decoration: none;
   }
 
@@ -226,8 +226,8 @@ const records = [
 
   .about__head {
     display: grid;
-    background: linear-gradient(180deg, rgba(4, 14, 16, 0.92), rgba(1, 5, 6, 0.92));
-    border: 1px solid rgba(233, 255, 251, 0.16);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--deep) 92%, transparent), color-mix(in srgb, var(--deep) 92%, transparent));
+    border: 1px solid color-mix(in srgb, var(--hi) 16%, transparent);
   }
 
   @media (min-width: 52rem) {
@@ -242,7 +242,7 @@ const records = [
     aspect-ratio: 4 / 5;
     max-height: 34rem;
     overflow: hidden;
-    background: #020809;
+    background: var(--deep);
   }
 
   .about__portrait img {
@@ -260,9 +260,9 @@ const records = [
   .entry__bar {
     position: relative;
     padding: 0.9rem 1.4rem 0.8rem;
-    background: linear-gradient(90deg, rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0.2));
-    border-top: 1px solid rgba(233, 255, 251, 0.14);
-    border-bottom: 1px solid rgba(233, 255, 251, 0.14);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--deep) 92%, transparent), color-mix(in srgb, var(--deep) 20%, transparent));
+    border-top: 1px solid color-mix(in srgb, var(--hi) 14%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--hi) 14%, transparent);
   }
 
   .entry__bar::before {
@@ -280,7 +280,7 @@ const records = [
     font-size: 0.64rem;
     letter-spacing: 0.22em;
     text-transform: uppercase;
-    color: #8fd3cb;
+    color: var(--teal);
   }
 
   .entry__title {
@@ -299,7 +299,7 @@ const records = [
     max-width: 52ch;
     font-size: var(--text-lead);
     line-height: 1.45;
-    color: #dcefec;
+    color: var(--soft);
   }
 
   .about__facts {
@@ -308,7 +308,7 @@ const records = [
     gap: 1rem;
     margin: 1.4rem 1.4rem 0;
     padding-top: 1rem;
-    border-top: 1px solid rgba(233, 255, 251, 0.12);
+    border-top: 1px solid color-mix(in srgb, var(--hi) 12%, transparent);
   }
 
   .about__facts dt,
@@ -316,13 +316,13 @@ const records = [
     font-size: 0.62rem;
     letter-spacing: 0.22em;
     text-transform: uppercase;
-    color: var(--color-dim, #7f9c98);
+    color: var(--color-dim, var(--color-muted));
   }
 
   .about__facts dd {
     margin: 0.25rem 0 0;
     font-size: 0.92rem;
-    color: #e9fffb;
+    color: var(--hi);
   }
 
   .about__body {
@@ -340,8 +340,8 @@ const records = [
   .entry__label {
     margin: 0 0 1rem;
     padding-bottom: 0.6rem;
-    border-bottom: 1px solid rgba(233, 255, 251, 0.14);
-    color: #8fd3cb;
+    border-bottom: 1px solid color-mix(in srgb, var(--hi) 14%, transparent);
+    color: var(--teal);
     font-weight: normal;
   }
 
@@ -350,7 +350,7 @@ const records = [
     max-width: 58ch;
     font-size: 1.02rem;
     line-height: 1.7;
-    color: #d3e8e5;
+    color: var(--soft);
   }
 
   .records {
@@ -367,9 +367,9 @@ const records = [
     gap: 0.9rem;
     align-items: center;
     padding: 0.9rem 1rem;
-    border: 1px solid rgba(233, 255, 251, 0.1);
+    border: 1px solid color-mix(in srgb, var(--hi) 10%, transparent);
     border-left: 3px solid transparent;
-    background: rgba(1, 6, 7, 0.6);
+    background: color-mix(in srgb, var(--deep) 60%, transparent);
     color: inherit;
     text-decoration: none;
     transition: background-color 0.15s ease, border-color 0.15s ease;
@@ -383,7 +383,7 @@ const records = [
 
   a.record:hover,
   a.record:focus-visible {
-    background: rgba(20, 60, 60, 0.45);
+    background: color-mix(in srgb, var(--deep) 45%, transparent);
     border-left-color: var(--red);
   }
 
@@ -398,8 +398,8 @@ const records = [
     place-items: center;
     width: 2.4rem;
     height: 2.4rem;
-    border: 1px solid rgba(143, 211, 203, 0.4);
-    color: #8fd3cb;
+    border: 1px solid color-mix(in srgb, var(--teal) 40%, transparent);
+    color: var(--teal);
   }
 
   .record__text {
@@ -409,7 +409,7 @@ const records = [
 
   .record__text strong {
     font-weight: 600;
-    color: #e9fffb;
+    color: var(--hi);
   }
 
   .record__text span {
@@ -422,7 +422,7 @@ const records = [
     font-size: 0.66rem;
     letter-spacing: 0.18em;
     text-transform: uppercase;
-    color: #8fd3cb;
+    color: var(--teal);
   }
 
   @media (min-width: 48rem) {
@@ -460,14 +460,14 @@ const records = [
     display: grid;
     gap: 0.35rem;
     padding: 1rem 1.1rem;
-    border: 1px solid rgba(233, 255, 251, 0.1);
+    border: 1px solid color-mix(in srgb, var(--hi) 10%, transparent);
     border-left: 3px solid var(--red);
-    background: rgba(1, 6, 7, 0.6);
+    background: color-mix(in srgb, var(--deep) 60%, transparent);
   }
 
   .brings strong {
     font-weight: 600;
-    color: #e9fffb;
+    color: var(--hi);
   }
 
   .brings span {
@@ -480,14 +480,14 @@ const records = [
     margin: 0;
     padding: 0;
     list-style: none;
-    border-top: 1px solid rgba(233, 255, 251, 0.1);
+    border-top: 1px solid color-mix(in srgb, var(--hi) 10%, transparent);
   }
 
   .role {
     display: grid;
     gap: 0.3rem 1.2rem;
     padding: 1rem 0;
-    border-bottom: 1px solid rgba(233, 255, 251, 0.1);
+    border-bottom: 1px solid color-mix(in srgb, var(--hi) 10%, transparent);
   }
 
   @media (min-width: 48rem) {
@@ -505,12 +505,12 @@ const records = [
   .role__head strong {
     display: block;
     font-weight: 600;
-    color: #e9fffb;
+    color: var(--hi);
   }
 
   .role__head span {
     font-size: 0.85rem;
-    color: #8fd3cb;
+    color: var(--teal);
   }
 
   .role__when {
@@ -523,7 +523,7 @@ const records = [
   .role__result {
     font-size: 0.95rem;
     line-height: 1.6;
-    color: #d3e8e5;
+    color: var(--soft);
   }
 
   .school {
@@ -532,7 +532,7 @@ const records = [
     list-style: none;
     display: grid;
     gap: 0.55rem;
-    color: #d3e8e5;
+    color: var(--soft);
   }
 
   .school li::before {
@@ -543,9 +543,9 @@ const records = [
   .hire {
     margin-top: var(--space-l);
     padding: 1.4rem;
-    border: 1px solid rgba(233, 255, 251, 0.16);
+    border: 1px solid color-mix(in srgb, var(--hi) 16%, transparent);
     border-left: 3px solid var(--red);
-    background: linear-gradient(180deg, rgba(4, 14, 16, 0.92), rgba(1, 5, 6, 0.92));
+    background: linear-gradient(180deg, color-mix(in srgb, var(--deep) 92%, transparent), color-mix(in srgb, var(--deep) 92%, transparent));
   }
 
   .hire__line {
@@ -553,7 +553,7 @@ const records = [
     max-width: 52ch;
     font-size: var(--text-lead);
     line-height: 1.45;
-    color: #e9fffb;
+    color: var(--hi);
   }
 
   .hire__links {
@@ -574,8 +574,8 @@ const records = [
     display: grid;
     gap: 0.2rem;
     padding: 0.85rem 1rem;
-    border: 1px solid rgba(143, 211, 203, 0.35);
-    color: #e9fffb;
+    border: 1px solid color-mix(in srgb, var(--teal) 35%, transparent);
+    color: var(--hi);
     font-size: 0.72rem;
     letter-spacing: 0.18em;
     text-transform: uppercase;
@@ -592,7 +592,7 @@ const records = [
 
   .hire__links a:hover,
   .hire__links a:focus-visible {
-    background: rgba(20, 60, 60, 0.45);
+    background: color-mix(in srgb, var(--deep) 45%, transparent);
     border-color: var(--red);
   }
 </style>

@@ -85,17 +85,17 @@ const year = new Date().getFullYear();
   .footer {
     margin-top: var(--space-xl);
     padding-block: var(--space-m) var(--space-s);
-    border-top: 1px solid rgba(200, 255, 247, 0.12);
-    background: linear-gradient(to bottom, rgba(2, 10, 11, 0.5), rgba(2, 10, 11, 0.94));
-    color: #e9fffb;
+    border-top: 1px solid color-mix(in srgb, var(--hi) 12%, transparent);
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--deep) 50%, transparent), color-mix(in srgb, var(--deep) 94%, transparent));
+    color: var(--hi);
   }
 
   .footer__panel {
     display: grid;
     gap: 1rem;
     align-items: center;
-    border: 1px solid rgba(233, 255, 251, 0.16);
-    background: linear-gradient(180deg, rgba(4, 14, 16, 0.92), rgba(1, 5, 6, 0.92));
+    border: 1px solid color-mix(in srgb, var(--hi) 16%, transparent);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--deep) 92%, transparent), color-mix(in srgb, var(--deep) 92%, transparent));
     padding: 1rem 1rem 1rem 0;
   }
 
@@ -126,7 +126,7 @@ const year = new Date().getFullYear();
     font-size: 0.62rem;
     letter-spacing: 0.22em;
     text-transform: uppercase;
-    color: #8fd3cb;
+    color: var(--teal);
   }
 
   .footer__title {
@@ -145,7 +145,7 @@ const year = new Date().getFullYear();
     gap: 0.9rem;
     margin-left: 1.4rem;
     padding: 0.9rem 1.3rem;
-    border: 1px solid rgba(233, 255, 251, 0.5);
+    border: 1px solid color-mix(in srgb, var(--hi) 50%, transparent);
     color: inherit;
     text-decoration: none;
     font-size: 0.78rem;
@@ -163,8 +163,8 @@ const year = new Date().getFullYear();
   .footer__cta kbd {
     padding: 0.1rem 0.4rem;
     border-radius: 0.2rem;
-    background: #e9fffb;
-    color: #020809;
+    background: var(--hi);
+    color: var(--deep);
     font: inherit;
     font-size: 0.7rem;
   }
@@ -184,10 +184,10 @@ const year = new Date().getFullYear();
     width: 100%;
     height: 100%;
     padding: 0.8rem 1rem;
-    border: 1px solid rgba(233, 255, 251, 0.1);
+    border: 1px solid color-mix(in srgb, var(--hi) 10%, transparent);
     border-left: 3px solid transparent;
-    background: rgba(1, 6, 7, 0.6);
-    color: #e9fffb;
+    background: color-mix(in srgb, var(--deep) 60%, transparent);
+    color: var(--hi);
     font: inherit;
     font-size: 0.88rem;
     text-align: left;
@@ -200,7 +200,7 @@ const year = new Date().getFullYear();
   .footer__links a:focus-visible,
   .footer__replay:hover,
   .footer__replay:focus-visible {
-    background: rgba(20, 60, 60, 0.45);
+    background: color-mix(in srgb, var(--deep) 45%, transparent);
     border-left-color: var(--red);
   }
 
@@ -213,6 +213,6 @@ const year = new Date().getFullYear();
     font-size: 0.62rem;
     letter-spacing: 0.2em;
     text-transform: uppercase;
-    color: #7f9c98;
+    color: var(--color-muted);
   }
 </style>

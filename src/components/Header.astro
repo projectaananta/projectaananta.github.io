@@ -51,6 +51,13 @@ const isCurrent = (href: string) => path.startsWith(href);
           <input type="range" min="0" max="100" step="5" value="50" data-sound-vol />
         </label>
       </div>
+      <button class="theme" type="button" data-theme-toggle aria-pressed="false" aria-label="Light mode">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <circle class="theme__sun" cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.6" />
+          <path class="theme__sun" d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          <path class="theme__moon" d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+        </svg>
+      </button>
       <a class="header__contact" href={`mailto:${site.contact.email}`}>Contact</a>
     </div>
   </div>
@@ -58,6 +65,27 @@ const isCurrent = (href: string) => path.startsWith(href);
 
 <script>
   import '../scripts/sound';
+
+  // Light mode toggle: saved, and kept across page changes by the layout's head script.
+  const syncTheme = () => {
+    const light = document.documentElement.dataset.theme === 'light';
+    document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(light));
+      b.setAttribute('aria-label', light ? 'Dark mode' : 'Light mode');
+      if (!b.dataset.bound) {
+        b.dataset.bound = '1';
+        b.addEventListener('click', () => {
+          const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+          try { localStorage.setItem('aananta:theme', next); } catch {}
+          if (next === 'light') document.documentElement.dataset.theme = 'light';
+          else delete document.documentElement.dataset.theme;
+          syncTheme();
+        });
+      }
+    });
+  };
+  syncTheme();
+  document.addEventListener('astro:page-load', syncTheme);
   import { navigate } from 'astro:transitions/client';
 
   // Q and E step through the tabs, as on a game menu. Typing in a field is left alone.
@@ -81,6 +109,27 @@ const isCurrent = (href: string) => path.startsWith(href);
 </script>
 
 <style>
+  .theme {
+    display: inline-grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border: 1px solid var(--color-line);
+    background: transparent;
+    color: var(--color-muted);
+    cursor: pointer;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .theme:hover,
+  .theme:focus-visible {
+    color: var(--color-text);
+    border-color: color-mix(in srgb, var(--color-text) 40%, transparent);
+  }
+  .theme .theme__moon { display: none; }
+  :global(html[data-theme='light']) .theme .theme__sun { display: none; }
+  :global(html[data-theme='light']) .theme .theme__moon { display: inline; }
+
   .header__logo :global(.logo__mark) {
     color: var(--red);
   }
@@ -88,8 +137,8 @@ const isCurrent = (href: string) => path.startsWith(href);
   .header {
     position: relative;
     z-index: 10;
-    border-bottom: 1px solid rgba(200, 255, 247, 0.12);
-    background: linear-gradient(to bottom, rgba(2, 10, 11, 0.75), rgba(2, 10, 11, 0));
+    border-bottom: 1px solid color-mix(in srgb, var(--hi) 12%, transparent);
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--deep) 75%, transparent), color-mix(in srgb, var(--deep) 0%, transparent));
   }
 
   .header__inner {
@@ -116,7 +165,7 @@ const isCurrent = (href: string) => path.startsWith(href);
   .header__name :global(.header__logo) {
     width: 2rem;
     height: auto;
-    filter: drop-shadow(0 0 0.35rem rgba(160, 245, 233, 0.45));
+    filter: drop-shadow(0 0 0.35rem color-mix(in srgb, var(--hi) 45%, transparent));
   }
 
     .header__word {
@@ -155,14 +204,14 @@ const isCurrent = (href: string) => path.startsWith(href);
     width: 0;
     height: 2px;
     translate: -50% 0;
-    background: #e9fffb;
-    box-shadow: 0 0 0.8rem rgba(160, 245, 233, 0.8);
+    background: var(--hi);
+    box-shadow: 0 0 0.8rem color-mix(in srgb, var(--hi) 80%, transparent);
     transition: width 0.25s ease;
   }
 
   .header__tab:hover,
   .header__tab[aria-current='page'] {
-    color: #f2fffc;
+    color: var(--hi);
   }
 
   .header__tab[aria-current='page']::after,
@@ -175,7 +224,7 @@ const isCurrent = (href: string) => path.startsWith(href);
     place-items: center;
     width: 1.5rem;
     height: 1.5rem;
-    border: 1px solid rgba(200, 255, 247, 0.35);
+    border: 1px solid color-mix(in srgb, var(--hi) 35%, transparent);
     border-radius: 0.2rem;
     font-size: 0.65rem;
     color: var(--color-muted);
@@ -193,14 +242,14 @@ const isCurrent = (href: string) => path.startsWith(href);
     align-items: center;
     gap: 0.4rem;
     padding: 0.2rem 0.5rem 0.2rem 0.2rem;
-    border: 1px solid rgba(200, 255, 247, 0.18);
+    border: 1px solid color-mix(in srgb, var(--hi) 18%, transparent);
     border-radius: 0.2rem;
     color: var(--color-muted);
   }
 
   .sound[data-on='true'] {
-    color: #f2fffc;
-    border-color: rgba(200, 255, 247, 0.4);
+    color: var(--hi);
+    border-color: color-mix(in srgb, var(--hi) 40%, transparent);
   }
 
   .sound__toggle {
@@ -215,7 +264,7 @@ const isCurrent = (href: string) => path.startsWith(href);
   }
 
   .sound__toggle:focus-visible {
-    outline: 1px solid #e9fffb;
+    outline: 1px solid var(--hi);
     outline-offset: 1px;
   }
 
@@ -244,12 +293,12 @@ const isCurrent = (href: string) => path.startsWith(href);
 
   .sound__vol input::-webkit-slider-runnable-track {
     height: 2px;
-    background: linear-gradient(to right, currentColor var(--fill), rgba(200, 255, 247, 0.2) var(--fill));
+    background: linear-gradient(to right, currentColor var(--fill), color-mix(in srgb, var(--hi) 20%, transparent) var(--fill));
   }
 
   .sound__vol input::-moz-range-track {
     height: 2px;
-    background: linear-gradient(to right, currentColor var(--fill), rgba(200, 255, 247, 0.2) var(--fill));
+    background: linear-gradient(to right, currentColor var(--fill), color-mix(in srgb, var(--hi) 20%, transparent) var(--fill));
   }
 
   .sound__vol input::-webkit-slider-thumb {
@@ -272,7 +321,7 @@ const isCurrent = (href: string) => path.startsWith(href);
   }
 
   .sound__vol input:focus-visible {
-    outline: 1px solid #e9fffb;
+    outline: 1px solid var(--hi);
     outline-offset: 2px;
   }
 
@@ -295,7 +344,7 @@ const isCurrent = (href: string) => path.startsWith(href);
   }
 
   .header__contact:hover {
-    color: #f2fffc;
+    color: var(--hi);
   }
 
   @media (min-width: 48rem) {

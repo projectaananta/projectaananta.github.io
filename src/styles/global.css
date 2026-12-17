@@ -28,6 +28,13 @@
   --space-l: clamp(3rem, 2rem + 3vw, 6rem);
   --space-xl: clamp(4.5rem, 3rem + 5vw, 8rem);
 
+  /* Theme inks used by components: bright text and hairlines, soft text, teal, and the deep panel colour. */
+  --hi: #e9fffb;
+  --soft: #d3e8e5;
+  --teal: #8fd3cb;
+  --deep: #020809;
+  --wave: 226, 252, 247;
+
   --gutter: clamp(1rem, 0.2rem + 2vw, 2rem);
   --max-width: 120rem;
 }
@@ -39,6 +46,9 @@
  */
 .interlude[data-state='covered']:is([data-transition='ink'], [data-transition='velvet']) {
   background: #0b2a30;
+}
+html[data-theme='light'] .interlude[data-state='covered']:is([data-transition='ink'], [data-transition='velvet']) {
+  background: #d6e5e2;
 }
 
 /*
@@ -68,6 +78,41 @@
   --color-muted: #a9c4c0;
   --color-dim: #56716d;
   --color-accent: var(--red);
+}
+
+/*
+ * Light mode: the same archive look printed on pale teal paper. Every pair is
+ * checked with APCA, the WCAG 3.0 contrast method: body text Lc 90+, secondary
+ * text Lc 80+, teal and red accents Lc 75+, faint labels Lc 65+ at large sizes.
+ */
+html[data-theme='light'] {
+  color-scheme: light;
+  --night: #eef4f2;
+  --cream: #e2ecea;
+  --white: #071a1d;
+  --red: #a4221b;
+  --interlude-color: #eef4f2;
+  --hi: #071a1d;
+  --soft: #1d3b3f;
+  --teal: #0a5d55;
+  --deep: #ffffff;
+  --wave: 10, 70, 64;
+}
+
+html[data-theme='light'] :is(:root, [data-ground='night']),
+html[data-theme='light'] [data-ground] {
+  --color-muted: #2f524e;
+  --color-dim: #566f6b;
+}
+
+html[data-theme='light'] [data-ground='cream'] {
+  --color-muted: #2f524e;
+  --color-dim: #566f6b;
+}
+
+html[data-theme='light'] img,
+html[data-theme='light'] video {
+  color-scheme: normal;
 }
 
 [data-ground] {

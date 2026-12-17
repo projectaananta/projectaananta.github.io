@@ -71,6 +71,8 @@ export function createWave(canvas: HTMLCanvasElement, options: WaveOptions = {})
     const box = canvas.getBoundingClientRect();
     if (box.width >= 2 && (Math.abs(box.width - w) > 1 || Math.abs(box.height - h) > 1)) resize();
     ctx!.clearRect(0, 0, w, h);
+    // The ink follows the theme: pale on dark, deep teal on light mode.
+    const ink = getComputedStyle(document.documentElement).getPropertyValue('--wave').trim() || '226, 252, 247';
 
     // 1. The dot plane, rolling toward you.
     const hy = h * horizon;
@@ -83,7 +85,7 @@ export function createWave(canvas: HTMLCanvasElement, options: WaveOptions = {})
       const z = zNear + (r / (ROWS - 1)) * (zFar - zNear);
       const depth = 1 - r / (ROWS - 1);
       const a = (0.08 + depth * (DOT_MAX - 0.08)) * strength;
-      ctx!.fillStyle = `rgba(226, 252, 247, ${a})`;
+      ctx!.fillStyle = `rgba(${ink}, ${a})`;
       const size = 0.7 + depth * 1.8;
       for (let c = 0; c < COLS; c++) {
         const x = (c / (COLS - 1) - 0.5) * spread;
@@ -107,7 +109,7 @@ export function createWave(canvas: HTMLCanvasElement, options: WaveOptions = {})
       ] as const;
     };
     ctx!.lineWidth = 0.8;
-    ctx!.strokeStyle = `rgba(200, 245, 238, ${0.14 * strength})`;
+    ctx!.strokeStyle = `rgba(${ink}, ${0.14 * strength})`;
     ctx!.beginPath();
     for (let r = 0; r <= MESH_ROWS; r++) {
       for (let c = 0; c <= MESH_COLS; c++) {
@@ -138,7 +140,7 @@ export function createWave(canvas: HTMLCanvasElement, options: WaveOptions = {})
       for (let c = 0; c <= MESH_COLS; c++) {
         const [x, y] = at(r, c);
         const pulse = 0.5 + 0.5 * Math.sin(t * 0.6 + nodes[r * (MESH_COLS + 1) + c].phase);
-        ctx!.fillStyle = `rgba(236, 255, 251, ${MESH_MAX * strength * (0.4 + 0.6 * pulse)})`;
+        ctx!.fillStyle = `rgba(${ink}, ${MESH_MAX * strength * (0.4 + 0.6 * pulse)})`;
         ctx!.beginPath();
         ctx!.arc(x, y, 1.6, 0, Math.PI * 2);
         ctx!.fill();

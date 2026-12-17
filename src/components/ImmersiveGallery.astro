@@ -145,7 +145,7 @@ const sets = [
     margin-top: var(--space-s);
     overflow: hidden;
     isolation: isolate;
-    background: #030a0b;
+    background: var(--deep);
     border: 1px solid var(--color-line);
     perspective: 1400px;
   }
@@ -168,7 +168,7 @@ const sets = [
     z-index: -1;
     background:
       radial-gradient(ellipse at center, transparent 40%, rgba(3, 10, 11, 0.85) 100%),
-      repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px);
+      repeating-linear-gradient(0deg, color-mix(in srgb, var(--hi) 2.5%, transparent) 0 1px, transparent 1px 3px);
     pointer-events: none;
   }
 
@@ -196,8 +196,8 @@ const sets = [
     height: auto;
     object-fit: contain;
     box-shadow:
-      0 2rem 5rem rgba(0, 0, 0, 0.65),
-      0 0 0 1px rgba(246, 241, 231, 0.08);
+      0 2rem 5rem color-mix(in srgb, var(--deep) 65%, transparent),
+      0 0 0 1px color-mix(in srgb, var(--hi) 8%, transparent);
     cursor: zoom-in;
   }
 
@@ -206,7 +206,7 @@ const sets = [
     inset: 0;
     pointer-events: none;
     mix-blend-mode: soft-light;
-    background: radial-gradient(circle at var(--sx, 50%) var(--sy, 30%), rgba(255, 255, 255, 0.35), transparent 45%);
+    background: radial-gradient(circle at var(--sx, 50%) var(--sy, 30%), color-mix(in srgb, var(--hi) 35%, transparent), transparent 45%);
     opacity: 0;
     transition: opacity 0.3s;
   }
@@ -223,7 +223,7 @@ const sets = [
     width: 3rem;
     height: 3rem;
     border: 1px solid var(--color-line);
-    background: rgba(6, 19, 21, 0.6);
+    background: color-mix(in srgb, var(--deep) 60%, transparent);
     color: var(--color-text);
     font-size: 0.85rem;
     cursor: pointer;
@@ -251,7 +251,7 @@ const sets = [
     z-index: 2;
     padding: 0.5rem 0.8rem;
     border: 1px solid var(--color-line);
-    background: rgba(6, 19, 21, 0.6);
+    background: color-mix(in srgb, var(--deep) 60%, transparent);
     color: var(--color-text);
     font: inherit;
     font-size: var(--text-label);
@@ -313,7 +313,7 @@ const sets = [
     height: 8rem;
     padding: 0;
     border: 1px solid var(--color-line);
-    background: #030a0b;
+    background: var(--deep);
     cursor: pointer;
     scroll-snap-align: start;
     opacity: 0.5;
@@ -345,12 +345,12 @@ const sets = [
     margin: 0;
     padding: 0;
     border: 0;
-    background: #020607;
+    background: var(--deep);
     color: var(--white);
   }
 
   .ig__viewer::backdrop {
-    background: #020607;
+    background: var(--deep);
   }
 
   .ig__viewport {
@@ -384,7 +384,7 @@ const sets = [
     align-items: center;
     gap: var(--space-s);
     padding-inline: var(--gutter);
-    border-top: 1px solid rgba(246, 241, 231, 0.12);
+    border-top: 1px solid color-mix(in srgb, var(--hi) 12%, transparent);
     font-size: var(--text-label);
   }
 
@@ -396,12 +396,12 @@ const sets = [
   }
 
   .ig__hint {
-    color: #9fbab6;
+    color: var(--color-muted);
   }
 
   .ig__vbar button {
     padding: 0.4rem 0.8rem;
-    border: 1px solid rgba(246, 241, 231, 0.2);
+    border: 1px solid color-mix(in srgb, var(--hi) 20%, transparent);
     background: none;
     color: inherit;
     font: inherit;

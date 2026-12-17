@@ -141,7 +141,7 @@ const filters = [
     align-items: end;
     gap: 0.3rem 1rem;
     padding-bottom: 1rem;
-    border-bottom: 1px solid rgba(233, 255, 251, 0.14);
+    border-bottom: 1px solid color-mix(in srgb, var(--hi) 14%, transparent);
   }
 
   .db__crumb {
@@ -150,7 +150,7 @@ const filters = [
     font-size: 0.66rem;
     letter-spacing: 0.24em;
     text-transform: uppercase;
-    color: #8fd3cb;
+    color: var(--teal);
   }
 
   .db__crumb span {
@@ -184,7 +184,7 @@ const filters = [
 
   .db__filter {
     padding: 0.55rem 0.9rem;
-    border: 1px solid rgba(233, 255, 251, 0.18);
+    border: 1px solid color-mix(in srgb, var(--hi) 18%, transparent);
     background: rgba(4, 16, 18, 0.6);
     color: var(--color-dim, #9fb7b3);
     font: inherit;
@@ -197,13 +197,13 @@ const filters = [
 
   .db__filter:hover,
   .db__filter:focus-visible {
-    color: #e9fffb;
-    border-color: rgba(143, 211, 203, 0.6);
+    color: var(--hi);
+    border-color: color-mix(in srgb, var(--teal) 60%, transparent);
   }
 
   .db__filter[aria-pressed='true'] {
-    color: #e9fffb;
-    border-color: #8fd3cb;
+    color: var(--hi);
+    border-color: var(--teal);
     box-shadow: inset 3px 0 0 var(--red, #c8281c);
   }
 
@@ -218,7 +218,7 @@ const filters = [
     font-weight: 500;
     letter-spacing: 0.24em;
     text-transform: uppercase;
-    color: #8fd3cb;
+    color: var(--teal);
   }
 
   .db__list--earlier .db__name {
@@ -247,7 +247,7 @@ const filters = [
     margin: 0;
     padding: 0;
     list-style: none;
-    border-top: 1px solid rgba(233, 255, 251, 0.1);
+    border-top: 1px solid color-mix(in srgb, var(--hi) 10%, transparent);
   }
 
   .db__item {
@@ -258,7 +258,7 @@ const filters = [
     gap: 0.15rem 0.8rem;
     align-items: center;
     padding: 0.85rem 1rem 0.85rem 1.1rem;
-    border-bottom: 1px solid rgba(233, 255, 251, 0.1);
+    border-bottom: 1px solid color-mix(in srgb, var(--hi) 10%, transparent);
     text-decoration: none;
     color: inherit;
     transition: background-color 0.15s ease;
@@ -279,7 +279,7 @@ const filters = [
   .db__item:hover,
   .db__item:focus-visible,
   .db__item.is-picked {
-    background: rgba(143, 211, 203, 0.08);
+    background: color-mix(in srgb, var(--teal) 8%, transparent);
   }
 
   .db__item.is-picked::before {
@@ -321,8 +321,8 @@ const filters = [
 
   .db__panel {
     position: relative;
-    background: linear-gradient(180deg, rgba(4, 14, 16, 0.92), rgba(1, 5, 6, 0.92));
-    border: 1px solid rgba(233, 255, 251, 0.16);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--deep) 92%, transparent), color-mix(in srgb, var(--deep) 92%, transparent));
+    border: 1px solid color-mix(in srgb, var(--hi) 16%, transparent);
     padding-bottom: 1.2rem;
   }
 
@@ -343,7 +343,7 @@ const filters = [
     margin: 0;
     aspect-ratio: 16 / 10;
     overflow: hidden;
-    background: #020809;
+    background: var(--deep);
   }
 
   .db__media img {
@@ -358,9 +358,9 @@ const filters = [
     margin: -1.8rem 0 0;
     width: 78%;
     padding: 0.75rem 1.2rem 0.65rem;
-    background: linear-gradient(90deg, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.35));
-    border-top: 1px solid rgba(233, 255, 251, 0.14);
-    border-bottom: 1px solid rgba(233, 255, 251, 0.14);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--deep) 90%, transparent), color-mix(in srgb, var(--deep) 35%, transparent));
+    border-top: 1px solid color-mix(in srgb, var(--hi) 14%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--hi) 14%, transparent);
   }
 
   .db__bar::before {
@@ -378,7 +378,7 @@ const filters = [
     font-size: 0.62rem;
     letter-spacing: 0.22em;
     text-transform: uppercase;
-    color: #8fd3cb;
+    color: var(--teal);
   }
 
   .db__entry {
@@ -395,7 +395,7 @@ const filters = [
     max-width: 56ch;
     font-size: 0.95rem;
     line-height: 1.6;
-    color: #cfe6e3;
+    color: var(--soft);
   }
 
   .db__role {
@@ -414,7 +414,7 @@ const filters = [
 
   .db__role em {
     font-style: normal;
-    color: #e9fffb;
+    color: var(--hi);
   }
 
   .db__open {
@@ -422,12 +422,12 @@ const filters = [
     gap: 0.5rem;
     margin: 1.1rem 1.2rem 0;
     padding: 0.6rem 1rem;
-    border: 1px solid rgba(233, 255, 251, 0.3);
+    border: 1px solid color-mix(in srgb, var(--hi) 30%, transparent);
     font-size: 0.7rem;
     letter-spacing: 0.2em;
     text-transform: uppercase;
     text-decoration: none;
-    color: #f2fffc;
+    color: var(--hi);
     transition: border-color 0.15s ease, background-color 0.15s ease;
   }
 

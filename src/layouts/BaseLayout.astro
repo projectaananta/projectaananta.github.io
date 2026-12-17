@@ -37,6 +37,22 @@ const { page, ground = 'night', ...seo } = Astro.props;
     <Font cssVariable="--font-display" preload />
     <Font cssVariable="--font-sans" preload />
     <ClientRouter />
+    <!-- Light or dark: the visitor's saved choice, applied before paint and after each page swap. -->
+    <script is:inline>
+      (function () {
+        var apply = function () {
+          var t = null;
+          try { t = localStorage.getItem('aananta:theme'); } catch (e) {}
+          if (t === 'light') document.documentElement.setAttribute('data-theme', 'light');
+          else document.documentElement.removeAttribute('data-theme');
+        };
+        apply();
+        if (!window.__aanantaTheme) {
+          window.__aanantaTheme = true;
+          document.addEventListener('astro:after-swap', apply);
+        }
+      })();
+    </script>
     <!-- First visit only: turn on the boot intro before anything paints. `?boot` replays it. -->
     <script is:inline>
       (function () {

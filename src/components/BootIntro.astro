@@ -202,8 +202,8 @@ const record = [
     display: grid;
     place-items: center;
     overflow: hidden;
-    color: #f2fffc;
-    background: radial-gradient(130% 90% at 50% 60%, #0d3133 0%, #061517 55%, #020809 100%);
+    color: var(--hi);
+    background: radial-gradient(130% 90% at 50% 60%, #0d3133 0%, #061517 55%, var(--deep) 100%);
     cursor: pointer;
     font-family: var(--font-sans);
   }
@@ -216,9 +216,9 @@ const record = [
     display: none;
     padding: clamp(1.2rem, 5vw, 3rem);
     background:
-      linear-gradient(rgba(143, 211, 203, 0.05) 1px, transparent 1px) 0 0 / 100% 2.2rem,
-      linear-gradient(90deg, rgba(143, 211, 203, 0.05) 1px, transparent 1px) 0 0 / 2.2rem 100%,
-      #020809;
+      linear-gradient(color-mix(in srgb, var(--teal) 5%, transparent) 1px, transparent 1px) 0 0 / 100% 2.2rem,
+      linear-gradient(90deg, color-mix(in srgb, var(--teal) 5%, transparent) 1px, transparent 1px) 0 0 / 2.2rem 100%,
+      var(--deep);
   }
 
   .title.is-cli .cli {
@@ -238,12 +238,12 @@ const record = [
     font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
     font-size: clamp(0.72rem, 1.6vw, 0.95rem);
     line-height: 1.7;
-    color: #bff1ea;
+    color: var(--teal);
     white-space: pre-wrap;
   }
 
   .cli__out :global(.ok) {
-    color: #8fd3cb;
+    color: var(--teal);
   }
 
   .cli__out :global(.hot) {
@@ -255,7 +255,7 @@ const record = [
     width: 0.6em;
     height: 1em;
     vertical-align: -0.15em;
-    background: #bff1ea;
+    background: var(--teal);
     animation: title-pulse 0.8s steps(1) infinite;
   }
 
@@ -289,7 +289,7 @@ const record = [
 
   .title__logo {
     width: clamp(7rem, 16vw, 12rem);
-    filter: drop-shadow(0 0 0.6rem rgba(200, 255, 247, 0.9)) drop-shadow(0 0 2.4rem rgba(80, 220, 205, 0.55));
+    filter: drop-shadow(0 0 0.6rem color-mix(in srgb, var(--hi) 90%, transparent)) drop-shadow(0 0 2.4rem rgba(80, 220, 205, 0.55));
     animation: title-flicker 1.4s steps(1) both;
   }
 
@@ -323,8 +323,8 @@ const record = [
     align-items: center;
     gap: 0.8rem;
     padding: 0.7rem 1.4rem;
-    border: 1px solid rgba(200, 255, 247, 0.35);
-    background: rgba(2, 10, 11, 0.45);
+    border: 1px solid color-mix(in srgb, var(--hi) 35%, transparent);
+    background: color-mix(in srgb, var(--deep) 45%, transparent);
     color: inherit;
     font: inherit;
     font-size: 0.75rem;
@@ -335,7 +335,7 @@ const record = [
   }
 
   .title__enter:focus-visible {
-    outline: 1px solid #f2fffc;
+    outline: 1px solid var(--hi);
     outline-offset: 4px;
   }
 
@@ -344,7 +344,7 @@ const record = [
     height: 0.55rem;
     rotate: 45deg;
     border: 1px solid currentColor;
-    background: rgba(200, 255, 247, 0.5);
+    background: color-mix(in srgb, var(--hi) 50%, transparent);
   }
 
   .title__corner {
@@ -415,7 +415,7 @@ const record = [
   }
 
   @keyframes title-pulse {
-    50% { border-color: rgba(200, 255, 247, 0.8); box-shadow: 0 0 1.4rem rgba(120, 230, 215, 0.3); }
+    50% { border-color: color-mix(in srgb, var(--hi) 80%, transparent); box-shadow: 0 0 1.4rem rgba(120, 230, 215, 0.3); }
   }
 
   @keyframes title-flicker {

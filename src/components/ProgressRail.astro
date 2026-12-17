@@ -47,13 +47,13 @@ const pad = (n: number) => String(n).padStart(2, '0');
     top: 0.55rem;
     bottom: 0.55rem;
     width: 1px;
-    background: rgba(233, 255, 251, 0.18);
+    background: color-mix(in srgb, var(--hi) 18%, transparent);
   }
 
   .rail__fill {
     position: absolute;
     inset: 0;
-    background: #8fd3cb;
+    background: var(--teal);
     transform-origin: top;
     transform: scaleY(0);
   }
@@ -74,7 +74,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
     justify-content: flex-end;
     gap: 0.6rem;
     padding: 0.15rem 0;
-    color: #8fa9a5;
+    color: var(--color-muted);
     text-decoration: none;
     pointer-events: auto;
   }
@@ -85,12 +85,12 @@ const pad = (n: number) => String(n).padStart(2, '0');
     right: 3.1rem;
     white-space: nowrap;
     padding: 0.2rem 0.55rem;
-    background: rgba(1, 6, 7, 0.82);
-    border: 1px solid rgba(233, 255, 251, 0.12);
+    background: color-mix(in srgb, var(--deep) 82%, transparent);
+    border: 1px solid color-mix(in srgb, var(--hi) 12%, transparent);
     font-size: 0.62rem;
     letter-spacing: 0.2em;
     text-transform: uppercase;
-    color: #e9fffb;
+    color: var(--hi);
     opacity: 0;
     transition: opacity 0.15s ease;
   }
@@ -104,19 +104,19 @@ const pad = (n: number) => String(n).padStart(2, '0');
   .rail__tick {
     width: 0.7rem;
     height: 0.7rem;
-    border: 1px solid rgba(233, 255, 251, 0.45);
-    background: #020809;
+    border: 1px solid color-mix(in srgb, var(--hi) 45%, transparent);
+    background: var(--deep);
     transform: rotate(45deg);
     transition: background-color 0.15s ease, border-color 0.15s ease;
   }
 
   .rail a.is-read .rail__tick {
-    background: #8fd3cb;
-    border-color: #8fd3cb;
+    background: var(--teal);
+    border-color: var(--teal);
   }
 
   .rail a[aria-current='true'] {
-    color: #e9fffb;
+    color: var(--hi);
   }
 
   .rail a[aria-current='true'] .rail__tick {
@@ -132,7 +132,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
   .rail a:hover .rail__tick,
   .rail a:focus-visible .rail__tick {
-    border-color: #e9fffb;
+    border-color: var(--hi);
   }
 
   .rail__now {
@@ -148,8 +148,8 @@ const pad = (n: number) => String(n).padStart(2, '0');
       right: 0;
       transform: none;
       padding: 0.55rem 1rem calc(0.55rem + env(safe-area-inset-bottom));
-      background: linear-gradient(0deg, rgba(1, 6, 7, 0.94), rgba(1, 6, 7, 0.8));
-      border-top: 1px solid rgba(233, 255, 251, 0.12);
+      background: linear-gradient(0deg, color-mix(in srgb, var(--deep) 94%, transparent), color-mix(in srgb, var(--deep) 80%, transparent));
+      border-top: 1px solid color-mix(in srgb, var(--hi) 12%, transparent);
     }
 
     .rail ol {
@@ -177,7 +177,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
       margin: 0;
       font-size: 0.66rem;
       letter-spacing: 0.16em;
-      color: #8fa9a5;
+      color: var(--color-muted);
       font-variant-numeric: tabular-nums;
     }
 
@@ -190,7 +190,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
       font-weight: normal;
       letter-spacing: 0.2em;
       text-transform: uppercase;
-      color: #e9fffb;
+      color: var(--hi);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;

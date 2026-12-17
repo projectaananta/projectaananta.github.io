@@ -111,7 +111,7 @@ const menu = [
     font-size: 0.75rem;
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: #8fd3cb;
+    color: var(--teal);
   }
 
   .menu__title {
@@ -121,7 +121,7 @@ const menu = [
     font-size: clamp(2.2rem, 4.2vw, 3.8rem);
     line-height: 1;
     text-transform: uppercase;
-    color: #f2fffc;
+    color: var(--hi);
   }
 
   .menu__lead {
@@ -136,7 +136,7 @@ const menu = [
     display: grid;
     margin: 0;
     padding: 0;
-    border-top: 1px solid rgba(200, 255, 247, 0.14);
+    border-top: 1px solid color-mix(in srgb, var(--hi) 14%, transparent);
   }
 
   .menu__item {
@@ -144,9 +144,9 @@ const menu = [
     display: grid;
     gap: 0.15rem;
     padding: 0.85rem 1rem;
-    border-bottom: 1px solid rgba(200, 255, 247, 0.14);
+    border-bottom: 1px solid color-mix(in srgb, var(--hi) 14%, transparent);
     text-decoration: none;
-    color: #f2fffc;
+    color: var(--hi);
     transition: background-color 0.15s;
   }
 
@@ -157,14 +157,14 @@ const menu = [
     top: 0;
     bottom: 0;
     width: 3px;
-    background: #e9fffb;
+    background: var(--hi);
     opacity: 0;
     transition: opacity 0.15s;
   }
 
   .menu__item:hover,
   .menu__item:focus-visible {
-    background-color: rgba(160, 245, 233, 0.1);
+    background-color: color-mix(in srgb, var(--hi) 10%, transparent);
     outline: none;
   }
 
@@ -189,8 +189,8 @@ const menu = [
     justify-self: center;
     width: min(100%, 24rem);
     aspect-ratio: 478 / 850;
-    border: 1px solid rgba(200, 255, 247, 0.18);
-    background: #020a0b;
+    border: 1px solid color-mix(in srgb, var(--hi) 18%, transparent);
+    background: var(--deep);
   }
 
   .menu__video {
@@ -205,7 +205,7 @@ const menu = [
     z-index: 1;
     width: 1rem;
     height: 1rem;
-    border: 0 solid #e9fffb;
+    border: 0 solid var(--hi);
   }
 
   .menu__corner--tl { top: -5px; left: -5px; border-top-width: 2px; border-left-width: 2px; }
@@ -226,9 +226,9 @@ const menu = [
     height: 100%;
     min-height: 9rem;
     overflow: hidden;
-    border: 1px solid rgba(200, 255, 247, 0.16);
+    border: 1px solid color-mix(in srgb, var(--hi) 16%, transparent);
     text-decoration: none;
-    color: #f2fffc;
+    color: var(--hi);
     transition: border-color 0.15s;
   }
 
@@ -244,7 +244,7 @@ const menu = [
 
   .menu__card:hover,
   .menu__card:focus-visible {
-    border-color: #e9fffb;
+    border-color: var(--hi);
     outline: none;
   }
 
@@ -259,14 +259,14 @@ const menu = [
     display: grid;
     gap: 0.15rem;
     padding: 0.7rem 0.9rem;
-    background: linear-gradient(to top, rgba(2, 10, 11, 0.92), transparent);
+    background: linear-gradient(to top, color-mix(in srgb, var(--deep) 92%, transparent), transparent);
   }
 
   .menu__card-kind {
     font-size: 0.7rem;
     letter-spacing: 0.12em;
     text-transform: uppercase;
-    color: #8fd3cb;
+    color: var(--teal);
   }
 
   .menu__card-title {

@@ -125,8 +125,8 @@ const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id
 
 <style>
   .cs {
-    --line: rgba(233, 255, 251, 0.14);
-    --teal-ink: #8fd3cb;
+    --line: color-mix(in srgb, var(--hi) 14%, transparent);
+    --teal-ink: var(--teal);
   }
 
   .cs__cover {
@@ -151,8 +151,8 @@ const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id
     position: absolute;
     inset: 0;
     background:
-      linear-gradient(180deg, rgba(2, 8, 9, 0.55) 0%, rgba(2, 8, 9, 0.2) 35%, rgba(2, 8, 9, 0.92) 78%),
-      linear-gradient(90deg, rgba(2, 8, 9, 0.8), transparent 70%);
+      linear-gradient(180deg, color-mix(in srgb, var(--deep) 55%, transparent) 0%, color-mix(in srgb, var(--deep) 20%, transparent) 35%, color-mix(in srgb, var(--deep) 92%, transparent) 78%),
+      linear-gradient(90deg, color-mix(in srgb, var(--deep) 80%, transparent), transparent 70%);
   }
 
   .cs__cover-text {
@@ -186,7 +186,7 @@ const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id
     width: fit-content;
     max-width: 100%;
     padding: 0.9rem 1.6rem 0.9rem 1.4rem;
-    background: linear-gradient(90deg, rgba(0, 0, 0, 0.9), rgba(0, 0, 0, 0.35));
+    background: linear-gradient(90deg, color-mix(in srgb, var(--deep) 90%, transparent), color-mix(in srgb, var(--deep) 35%, transparent));
     border-top: 1px solid var(--line);
     border-bottom: 1px solid var(--line);
   }
@@ -224,7 +224,7 @@ const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id
     max-width: 58ch;
     font-size: var(--text-lead);
     line-height: 1.4;
-    color: #dcefec;
+    color: var(--soft);
   }
 
   .cs__contents {
@@ -242,11 +242,11 @@ const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id
     gap: 0.5rem;
     padding: 0.4rem 0.7rem;
     border: 1px solid var(--line);
-    background: rgba(1, 6, 7, 0.6);
+    background: color-mix(in srgb, var(--deep) 60%, transparent);
     font-size: 0.66rem;
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: #cfe6e3;
+    color: var(--soft);
     text-decoration: none;
     transition: border-color 0.15s ease;
   }
@@ -272,7 +272,7 @@ const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id
   }
 
   .cs__ch:nth-of-type(even) {
-    background: rgba(1, 6, 7, 0.35);
+    background: color-mix(in srgb, var(--deep) 35%, transparent);
   }
 
   .cs__inner {
@@ -320,8 +320,8 @@ const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id
 
   .cs__no span {
     padding: 0.2rem 0.5rem;
-    background: #e9fffb;
-    color: #020809;
+    background: var(--hi);
+    color: var(--deep);
   }
 
   .cs__head h2 {
@@ -354,7 +354,7 @@ const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id
     margin: 0 0 1rem;
     font-size: 1.04rem;
     line-height: 1.7;
-    color: #d3e8e5;
+    color: var(--soft);
   }
 
   .cs__copy :global(a) {
@@ -386,7 +386,7 @@ const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id
     gap: 0.6rem;
     padding: 0.8rem 1rem;
     border: 1px solid var(--line);
-    background: rgba(1, 6, 7, 0.55);
+    background: color-mix(in srgb, var(--deep) 55%, transparent);
   }
 
   .cs__list li > span {
@@ -399,7 +399,7 @@ const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id
   .cs__list p {
     margin: 0;
     line-height: 1.6;
-    color: #d3e8e5;
+    color: var(--soft);
   }
 
   .cs__points {
@@ -427,7 +427,7 @@ const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id
     margin: 0.3rem 0 0;
     font-size: 0.95rem;
     line-height: 1.45;
-    color: #e9fffb;
+    color: var(--hi);
   }
 
   .cs__links {
@@ -444,7 +444,7 @@ const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id
     padding: 0.8rem 1rem;
     border: 1px solid var(--line);
     border-left: 3px solid var(--teal-ink);
-    background: rgba(1, 6, 7, 0.6);
+    background: color-mix(in srgb, var(--deep) 60%, transparent);
     color: inherit;
     text-decoration: none;
     transition: border-color 0.15s ease;
@@ -459,7 +459,7 @@ const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id
     font-size: 0.8rem;
     letter-spacing: 0.12em;
     text-transform: uppercase;
-    color: #e9fffb;
+    color: var(--hi);
   }
 
   .cs__links-note {
@@ -491,7 +491,7 @@ const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id
   .cs__fig {
     margin: 0;
     border: 1px solid var(--line);
-    background: #020809;
+    background: var(--deep);
   }
 
   .cs__frame {
@@ -500,7 +500,7 @@ const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id
     width: 100%;
     padding: 0;
     border: 0;
-    background: #020809;
+    background: var(--deep);
     cursor: zoom-in;
   }
 
@@ -533,12 +533,12 @@ const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id
     color: #fff;
     font-size: 0.7rem;
     font-weight: 600;
-    box-shadow: 0 0 0 3px rgba(2, 8, 9, 0.55);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--deep) 55%, transparent);
   }
 
   .cs__fig figcaption {
     padding: 0.7rem 0.9rem 0.8rem;
-    border-top: 1px solid rgba(233, 255, 251, 0.1);
+    border-top: 1px solid color-mix(in srgb, var(--hi) 10%, transparent);
   }
 
   .cs__cap {
@@ -568,7 +568,7 @@ const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id
     gap: 0.45rem;
     margin: 0.7rem 0 0;
     padding: 0.7rem 0 0;
-    border-top: 1px dashed rgba(233, 255, 251, 0.12);
+    border-top: 1px dashed color-mix(in srgb, var(--hi) 12%, transparent);
     list-style: none;
   }
 
@@ -595,7 +595,7 @@ const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id
     margin: 0;
     font-size: 0.82rem;
     line-height: 1.5;
-    color: #d3e8e5;
+    color: var(--soft);
   }
 
   .cs__marks :global(a) {
@@ -612,12 +612,12 @@ const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id
     max-height: 94vh;
     padding: 0;
     border: 1px solid var(--line);
-    background: #020809;
-    color: #e9fffb;
+    background: var(--deep);
+    color: var(--hi);
   }
 
   .cs__box::backdrop {
-    background: rgba(1, 5, 6, 0.86);
+    background: color-mix(in srgb, var(--deep) 86%, transparent);
   }
 
   .cs__box img {
@@ -640,7 +640,7 @@ const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id
     top: 0.6rem;
     right: 0.6rem;
     padding: 0.3rem 0.6rem;
-    background: rgba(1, 6, 7, 0.85);
+    background: color-mix(in srgb, var(--deep) 85%, transparent);
     font-size: 0.64rem;
     letter-spacing: 0.16em;
     text-transform: uppercase;
@@ -649,8 +649,8 @@ const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id
   .cs__box-close kbd {
     margin-left: 0.3rem;
     padding: 0.1rem 0.35rem;
-    background: #e9fffb;
-    color: #020809;
+    background: var(--hi);
+    color: var(--deep);
     font: inherit;
   }
 
