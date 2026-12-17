@@ -387,7 +387,7 @@ onPage('world', {
         const q = pinScreen(pin);
         const { w, h } = size();
         if (q.x < 40 || q.y < 40 || q.x > w - 40 || q.y > h - 40) centreOn(pin, view.s, 0.6);
-      } else if (fly) flyTo({ s: Math.max(view.s, 3), cx: parseFloat(pin.style.left), cy: parseFloat(pin.style.top) });
+      } else if (fly) flyTo({ s: Math.max(view.s, narrow() ? 2 : 3), cx: parseFloat(pin.style.left), cy: parseFloat(pin.style.top) });
     }
 
     function openUnplaced(id: string) {
