@@ -94,7 +94,7 @@ const byId = new Map(places.map((p) => [p.id, p]));
       </div>
     </div>
 
-      <div class="card" data-card hidden role="dialog" aria-labelledby="card-title">
+      <div class="card" data-card hidden role="dialog" aria-labelledby="card-title" tabindex="-1">
         <figure class="card__media" data-card-media>
           <span class="card__icon" data-card-icon aria-hidden="true"></span>
           <img data-card-img alt="" decoding="async" />
@@ -552,6 +552,8 @@ const byId = new Map(places.map((p) => [p.id, p]));
   .card[data-mode='menu'] :is(.card__media, .card__kind, .card__body, .card__scroll) { display: none; }
   .card[data-mode='menu'] .card__bar { width: 100%; margin-top: 0; }
   .card__menu[hidden] { display: none; }
+  .card:focus { outline: none; }
+
   .card__menu {
     display: grid;
     align-content: start;

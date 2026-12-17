@@ -329,7 +329,9 @@ onPage('world', {
           b.addEventListener('focus', () => peekAt(i));
           b.addEventListener('click', () => {
             showEntry(i);
-            q<HTMLElement>('[data-card-close]').focus({ preventScroll: true });
+            // Focus the card itself, not a button: a keyboard Enter would otherwise
+            // land on Back and send the visitor straight back to this list.
+            card!.focus({ preventScroll: true });
           });
           li.append(b);
           return li;
@@ -510,8 +512,8 @@ onPage('world', {
     on(cardMenu, 'keydown', (e: KeyboardEvent) => {
       const list = menuButtons();
       const i = list.indexOf(document.activeElement as HTMLButtonElement);
-      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') list[(i + 1) % list.length]?.focus();
-      else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') list[(i - 1 + list.length) % list.length]?.focus();
+      if (e.key === 'ArrowDown') list[(i + 1) % list.length]?.focus();
+      else if (e.key === 'ArrowUp') list[(i - 1 + list.length) % list.length]?.focus();
       else return;
       e.preventDefault();
     });
@@ -797,15 +799,23 @@ onPage('world', {
       if (document.documentElement.dataset.boot === 'on') return;
       const t = e.target as HTMLElement | null;
       if (t?.closest('input, textarea, select, [contenteditable]')) return;
-      if (t?.closest('.legend, [data-card]') && e.key !== 'Escape') return;
+      const sideKey = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
+      if (t?.closest('.legend, [data-card]') && e.key !== 'Escape' && !(sideKey && t.closest('[data-card-menu]'))) return;
       const { w, h } = size();
       const step = 90;
       const dir: Record<string, [number, number]> = {
         ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
       };
       if (noZoom() && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '_')) return;
-      if (e.key === 'Enter' && !card!.hidden && card!.dataset.mode === 'menu') {
-        menuButtons()[0]?.focus();
+      const inMenu = !card!.hidden && card!.dataset.mode === 'menu';
+      const rows = inMenu ? menuButtons() : [];
+      const cur = Math.max(0, rows.findIndex((r) => r.classList.contains('is-current')));
+      if (inMenu && e.key === 'Enter') {
+        rows[cur]?.focus();
+      } else if (inMenu && !e.shiftKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+        // Up and Down move through a place's list; Left and Right still travel the map.
+        const n = e.key === 'ArrowDown' ? 1 : -1;
+        rows[(cur + n + rows.length) % rows.length]?.focus();
       } else if (e.key === '+' || e.key === '=') zoomSmooth(1.6, w / 2, h / 2, 0.5);
       else if (e.key === '-' || e.key === '_') zoomSmooth(1 / 1.6, w / 2, h / 2, 0.5);
       else if (e.key === '0' || e.key === 'Home') { clearNear(); home(); }
