@@ -115,6 +115,13 @@ onPage('world', {
     // Phones get the whole world across a little over two screen widths, so
     // every marker fits on screen at the lowest zoom.
     const narrow = () => size().w < 640;
+    // Phones: bring the panel under the map to the top of the page.
+    const worldEl = main.querySelector<HTMLElement>('[data-world]');
+    const toPanel = () => {
+      if (!worldEl) return;
+      const y = worldEl.getBoundingClientRect().top + window.scrollY;
+      if (Math.abs(window.scrollY - y) > 4) window.scrollTo({ top: y, behavior: reduced ? 'auto' : 'smooth' });
+    };
     // On a desktop with a mouse the map stays at one scale: no zoom.
     const fine = window.matchMedia('(hover: hover) and (pointer: fine)');
     const noZoom = () => fine.matches && !narrow();
@@ -225,8 +232,9 @@ onPage('world', {
         top = h - ch - 70;
       }
       if (narrow()) {
-        card!.style.left = '0px';
-        card!.style.top = `${Math.max(0, top)}px`;
+        // On a phone the card is the panel under the map, laid out by CSS.
+        card!.style.left = '';
+        card!.style.top = '';
         return;
       }
       card!.style.left = `${Math.max(12, Math.min(w - cw - 12, left))}px`;
@@ -364,10 +372,11 @@ onPage('world', {
       card!.hidden = false;
       placeCard();
       if (narrow()) {
-        // Centre the marker in the strip of map the sheet leaves open.
+        toPanel();
+        // Centre the marker in the map above the panel.
         const { w, h } = size();
         const s = Math.max(view.s, fly ? 2.4 : view.s);
-        const open = Math.max(80, h - card!.offsetHeight);
+        const open = h;
         const px = (parseFloat(pin.style.left) / 100) * base * s;
         const py = (parseFloat(pin.style.top) / 100) * base * ratio * s;
         gsap.killTweensOf(view);
@@ -448,7 +457,7 @@ onPage('world', {
 
     entryButtons.forEach((b) => on(b, 'click', () => {
       // On a phone the list sits under the map: bring the map back into view first.
-      if (narrow()) map.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+      if (narrow()) toPanel();
       if (b.dataset.spot) openSpot(b.dataset.spot, b.dataset.entry, true);
       else openUnplaced(b.dataset.entry!);
     }));
@@ -523,7 +532,7 @@ onPage('world', {
     }
     function focusPoint() {
       const { w, h } = size();
-      const open = narrow() && !card!.hidden ? Math.max(80, h - card!.offsetHeight) : h;
+      const open = h;
       return { x: w / 2, y: open / 2 };
     }
     function pinScreen(p: HTMLElement) {

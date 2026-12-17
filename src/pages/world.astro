@@ -75,6 +75,25 @@ const byId = new Map(places.map((p) => [p.id, p]));
       </div>
 
 
+      <nav class="world__regions" aria-label="Jump to a region">
+        {regions.map((r, i) => (
+          <button type="button" data-region={r.id} aria-pressed={i === 0 ? 'true' : 'false'}>{r.label}</button>
+        ))}
+      </nav>
+
+      <p class="world__hint">
+        <span class="hint--mouse">Rest on a marker or click it to preview. Arrow keys move between places, Enter opens a list, Esc steps back.</span>
+        <span class="hint--touch">Tap a marker or a place below.</span>
+      </p>
+
+      <div class="world__zoom">
+        <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+        <span class="world__zoom-bar" aria-hidden="true"><i data-zoom-level></i></span>
+        <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
+        <button type="button" data-zoom="home" aria-label="Show all markers">⌂</button>
+      </div>
+    </div>
+
       <div class="card" data-card hidden role="dialog" aria-labelledby="card-title">
         <figure class="card__media" data-card-media>
           <span class="card__icon" data-card-icon aria-hidden="true"></span>
@@ -98,28 +117,9 @@ const byId = new Map(places.map((p) => [p.id, p]));
             <button type="button" data-card-next aria-label="Next entry">▶</button>
           </div>
           <a class="card__link" data-card-link hidden></a>
-          <button class="card__back" type="button" data-card-close><kbd>Esc</kbd> Back</button>
+          <button class="card__back" type="button" data-card-close><kbd>Esc</kbd><span class="card__back-icon" aria-hidden="true">◀</span> Back</button>
         </div>
       </div>
-
-      <nav class="world__regions" aria-label="Jump to a region">
-        {regions.map((r, i) => (
-          <button type="button" data-region={r.id} aria-pressed={i === 0 ? 'true' : 'false'}>{r.label}</button>
-        ))}
-      </nav>
-
-      <p class="world__hint">
-        <span class="hint--mouse">Rest on a marker or click it to preview. Arrow keys move between places, Enter opens a list, Esc steps back.</span>
-        <span class="hint--touch">Tap a marker or pick from the list below. Pinch or double-tap to zoom.</span>
-      </p>
-
-      <div class="world__zoom">
-        <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
-        <span class="world__zoom-bar" aria-hidden="true"><i data-zoom-level></i></span>
-        <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
-        <button type="button" data-zoom="home" aria-label="Show all markers">⌂</button>
-      </div>
-    </div>
 
     <aside class="legend" aria-label="Legend">
       <p class="legend__title">Legend</p>
@@ -935,29 +935,119 @@ const byId = new Map(places.map((p) => [p.id, p]));
       font-size: 0.7rem;
     }
 
+    /* Phones: a vertical game screen. The map stays pinned at the top and the
+       panel under it swaps between the list of places and the open entry. */
+    .world {
+      grid-template-rows: auto auto;
+      min-height: 0;
+    }
+    .world__map {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      height: 44svh;
+      border-bottom: 1px solid rgba(233, 255, 251, 0.16);
+    }
+    .world__hint { display: none; }
+
+    .card,
+    .legend {
+      grid-row: 2;
+      grid-column: 1;
+    }
     .card {
+      position: relative;
+      left: auto !important;
+      top: auto !important;
       width: 100%;
-      max-height: 80%;
+      min-height: 56svh;
+      padding: 0;
+      border: 0;
+      box-shadow: none;
+      background: #020a0b;
       display: flex;
       flex-direction: column;
-      border-left: 0;
-      border-right: 0;
-      border-bottom: 0;
     }
     .card[hidden] { display: none; }
-    .card__media { aspect-ratio: 16 / 5; flex: none; }
-    .card__icon { width: 3.4rem; height: 3.4rem; }
-    .card__body { flex: 1 1 auto; min-height: 6.5rem; max-height: none; }
-    .card__foot { flex: none; }
-    .card {
-      background: #020a0b;
-    }
+    .world:has(.card:not([hidden])) .legend { display: none; }
 
-    /* While the sheet is up, nothing else on the map shows through it. */
-    .world:has(.card:not([hidden])) .world__hint,
-    .world:has(.card:not([hidden])) .world__zoom {
-      display: none;
+    .card__media { aspect-ratio: 16 / 10; flex: none; }
+    .card__icon { width: 4rem; height: 4rem; }
+    .card__media + .card__bar { width: 88%; }
+    .card__place { font-size: 0.7rem; }
+    .card__title { font-size: 1.15rem; line-height: 1.25; }
+    .card__kind { margin: 1rem 1.1rem 0.5rem; font-size: 0.68rem; }
+    .card__body {
+      flex: 1 0 auto;
+      max-height: none;
+      overflow: visible;
+      margin: 0 1.1rem;
+      padding: 0 0 1.2rem;
     }
+    .card__body :global(p) { font-size: 1rem; line-height: 1.6; }
+    .card__scroll { display: none !important; }
+
+    /* Big thumb-reach buttons that stay on screen while reading. */
+    .card__foot {
+      position: sticky;
+      bottom: 0;
+      z-index: 1;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin: 0;
+      padding: 0.6rem 0.8rem calc(0.6rem + env(safe-area-inset-bottom));
+      background: rgba(2, 10, 11, 0.97);
+      border-top: 1px solid rgba(233, 255, 251, 0.16);
+    }
+    .card__pager { gap: 0.3rem; font-size: 0.8rem; }
+    .card__pager button,
+    .card__link,
+    .card__back {
+      min-height: 2.9rem;
+      min-width: 2.9rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid rgba(233, 255, 251, 0.25);
+      font-size: 0.72rem;
+    }
+    .card__pager button { font-size: 0.7rem; }
+    .card__link { padding: 0 0.9rem; flex: 1 1 auto; }
+    .card__back { padding: 0 1rem; margin-left: auto; gap: 0.5rem; }
+    .card__back kbd { display: none; }
+
+    .card__menu { margin: 0.9rem 0.8rem 1rem; gap: 0.5rem; }
+    .card__menu button { min-height: 4rem; padding: 0.7rem 0.8rem; }
+    .card__menu-text strong { font-size: 0.9rem; }
+    .card__menu-text small { font-size: 0.66rem; }
+
+    /* The list under the map: chips to filter, then one big row per place. */
+    .legend { padding: 0.9rem 0.8rem 2rem; gap: 0.7rem; }
+    .legend__title { font-size: 0.8rem; }
+    .legend__filters {
+      grid-template-columns: 1fr 1fr;
+      gap: 0.4rem;
+    }
+    .legend__filter {
+      min-height: 2.75rem;
+      border: 1px solid rgba(233, 255, 251, 0.16);
+      font-size: 0.74rem;
+      letter-spacing: 0.04em;
+    }
+    .legend__scroll { max-height: none; overflow: visible; padding-right: 0; }
+    .legend__entry {
+      min-height: 3.6rem;
+      border-bottom: 1px solid rgba(233, 255, 251, 0.08);
+      font-size: 0.9rem;
+    }
+    .legend__icon { width: 2.2rem; height: 2.2rem; }
+    .legend__meta { font-size: 0.74rem; }
+  }
+
+  .card__back-icon { display: none; }
+  @media (hover: none) {
+    .card__back kbd { display: none; }
+    .card__back-icon { display: inline; font-size: 0.6rem; }
   }
 
   @media (prefers-reduced-motion: reduce) {
