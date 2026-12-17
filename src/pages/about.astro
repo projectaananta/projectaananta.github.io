@@ -4,6 +4,31 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Icon from '../components/Icon.astro';
 import { site } from '../config/site';
 
+const linkedin = 'https://www.linkedin.com/in/satveerxsingh/';
+
+const brings = [
+  { title: 'Research that changes the plan', detail: 'Interviews, focus groups, usability tests, journey and empathy maps. I find what is actually broken before anyone designs a fix.' },
+  { title: 'Service and UX design', detail: 'Flows, prototypes and content built to WCAG 2.1, for people who are stressed, tired or reading in their second language.' },
+  { title: 'Brand and visual design', detail: 'Identities, brand guides, campaigns and print, made so a volunteer can keep them on brand after I leave.' },
+  { title: 'Illustration and motion', detail: 'Storyboards, hand illustration, Reels in After Effects and CapCut, and 3D scenes in Blender.' },
+];
+
+const roles = [
+  { role: 'Project Lead', org: 'Nanak Nivaas', when: '2025 to now', result: 'Lead a five-person team building a multilingual learning platform. Cut page load times by 25%.' },
+  { role: 'Digital Marketing Specialist', org: 'Transcend Imaging', when: '2025 to 2026', result: 'Grew organic web traffic 60% in two months.' },
+  { role: 'Creative Director', org: 'Sarb Kala Samrath', when: '2024 to 2025', result: 'Built the first Sikh creative and advocacy directory, 100+ entries, and brought in 200+ qualified leads.' },
+  { role: 'Creative Lead', org: 'Arogya Health & Wellness', when: '2024', result: 'Led a rebrand that raised new patient inquiries 25% in six months.' },
+  { role: 'Strategy Consultant', org: 'Rhealize', when: '2022 to 2024', result: 'Ran three research projects and 30+ interviews and surveys.' },
+  { role: 'System Analyst', org: 'Caltrans', when: '2022 to 2023', result: 'Analyzed 100,000+ data points and co-wrote three reports used for decisions.' },
+];
+
+const schooling = [
+  'BTech, Graphic Communications Management, Ryerson (now Toronto Metropolitan University), 2020',
+  'Exchange semester, Linköping University, Sweden, 2019',
+  'User Experience Design certificate, BrainStation, 2019',
+  'Junior IT Analyst Program, NPower Canada, 2024',
+];
+
 const records = [
   {
     icon: 'record',
@@ -57,12 +82,14 @@ const records = [
           <h1 class="entry__title">Satveer Singh</h1>
         </div>
         <p class="entry__summary">
-          Working where hand illustration, digital art and cultural storytelling meet.
+          I find out why a service fails people, then design the fix. Seven years across UX research,
+          brand and illustration, with results you can count.
         </p>
         <dl class="about__facts">
           <div><dt>Based in</dt><dd>Edmonton, Alberta</dd></div>
           <div><dt>Studio</dt><dd>Project Aananta</dd></div>
-          <div><dt>Disciplines</dt><dd>Illustration, UX research, service design, direction</dd></div>
+          <div><dt>Disciplines</dt><dd>UX research, service design, brand, illustration</dd></div>
+          <div><dt>Available</dt><dd>Remote or Edmonton</dd></div>
         </dl>
       </div>
     </header>
@@ -71,9 +98,20 @@ const records = [
       <section class="about__block" aria-labelledby="bio">
         <h2 id="bio" class="entry__label">Profile</h2>
         <p>
-          Two streams run through the work: studio work on South Asian and Sikh identity, told
-          through illustration and visual narrative, and service design for the systems people
-          depend on.
+          I was born and raised in Toronto, and I started out with a camera and a sketchbook. That
+          habit of noticing things turned into a career: I study how people actually use a service,
+          then I redesign it so it stops getting in their way.
+        </p>
+        <p>
+          I studied Graphic Communications Management at Ryerson and spent a semester at Linköping
+          University in Sweden. That is where I learned how much a layout decides before anyone reads
+          a word, and I still design with that in mind.
+        </p>
+        <p>
+          Since then I have run research for Rhealize and Caltrans, led rebrands and campaigns that
+          moved real numbers, and been named a Digital Talent Champion by Start Alberta for inclusive
+          design. Today I lead the team behind Nanak Nivaas and run Project Aananta, my studio for Sikh
+          and South Asian stories.
         </p>
       </section>
       <section class="about__block" aria-labelledby="why">
@@ -82,8 +120,42 @@ const records = [
           Aananta is Sheshnaag, the endless serpent of Indic mythology. The name carries the spirit
           of Chardi Kala: rising, whatever comes.
         </p>
+        <h2 id="langs" class="entry__label about__sub">Languages</h2>
+        <p>English, Punjabi and Urdu. I have run research and served the public in all three.</p>
       </section>
     </div>
+
+    <section class="about__section" aria-labelledby="brings">
+      <h2 id="brings" class="entry__label">What I bring</h2>
+      <ul class="brings" role="list">
+        {brings.map((b) => (
+          <li>
+            <strong>{b.title}</strong>
+            <span>{b.detail}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section class="about__section" aria-labelledby="roles">
+      <h2 id="roles" class="entry__label">Selected roles</h2>
+      <ol class="roles" role="list">
+        {roles.map((r) => (
+          <li class="role">
+            <p class="role__head"><strong>{r.role}</strong> <span>{r.org}</span></p>
+            <p class="role__when">{r.when}</p>
+            <p class="role__result">{r.result}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section class="about__section" aria-labelledby="school">
+      <h2 id="school" class="entry__label">Education</h2>
+      <ul class="school" role="list">
+        {schooling.map((x) => <li>{x}</li>)}
+      </ul>
+    </section>
 
     <section aria-labelledby="records">
       <h2 id="records" class="entry__label">Records</h2>
@@ -107,6 +179,18 @@ const records = [
             </li>
           );
         })}
+      </ul>
+    </section>
+
+    <section class="hire" aria-labelledby="hire">
+      <h2 id="hire" class="entry__label">Open to work</h2>
+      <p class="hire__line">
+        Hiring for UX research, service design or creative direction? I work remote or in Edmonton.
+      </p>
+      <ul class="hire__links" role="list">
+        <li><a href={`mailto:${site.contact.email}`}>Email me <span>{site.contact.email}</span></a></li>
+        <li><a href={linkedin} target="_blank" rel="noopener">LinkedIn ↗ <span>satveerxsingh</span></a></li>
+        <li><a href={site.contact.booking.href} target="_blank" rel="noopener">Book a call ↗ <span>Calendly</span></a></li>
       </ul>
     </section>
   </article>
@@ -344,5 +428,170 @@ const records = [
     .record__where {
       grid-column: auto;
     }
+  }
+  .about__block p + p {
+    margin-top: 1rem;
+  }
+
+  .about__sub {
+    margin-top: var(--space-m);
+  }
+
+  .about__section {
+    padding-bottom: var(--space-l);
+  }
+
+  .brings {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  @media (min-width: 48rem) {
+    .brings {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  .brings li {
+    display: grid;
+    gap: 0.35rem;
+    padding: 1rem 1.1rem;
+    border: 1px solid rgba(233, 255, 251, 0.1);
+    border-left: 3px solid var(--red);
+    background: rgba(1, 6, 7, 0.6);
+  }
+
+  .brings strong {
+    font-weight: 600;
+    color: #e9fffb;
+  }
+
+  .brings span {
+    font-size: 0.9rem;
+    line-height: 1.55;
+    color: var(--color-muted);
+  }
+
+  .roles {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid rgba(233, 255, 251, 0.1);
+  }
+
+  .role {
+    display: grid;
+    gap: 0.3rem 1.2rem;
+    padding: 1rem 0;
+    border-bottom: 1px solid rgba(233, 255, 251, 0.1);
+  }
+
+  @media (min-width: 48rem) {
+    .role {
+      grid-template-columns: 16rem 1fr 7rem;
+      align-items: baseline;
+    }
+    .role__when { order: 3; text-align: right; }
+  }
+
+  .role p {
+    margin: 0;
+  }
+
+  .role__head strong {
+    display: block;
+    font-weight: 600;
+    color: #e9fffb;
+  }
+
+  .role__head span {
+    font-size: 0.85rem;
+    color: #8fd3cb;
+  }
+
+  .role__when {
+    font-size: 0.66rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+
+  .role__result {
+    font-size: 0.95rem;
+    line-height: 1.6;
+    color: #d3e8e5;
+  }
+
+  .school {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 0.55rem;
+    color: #d3e8e5;
+  }
+
+  .school li::before {
+    content: '▸ ';
+    color: var(--red);
+  }
+
+  .hire {
+    margin-top: var(--space-l);
+    padding: 1.4rem;
+    border: 1px solid rgba(233, 255, 251, 0.16);
+    border-left: 3px solid var(--red);
+    background: linear-gradient(180deg, rgba(4, 14, 16, 0.92), rgba(1, 5, 6, 0.92));
+  }
+
+  .hire__line {
+    margin: 0 0 1.1rem;
+    max-width: 52ch;
+    font-size: var(--text-lead);
+    line-height: 1.45;
+    color: #e9fffb;
+  }
+
+  .hire__links {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  @media (min-width: 48rem) {
+    .hire__links {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  .hire__links a {
+    display: grid;
+    gap: 0.2rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid rgba(143, 211, 203, 0.35);
+    color: #e9fffb;
+    font-size: 0.72rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .hire__links a span {
+    font-size: 0.8rem;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--color-muted);
+  }
+
+  .hire__links a:hover,
+  .hire__links a:focus-visible {
+    background: rgba(20, 60, 60, 0.45);
+    border-color: var(--red);
   }
 </style>

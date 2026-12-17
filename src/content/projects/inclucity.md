@@ -71,7 +71,7 @@ chapters:
         marks:
           - { x: 67, y: 8, text: '**Icon:** the C as a speech bubble, used alone at small sizes.' }
           - { x: 88, y: 30, text: '**Logo:** wordmark and icon together.' }
-          - { x: 11, y: 28, text: '**Tagline:** Inclusive Usability Testing, the heart of the organization.' }
+          - { x: 80, y: 87, text: '**Tagline:** Inclusive Usability Testing, the heart of the organization.' }
   - id: guide
     label: Brand guide
     title: A guide anyone can use
