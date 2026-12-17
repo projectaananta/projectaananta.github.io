@@ -314,7 +314,7 @@ onPage('world', {
       const chip = document.createElement('li');
       chip.className = 'card__menu-chip';
       chip.setAttribute('aria-hidden', 'true');
-      chip.textContent = `Entries · ${cardEntries.length}`;
+      chip.textContent = 'Pick an entry';
       cardMenu.replaceChildren(
         chip,
         ...cardEntries.map((p, i) => {
@@ -364,6 +364,7 @@ onPage('world', {
         peekImg.removeAttribute('src');
         peekImg.hidden = true;
       }
+      media.hidden = !p.image;
     }
     function fillCard(entries: Place[], placeName: string, pickedId?: string) {
       cardPlace!.textContent = placeName;
