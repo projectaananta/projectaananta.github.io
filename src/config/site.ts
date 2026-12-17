@@ -20,7 +20,7 @@ export const site = {
   ],
   /** Credits shown in the footer. Fill music in once the track and its credit line are in. */
   credits: {
-    music: null as null | { label: string; href?: string },
+    music: { label: 'Nyoko, Flowing Into The Darkness (YouTube Free license). Music powered by BreakingCopyright' } as null | { label: string; href?: string },
     sounds: 'Menu sounds made in code for this site',
   },
   contact: {
