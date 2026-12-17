@@ -604,7 +604,11 @@ const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id
 
   /* Lightbox */
   .cs__box {
+    position: fixed;
+    inset: 0;
+    margin: auto;
     width: min(96vw, 1500px);
+    height: fit-content;
     max-height: 94vh;
     padding: 0;
     border: 1px solid var(--line);
@@ -658,6 +662,14 @@ const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id
 
     .cs__inner {
       padding-right: 0;
+    }
+
+    .cs__box {
+      padding-top: 2.6rem;
+    }
+
+    .cs__box-close {
+      top: 0.45rem;
     }
 
     .cs__cover {
