@@ -1,6 +1,6 @@
 ---
 /**
- * Drift mode: a game-menu picker. Visitors choose what suits them, then a
+ * Focus mode: a game-menu picker. Visitors choose what suits them, then a
  * piece of work in that lane, without reading the whole index. Opened by any
  * [data-drift-open] button (the title screen and the top bar).
  */
@@ -29,8 +29,8 @@ const data = lanes.map((l) => ({
   <div class="drift__panel">
     <div class="drift__head">
       <p class="drift__chip" data-drift-chip>Pick what suits you</p>
-      <h2 id="drift-title" class="drift__title" data-drift-title>Drift</h2>
-      <button class="drift__close" type="button" data-drift-close aria-label="Close drift mode">Esc</button>
+      <h2 id="drift-title" class="drift__title" data-drift-title>Focus</h2>
+      <button class="drift__close" type="button" data-drift-close aria-label="Close focus mode">Esc</button>
     </div>
     <ol class="drift__list" role="list" data-drift-list></ol>
     <div class="drift__foot">
@@ -81,7 +81,7 @@ const data = lanes.map((l) => ({
       li.append(b);
       list.append(li);
     });
-    q<HTMLElement>('[data-drift-title]')!.textContent = lane ? lane.label : 'Drift';
+    q<HTMLElement>('[data-drift-title]')!.textContent = lane ? lane.label : 'Focus';
     q<HTMLElement>('[data-drift-chip]')!.textContent = lane ? `${lane.items.length} ${lane.items.length === 1 ? 'piece' : 'pieces'}` : 'Pick what suits you';
     q<HTMLElement>('[data-drift-back]')!.hidden = !lane;
     focusRow(0);

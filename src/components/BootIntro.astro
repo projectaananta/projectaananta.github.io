@@ -43,10 +43,16 @@ const record = [
       <span class="title__diamond" aria-hidden="true"></span>
       Press any key
     </button>
+    <div class="title__modes">
     <button class="title__drift" type="button" data-drift-open aria-haspopup="dialog">
       <span class="title__diamond" aria-hidden="true"></span>
-      Drift: pick what suits you
+      Focus
     </button>
+    <button class="title__drift" type="button" data-float-open>
+      <span class="title__diamond" aria-hidden="true"></span>
+      Drift
+    </button>
+    </div>
   </div>
 
   <ul class="title__record" role="list" aria-label="Recognition">
@@ -332,6 +338,13 @@ const record = [
     transform: translateX(-50%);
     width: max-content;
     max-width: calc(100vw - 2rem);
+  }
+
+  .title__modes {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.7rem;
   }
 
   .title__drift {
