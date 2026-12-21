@@ -95,7 +95,7 @@ const isCurrent = (href: string) => path.startsWith(href);
     (window as Window & { __aanantaTabs?: boolean }).__aanantaTabs = true;
     window.addEventListener('keydown', (event) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (document.documentElement.dataset.boot === 'on') return;
+      if (document.documentElement.dataset.boot === 'on' || document.documentElement.dataset.game === 'on') return;
       const target = event.target as HTMLElement | null;
       if (target?.closest('input, textarea, select, [contenteditable]')) return;
       const key = event.key.toLowerCase();

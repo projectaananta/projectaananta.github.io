@@ -1078,7 +1078,7 @@ export function createRoom(ui: RoomUI): Room {
 
   if (ui.renderer || /[?&]tbtest/.test(location.search)) (globalThis as any).__room = { get jas() { return jas; }, soldiers, get st() { return { hp, kills, wave, jMove, combo, dead, wi, closing: !!closing }; }, setWeapon, scene, camera, renderer, cam(p?: number[], t?: number[]) { camOverride = p && t ? { p: new THREE.Vector3(...p), t: new THREE.Vector3(...t) } : null; } };
   const room: Room = {
-    start() { if (!ready) return; sfx.unlock(); running = true; reset(); canvas.requestPointerLock?.(); },
+    start() { if (!ready) return; sfx.unlock(); running = true; document.documentElement.dataset.game = 'on'; reset(); canvas.requestPointerLock?.(); },
     setMuted(m) { sfx.setMuted(m); },
     restart() { running = true; reset(); canvas.requestPointerLock?.(); },
     key(k, down) {
@@ -1092,7 +1092,7 @@ export function createRoom(ui: RoomUI): Room {
       } else keys.delete(k);
     },
     dispose() {
-      cancelAnimationFrame(raf); ctrl.abort(); ro.disconnect();
+      cancelAnimationFrame(raf); ctrl.abort(); delete document.documentElement.dataset.game; ro.disconnect();
       if (document.pointerLockElement === canvas) document.exitPointerLock();
       renderer.dispose();
     },
