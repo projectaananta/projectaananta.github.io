@@ -15,6 +15,8 @@ export interface Sfx {
   shot(): void;
   /** the musket's hammer cocks: the cue that a shot is coming */
   cock(): void;
+  /** the gunshot warning: a rising tone with quickening ticks over the aim, so the shot is heard coming */
+  warn(dur: number): void;
   muted: boolean;
   setMuted(m: boolean): void;
   /** the game's own recordings (an unpacked a.pak): steel clashes, blade hits, footsteps */
@@ -170,6 +172,19 @@ export function createSfx(): Sfx {
       if (sample('shot', 1.0, 1, 0.3)) { thud(t, 58, 0.4, 0.6); return; }
       noiseHit(t, 0.05, 5200, 1800, 0.7, 0.9, 'highpass', 0.3);
       thud(t, 58, 0.55, 0.85); noiseHit(t, 0.6, 900, 90, 0.5, 0.45, 'lowpass', 0.6);
+    },
+    warn(dur: number) {
+      if (!ok() || !ctx) return; const t = now();
+      // a rising, slightly detuned whine: the AC 'gun on you' cue
+      for (const det of [0, 7]) {
+        const o = ctx.createOscillator(); o.type = 'triangle';
+        o.frequency.setValueAtTime(520 + det, t); o.frequency.exponentialRampToValueAtTime(1500 + det * 2, t + dur);
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.08); g.gain.setValueAtTime(0.07, t + dur - 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.04);
+        o.connect(g); g.connect(dest(0.1)); o.start(t); o.stop(t + dur + 0.06);
+      }
+      // ticks that close in on the shot
+      let at = 0, gap = dur * 0.28;
+      while (at < dur - 0.04) { noiseHit(t + at, 0.025, 3600, 2800, 4, 0.22, 'bandpass', 0.05); at += gap; gap = Math.max(0.06, gap * 0.66); }
     },
     cock() {
       if (!ok()) return; const t = now();

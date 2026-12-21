@@ -374,9 +374,10 @@ class Actor {
         if (m.name === 'F_fur') { m.map = null; m.normalMap = null; m.alphaTest = 0; m.roughness = 0.95; m.color.setHex(0x161414); m.needsUpdate = true; } // the hair atlas decodes pale in the browser: the cards read as a solid black bearskin // bearskin: no glossy speckle
       }
     });
-    model.traverse((o: any) => { if (o.isBone) this.bones.push(o); });
     this.hips = model.getObjectByName(HIPS)!;
     this.root = this.hips.parent!; this.rootRest = this.root.position.clone();
+    // the root and hips carry the body's facing: blending them across a cut turns the body twice (the glide turns it too) and spins him
+    model.traverse((o: any) => { if (o.isBone && o !== this.hips && o !== this.root && !o.getObjectById(this.hips.id)) this.bones.push(o); });
     this.inner.add(model); this.group.add(this.inner);
     this.mixer = new THREE.AnimationMixer(model);
     for (const c of clips) this.acts.set(c.name, this.mixer.clipAction(c));
@@ -399,7 +400,7 @@ class Actor {
   inertT = 0;
   grabPose() { return this.bones.map((b) => b.quaternion.clone()); }
   startInertia(pre: THREE.Quaternion[]) {
-    this.inertQ = this.bones.map((b, i) => pre[i].clone().multiply(b.quaternion.clone().invert()));
+    this.inertQ = this.bones.map((b, i) => { const d = pre[i].clone().multiply(b.quaternion.clone().invert()).normalize(); return d.w < 0 ? d.set(-d.x, -d.y, -d.z, -d.w) : d; });
     this.inertT = 0;
     this.applyInertia(0);
   }
@@ -408,7 +409,7 @@ class Actor {
     this.inertT += dt;
     const k = Math.exp((-0.6931 * this.inertT) / 0.1);
     if (k < 0.01) { this.inertQ = null; return; }
-    for (let i = 0; i < this.bones.length; i++) this.bones[i].quaternion.premultiply(q1.identity().slerp(this.inertQ[i], k));
+    for (let i = 0; i < this.bones.length; i++) this.bones[i].quaternion.premultiply(q1.identity().slerp(this.inertQ[i], k)).normalize();
   }
 
   action(name: string) { return this.acts.get(name) ?? null; }
@@ -535,7 +536,7 @@ class Actor {
 }
 
 type SState = 'enter' | 'approach' | 'hold' | 'held' | 'tell' | 'attack' | 'react' | 'dead';
-interface Soldier { a: Actor; st: SState; t: number; hp: number; hitDone: boolean; glint: THREE.Sprite; fade: number; slot: number; feintT: number; lunge: number; orbit: number; orbitT: number; wait: number; atk: { clip: string; hit: number }; stun: number; swingSnd?: boolean; heat: number; defT: number; dodgeT: number; dodgeX: number; dodgeZ: number; role: 'sabre' | 'rifle'; rState?: 'move' | 'aim' | 'reload'; rT: number; rifle?: THREE.Object3D; sabre?: THREE.Object3D; muzzle?: THREE.Object3D; flash?: THREE.Sprite; aimGun?: THREE.Object3D }
+interface Soldier { warnIcon?: THREE.Sprite; a: Actor; st: SState; t: number; hp: number; hitDone: boolean; glint: THREE.Sprite; fade: number; slot: number; feintT: number; lunge: number; orbit: number; orbitT: number; wait: number; atk: { clip: string; hit: number }; stun: number; swingSnd?: boolean; heat: number; defT: number; dodgeT: number; dodgeX: number; dodgeZ: number; role: 'sabre' | 'rifle'; rState?: 'move' | 'aim' | 'reload'; rT: number; rifle?: THREE.Object3D; sabre?: THREE.Object3D; muzzle?: THREE.Object3D; flash?: THREE.Sprite; aimGun?: THREE.Object3D }
 
 export interface RoomUI {
   stage: HTMLElement;
@@ -723,6 +724,21 @@ export function createRoom(ui: RoomUI): Room {
     x.fillStyle = g; x.fillRect(0, 0, 64, 64);
     x.fillStyle = '#fff'; x.beginPath(); x.moveTo(32, 14); x.lineTo(42, 32); x.lineTo(32, 50); x.lineTo(22, 32); x.closePath(); x.fill();
     x.fillStyle = '#e0241b'; x.beginPath(); x.moveTo(32, 19); x.lineTo(39, 32); x.lineTo(32, 45); x.lineTo(25, 32); x.closePath(); x.fill();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+
+  // gunshot warning icon: a white musket on a red diamond, AC style
+  const gunTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')!;
+    x.translate(64, 64);
+    x.fillStyle = 'rgba(0,0,0,0.55)'; x.beginPath(); x.moveTo(0, -58); x.lineTo(58, 0); x.lineTo(0, 58); x.lineTo(-58, 0); x.closePath(); x.fill();
+    x.fillStyle = '#d7261c'; x.beginPath(); x.moveTo(0, -50); x.lineTo(50, 0); x.lineTo(0, 50); x.lineTo(-50, 0); x.closePath(); x.fill();
+    x.strokeStyle = '#fff'; x.lineWidth = 4; x.stroke();
+    x.rotate(-0.5); x.fillStyle = '#fff';
+    x.fillRect(-34, -4, 58, 6); // barrel
+    x.beginPath(); x.moveTo(-36, -4); x.lineTo(-22, -4); x.lineTo(-18, 14); x.lineTo(-36, 10); x.closePath(); x.fill(); // stock
+    x.fillRect(22, -7, 4, 4); // sight
+    x.fillRect(-12, 2, 3, 7); // trigger guard
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   })();
 
@@ -953,7 +969,9 @@ export function createRoom(ui: RoomUI): Room {
     scene.add(a.group, glint);
     // fade in from the room's white
     a.model.traverse((o: any) => { if (o.isMesh) { const src = o.material; o.material = src.clone(); o.material.onBeforeCompile = src.onBeforeCompile; o.material.customProgramCacheKey = src.customProgramCacheKey; o.material.transparent = true; o.material.opacity = 0; } });
-    soldiers.push({ a, st: 'enter', t: 0, hp: 2 + (Math.random() < 0.5 ? 1 : 0), hitDone: false, glint, fade: 0, slot: i, feintT: rnd(1.5, 4), lunge: 0, orbit: Math.random() < 0.5 ? 1 : -1, orbitT: rnd(2.5, 5), wait: 0, atk: GUARD_ATK[0], stun: 0, heat: 0, defT: 0, dodgeT: 0, dodgeX: 0, dodgeZ: 0, role, rState: role === 'rifle' ? 'move' : undefined, rT: rnd(0.8, 1.8), rifle, sabre: sab, muzzle, flash, aimGun });
+    let warnIcon: THREE.Sprite | undefined;
+    if (role === 'rifle') { warnIcon = new THREE.Sprite(new THREE.SpriteMaterial({ map: gunTex, transparent: true, depthTest: false, depthWrite: false })); warnIcon.scale.setScalar(0.42); warnIcon.visible = false; warnIcon.renderOrder = 11; scene.add(warnIcon); }
+    soldiers.push({ warnIcon, a, st: 'enter', t: 0, hp: 2 + (Math.random() < 0.5 ? 1 : 0), hitDone: false, glint, fade: 0, slot: i, feintT: rnd(1.5, 4), lunge: 0, orbit: Math.random() < 0.5 ? 1 : -1, orbitT: rnd(2.5, 5), wait: 0, atk: GUARD_ATK[0], stun: 0, heat: 0, defT: 0, dodgeT: 0, dodgeX: 0, dodgeZ: 0, role, rState: role === 'rifle' ? 'move' : undefined, rT: rnd(0.8, 1.8), rifle, sabre: sab, muzzle, flash, aimGun });
   }
 
   function nextWave() {
@@ -1191,7 +1209,7 @@ export function createRoom(ui: RoomUI): Room {
     closing = null; swung = false; prevTip = null; beatI = 0;
     // the glide must land the bodies by the contact frame: a long lunge gets a faster close
     const gap = Math.hypot(jas!.offset.x, jas!.offset.z);
-    const er = Math.min(36, Math.max(10, (4.2 + gap * 1.8) / Math.max(0.08, (m.hit - skip) / SPEED)));
+    const er = Math.min(20, Math.max(8, (4 + gap * 1.5) / Math.max(0.08, (m.hit - skip) / SPEED)));
     jas!.ease = er; s.a.ease = er;
   }
 
@@ -1207,7 +1225,7 @@ export function createRoom(ui: RoomUI): Room {
     if (!s || Math.hypot(s.a.group.position.x - jas.group.position.x, s.a.group.position.z - jas.group.position.z) > 3.6) {
       // nobody swinging: hold the press briefly in case a guard commits, and raise the guard so the button answers
       if (jMove || closing) { queued = true; bufKind = 'counter'; bufT = 0.35; return; }
-      if (dodgeT <= 0) { const pc = W().counter[0].clip; if (jas.play(pc, { speed: 1.5 })) { hurtT = 0.32; staggered = false; } dlog('guard up (no attack)'); }
+      if (dodgeT <= 0) { const pc = W().counter[0].clip; if (jas.play(pc, { speed: 1.3 })) { hurtT = 0.5; staggered = false; } dlog('guard up (no attack)'); }
       return;
     }
     if (jMove) { jas.endMove(); if (jTarget && jTarget !== s && jTarget.hp > 0) { jTarget.a.endMove(); jTarget.st = 'hold'; } jMove = null; jMv = null; jTarget = null; }
@@ -1222,7 +1240,7 @@ export function createRoom(ui: RoomUI): Room {
       faceToward(jas, s.a.worldHips(v2));
       // the block itself has to read: his weapon's parry plays for its first beat, then he settles
       const pc = pick(W().counter).clip;
-      if (jas.play(pc, { speed: 1.4 })) { hurtT = 0.42; staggered = false; }
+      if (jas.play(pc, { speed: 1.2 })) { hurtT = 0.62; staggered = false; }
       dlog('block (early)', s.a.moveTime());
       return;
     }
@@ -1286,7 +1304,7 @@ export function createRoom(ui: RoomUI): Room {
     s.st = 'hold'; s.rT -= dt;
     if (s.rState === 'move' && s.rT <= 0 && d > 4 && d < 13 && !dead) {
       // aim: the arm comes up over 1.2 s (the sword thrust played slowly up to its reach)
-      s.rState = 'aim'; s.rT = 1.2; s.a.play(RIFLE_AIM.clip, { snap: true, at: RIFLE_AIM.hit - 0.4, speed: 0.4 / 1.2 }); sfx.cock();
+      s.rState = 'aim'; s.rT = 1.2; s.a.play(RIFLE_AIM.clip, { snap: true, at: RIFLE_AIM.hit - 0.4, speed: 0.4 / 1.2 }); sfx.cock(); sfx.warn(1.2);
       if (s.flash) s.flash.visible = true; if (s.rifle) s.rifle.visible = false; if (s.aimGun) s.aimGun.visible = true; dlog('rifle AIM ' + s.slot, -1, d.toFixed(1) + 'm');
     } else if (s.rState === 'aim') {
       if (s.a.move && s.a.moveTime() >= RIFLE_AIM.hit) s.a.move.timeScale = 0;
@@ -1322,7 +1340,7 @@ export function createRoom(ui: RoomUI): Room {
       if (want) { const g = a.group.position, mv = Math.sign(want) * Math.min(Math.abs(want), (want > 0 ? 2.4 : 2.0) * dt); g.x += (dx / d) * mv; g.z += (dz / d) * mv; clampArena(g); }
       if (done || (nm === 'S_M_IdleHi' && go !== nm) || (nm.startsWith('S_M_Strafe') && go === 'S_M_IdleHi' && a.moveTime() > 0.45)) a.play(go);
       if (s.rT <= 0 && d > 3 && d < 16 && !dead) {
-        s.rState = 'aim'; s.rT = 1.25; a.play('S_M_HiToAim'); sfx.cock();
+        s.rState = 'aim'; s.rT = 1.25; a.play('S_M_HiToAim'); sfx.cock(); sfx.warn(1.25);
         if (s.flash) s.flash.visible = true; dlog('rifle AIM ' + s.slot, -1, d.toFixed(1) + 'm');
       }
     } else if (s.rState === 'aim') {
@@ -1550,7 +1568,7 @@ export function createRoom(ui: RoomUI): Room {
       }
       // chain: once the blade has landed, a queued press cuts into the next move
       // cancel points: a buffered press cuts in right after contact (heavier weapons and kills hold a little longer)
-      const tail = jMove === 'kill' ? 0.36 : jMove === 'counter' ? 0.18 : WEAPONS[wi].id === 'gada' ? 0.16 : 0.05;
+      const tail = jMove === 'kill' ? 0.36 : jMove === 'counter' ? 0.32 : WEAPONS[wi].id === 'gada' ? 0.16 : 0.05;
       const canChain = jHitDone && t >= m.hit + tail;
       if (queued && bufT > 0 && canChain) {
         const k = bufKind; rhythmic = !mash; mash = false; queued = false; bufKind = null; bufT = 0;
@@ -1558,7 +1576,7 @@ export function createRoom(ui: RoomUI): Room {
         if (k === 'counter') counter(); else strike();
         return;
       }
-      if (jas.moveLeft() <= 0.02 || (canChain && inputDir() && t > m.hit + tail + 0.16)) {
+      if (jas.moveLeft() <= 0.02 || (canChain && inputDir() && jMove !== 'counter' && jMove !== 'kill' && t > m.hit + tail + 0.16)) {
         jas.endMove(); jMove = null; jMv = null; jTarget = null;
         if (!queued) combo = 0;
       }
@@ -1595,6 +1613,16 @@ export function createRoom(ui: RoomUI): Room {
     let alive = 0;
     const gone: Soldier[] = [];
     soldiers.forEach((s) => {
+      if (s.warnIcon) {
+        const aiming = s.role === 'rifle' && s.rState === 'aim' && s.hp > 0 && s.st !== 'dead';
+        s.warnIcon.visible = aiming;
+        if (aiming) {
+          s.a.worldHips(s.warnIcon.position).y += 1.25;
+          const k = Math.max(0, Math.min(1, s.rT / 1.25)); // 1 at the start of the aim, 0 at the shot
+          const pulse = 0.5 + 0.5 * Math.abs(Math.sin(time * (6 + 22 * (1 - k))));
+          s.warnIcon.material.opacity = 0.65 + 0.35 * pulse; s.warnIcon.scale.setScalar(0.36 + 0.14 * (1 - k) + 0.04 * pulse);
+        }
+      }
       if ((s as any).ripo && s.st !== 'tell' && s.st !== 'attack') (s as any).ripo = false;
       const g = s.a.group.position;
       s.t += dt;
