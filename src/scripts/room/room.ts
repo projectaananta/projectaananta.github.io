@@ -553,6 +553,8 @@ export function createRoom(ui: RoomUI): Room {
     const d = inputDir();
     if (d) dodgeDir.copy(d); else dodgeDir.set(Math.sin(jas.yaw), 0, Math.cos(jas.yaw)); // back-step: facing is -Z
     dodgeT = 0.42; dodgeCool = 0.55;
+    jas.yaw = look(dodgeDir.x, dodgeDir.z);
+    jas.play('Dodge', { speed: 1.5 });
   }
 
   function hurtJaspreet(from: Soldier) {
@@ -620,7 +622,7 @@ export function createRoom(ui: RoomUI): Room {
       jas.group.position.addScaledVector(dodgeDir, 9.5 * k * dt);
       clampArena(jas.group.position);
       jas.yaw += angDiff(look(dodgeDir.x, dodgeDir.z), jas.yaw) * (1 - Math.exp(-dt * 30));
-      jas.setGait(2); jas.loco[2].timeScale = 1.7;
+      if (dodgeT <= 0 && jas.moveName === 'Dodge') jas.endMove();
       return;
     }
     if (dead || hurtT > 0) return;
@@ -629,11 +631,12 @@ export function createRoom(ui: RoomUI): Room {
     if (dir) {
       const want = look(dir.x, dir.z);
       jas.yaw += angDiff(want, jas.yaw) * (1 - Math.exp(-dt * 12));
-      const sp = (run ? 4.6 : 1.7) * (run ? 1 : Math.max(0.4, padMag));
+      const sp = (run ? 5.0 : 1.1) * (run ? 1 : Math.max(0.4, padMag));
       jas.group.position.addScaledVector(dir, sp * dt);
       clampArena(jas.group.position);
       jas.setGait(run ? 2 : 1);
-      jas.loco[1].timeScale = 1.05; jas.loco[2].timeScale = 1.0;
+      // game loops: walk 0.81 m/s, run 6.25 m/s at clip speed
+      jas.loco[1].timeScale = sp / 0.81; jas.loco[2].timeScale = sp / 6.25;
     } else jas.setGait(0);
   }
 
@@ -673,6 +676,7 @@ export function createRoom(ui: RoomUI): Room {
           const want = d - ringR;
           if (Math.abs(want) > 0.25 && (!jMove || d > 3)) {
             const sp = want > 4 ? 4.2 : 1.5;
+            s.a.loco[1].timeScale = 1.5 / 2.07; s.a.loco[2].timeScale = 4.2 / 6.25;
             const m = Math.sign(want) * Math.min(Math.abs(want), sp * dt);
             g.x += (dx / d) * m; g.z += (dz / d) * m;
             s.a.setGait(want > 4 ? 2 : want > 0 ? 1 : 0.6);
