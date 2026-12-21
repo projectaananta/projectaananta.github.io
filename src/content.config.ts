@@ -13,6 +13,8 @@ const projects = defineCollection({
     title: z.string(),
     /** Position in the index, from 1. */
     order: z.number(),
+    /** Set aside: kept in the repo, left off the site. */
+    hidden: z.boolean().optional(),
     discipline: z.string(),
     year: z.number(),
     /** One line for the index and for sharing. */

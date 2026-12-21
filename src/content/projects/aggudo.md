@@ -1,7 +1,7 @@
 ---
 title: Aggüdo Coffee
-order: 20
-tier: earlier
+order: 4
+tier: main
 discipline: UX Research
 year: 2022
 summary: A Black-owned Ethiopian coffee shop in Calgary. I worked behind the bar for two weeks to learn what staff and regulars needed, then built the guides, recipe sheets and campaign that came out of it.

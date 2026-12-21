@@ -1,6 +1,7 @@
 ---
 title: Ink & Iron
 order: 4
+hidden: true
 discipline: Illustration
 year: 2025
 summary: A black and white illustration series that makes Sikh history accessible through bold, graphic storytelling.

@@ -21,8 +21,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
             <div class="play__foe" data-hud-foe hidden><span>Guard</span><div class="play__cells play__cells--foe" data-hud-foe-cells></div></div>
           </div>
         </div>
-        <p class="play__score">Wave <b data-hud-wave>0</b> · Kills <b data-hud-kills>0</b></p>
+        <ul class="play__prompts" data-hud-prompts></ul>
       </div>
+      <p class="play__score" aria-hidden="true">Wave <b data-hud-wave>0</b> · Kills <b data-hud-kills>0</b></p>
+      <canvas class="play__radar" data-hud-radar width="200" height="200" aria-hidden="true"></canvas>
       <button type="button" class="play__full" data-play-full aria-label="Full screen">⤢</button>
       <button type="button" class="play__mute" data-play-mute aria-label="Sound on" aria-pressed="false">♪</button>
       <div class="play__wheel" data-play-wheel hidden aria-hidden="true"></div>
@@ -90,7 +92,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   .play__stage { position: relative; border: 1px solid color-mix(in srgb, var(--hi) 18%, transparent); background: #eef3f3; overflow: hidden; }
   .play__stage:fullscreen { border: 0; display: flex; flex-direction: column; justify-content: center; }
   .play__stage:fullscreen .play__canvas { aspect-ratio: auto; height: 100%; }
-  .play__hud { position: absolute; top: 0.9rem; left: 1rem; right: 6.2rem; display: flex; justify-content: space-between; align-items: center; pointer-events: none; color: #0e3b38; font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; opacity: 0; transition: opacity 0.4s; }
+  .play__hud { position: absolute; top: 0.9rem; left: 1rem; right: 6.2rem; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; color: #0e3b38; font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; opacity: 0; transition: opacity 0.4s; }
   .play__stage.is-live .play__hud { opacity: 1; }
   .play__sync { display: flex; align-items: center; gap: 0.55rem; }
   .play__badge { width: 3.8rem; height: 3.8rem; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.5)); }
@@ -116,7 +118,16 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   .play__wheel :global(.play__wheel-sel) { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 50% 49.85%; transition: transform 0.16s ease-out; overflow: visible; }
   .play__wheel :global(.play__wheel-sel path) { fill: rgb(255 255 255 / 0.16); stroke: #c0392b; stroke-width: 6; filter: drop-shadow(0 0 6px rgb(192 57 43 / 0.9)); }
   .play__wheel :global(.play__wheel-name) { position: absolute; left: 50%; top: 49.85%; transform: translate(-50%, -50%); width: 26%; text-align: center; color: #f2f4f5; font-size: 0.66rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; text-shadow: 0 1px 2px #000; }
-  .play__score { margin: 0; } .play__score b { color: #c0392b; font-weight: 600; }
+  .play__score { position: absolute; left: 1rem; bottom: 0.9rem; margin: 0; pointer-events: none; color: #f2f4f5; text-shadow: 0 1px 2px rgb(0 0 0 / 0.6); font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; opacity: 0; transition: opacity 0.4s; }
+  .play__stage.is-live .play__score, .play__stage.is-live .play__radar { opacity: 1; } .play__score b { color: #c0392b; font-weight: 600; }
+  .play__prompts { list-style: none; margin: 0; position: absolute; right: -5.6rem; top: 2.4rem; padding: 0; display: grid; gap: 0.32rem; justify-items: end; font-size: 0.64rem; letter-spacing: 0.16em; }
+  .play__prompts :global(li) { display: flex; align-items: center; gap: 0.5rem; transition: color 0.15s, opacity 0.15s; }
+  .play__prompts :global(li.is-off) { opacity: 0.4; }
+  .play__prompts :global(li.is-hot) { color: #ff5a4a; }
+  .play__prompts :global(kbd) { min-width: 1.45rem; height: 1.45rem; padding: 0 0.3rem; display: inline-grid; place-items: center; border: 1.5px solid currentColor; border-radius: 0.25rem; font: 600 0.62rem/1 system-ui, sans-serif; letter-spacing: 0; background: rgb(0 0 0 / 0.35); }
+  .play__prompts :global(kbd.is-pad) { border-radius: 50%; }
+  .play__prompts :global(li.is-hot kbd) { box-shadow: 0 0 8px rgb(255 90 74 / 0.8); }
+  .play__radar { position: absolute; right: 0.9rem; bottom: 0.9rem; width: clamp(5.5rem, 13vw, 8rem); height: auto; aspect-ratio: 1; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
   .play__full { position: absolute; top: 0.55rem; right: 0.6rem; width: 2.2rem; height: 2.2rem; border: 1px solid rgb(14 59 56 / 0.25); background: rgb(255 255 255 / 0.6); color: #0e3b38; font-size: 1rem; }
   .play__load { width: min(18rem, 60vw); height: 2px; background: rgb(14 59 56 / 0.15); }
   .play__load i { display: block; height: 100%; background: #2bb3a3; transform: scaleX(0); transform-origin: left; transition: transform 0.2s; }

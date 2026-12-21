@@ -73,6 +73,21 @@ onPage('play', {
         },
         onDesync() { if (document.pointerLockElement) document.exitPointerLock(); if (desync) desync.hidden = false; },
         onPadStart() { if (!start.hidden && !go.disabled) go.click(); else if (desync && !desync.hidden) again?.click(); },
+        radar: main.querySelector<HTMLCanvasElement>('[data-hud-radar]'),
+        onPrompts(padOn, counter, chak) {
+          const el = main.querySelector<HTMLElement>('[data-hud-prompts]');
+          if (!el) return;
+          const k = (key: string, pad: string) => (padOn ? `<kbd class="is-pad">${pad}</kbd>` : `<kbd>${key}</kbd>`);
+          const rows: [string, string, string, string][] = [
+            ['Strike', 'J', '□', ''],
+            ['Parry', 'K', '△', counter ? 'is-hot' : ''],
+            ['Dodge', 'Space', '✕', ''],
+            ['Chakram', 'F', '○', chak ? '' : 'is-off'],
+            ['Weapon', 'Q E', 'L1 R1', ''],
+            ['Run', 'Shift', 'R2', ''],
+          ];
+          el.innerHTML = rows.map(([label, key, pad, cls]) => `<li class="${cls}">${label} ${k(key, pad)}</li>`).join('');
+        },
         onError(e) { console.warn('Two Blades', e); fail('The room failed to load. Refresh to try again.'); },
       });
     }).catch((e) => { console.warn(e); fail('The room failed to load. Refresh to try again.'); });

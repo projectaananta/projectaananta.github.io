@@ -208,6 +208,20 @@ function sabreFrom(tal: THREE.Object3D, kind: 'sabre' | 'rifle' = 'sabre'): THRE
     h2.position.copy(tal.position); h2.quaternion.copy(tal.quaternion); h2.scale.copy(tal.scale); h2.name = 'Guard_rifle';
     return h2;
   }
+  const g2 = makeSabre();
+  // into the talwar's frame: grip end at the talwar's guard, blade along its blade line
+  const M = new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(guardPos);
+  const holder = new THREE.Group(); holder.add(g2); g2.applyMatrix4(M);
+  holder.position.copy(tal.position); holder.quaternion.copy(tal.quaternion); holder.scale.copy(tal.scale);
+  holder.name = 'Guard_sabre';
+  return holder;
+}
+/** The Royal Guard's sabre in its own frame: blade along +x from the guard at 0, edge toward -y, grip centre at x -0.075. */
+function makeSabre(): THREE.Group {
+  const steel = new THREE.MeshStandardMaterial({ color: 0xe9edf1, metalness: 0.35, roughness: 0.26, emissive: 0x2a2d31 });
+  const brass = new THREE.MeshStandardMaterial({ color: 0xc19a52, metalness: 0.45, roughness: 0.4, emissive: 0x1c1408 });
+  const leather = new THREE.MeshStandardMaterial({ color: 0x2a1f1a, metalness: 0, roughness: 0.75 });
+  const g = new THREE.Group();
   // blade: 0.80 m, 32 mm at the root tapering to a point, 35 mm of curve toward the back
   const bl = 0.8, sh = new THREE.Shape(), N = 24;
   const curve = (u: number) => 0.035 * Math.sin(u * Math.PI * 0.5) * u;
@@ -224,12 +238,21 @@ function sabreFrom(tal: THREE.Object3D, kind: 'sabre' | 'rifle' = 'sabre'): THRE
   // stirrup guard: crossbar plus a knuckle bow from the guard to the pommel
   const cross = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.09, 0.018), brass); cross.position.set(-0.008, -0.01, 0); g.add(cross);
   const bow = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.005, 6, 18, Math.PI), brass); bow.position.set(-0.075, -0.045, 0); bow.rotation.z = Math.PI; g.add(bow);
-  g.traverse((o: any) => { if (o.isMesh) { o.castShadow = true; } });
-  // into the talwar's frame: grip end at the talwar's guard, blade along its blade line
-  const M = new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(guardPos);
-  const holder = new THREE.Group(); holder.add(g); g.applyMatrix4(M);
-  holder.position.copy(tal.position); holder.quaternion.copy(tal.quaternion); holder.scale.copy(tal.scale);
-  holder.name = 'Guard_sabre';
+  g.traverse((o: any) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+  return g;
+}
+/**
+ * Sabre for a guard's own right hand, in the hand bone's frame (game rig: fingers run +x, the knuckle line
+ * runs along z with the thumb at +z, the palm faces +y). The grip centre sits on the game's weapon bone
+ * (the grip point the game hangs swords on) and the blade leaves the fist past the thumb, edge toward the fingers.
+ */
+function guardSabre(hand: THREE.Object3D): THREE.Object3D {
+  const s = makeSabre();
+  const wb = hand.getObjectByName('b_3fb256e5');
+  const F = wb ? wb.position.clone() : new THREE.Vector3(0.072, 0.021, 0.015);
+  const X = new THREE.Vector3(0, 0, 1), Y = new THREE.Vector3(1, 0, 0), Z = X.clone().cross(Y);
+  const M = new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(F.clone().addScaledVector(X, 0.075));
+  const holder = new THREE.Group(); holder.add(s); s.applyMatrix4(M); holder.name = 'Guard_sabre';
   return holder;
 }
 const parse = (data: ArrayBuffer) => new Promise<any>((res, rej) => new GLTFLoader().parse(data, '', res, rej));
@@ -504,6 +527,10 @@ export interface RoomUI {
   onWeapon?(labels: string[], index: number, open: boolean): void;
   /** the guard being fought: hp left of max, or -1 when none */
   onTarget?(hp: number, max: number, warn?: boolean): void;
+  /** control prompts: whether a controller is in use, whether a guard's attack can be parried now, whether the chakram is ready */
+  onPrompts?(pad: boolean, counter: boolean, chakram: boolean): void;
+  /** radar canvas: guards drawn around Jaspreet, up = where the camera looks */
+  radar?: HTMLCanvasElement | null;
   /** test harness hook */
   renderer?: THREE.WebGLRenderer;
 }
@@ -870,7 +897,7 @@ export function createRoom(ui: RoomUI): Room {
     const role: 'sabre' | 'rifle' = wave >= 2 && riflemen < Math.min(2, Math.floor(wave / 2)) && i === n - 1 - riflemen ? 'rifle' : 'sabre';
     let sab: THREE.Object3D | undefined, rifle: THREE.Object3D | undefined, muzzle: THREE.Object3D | undefined, flash: THREE.Sprite | undefined, aimGun: THREE.Object3D | undefined;
     const hand = model.getObjectByName(RHAND);
-    if (talwar && hand) { sab = talwar.clone(); hand.add(sab); }
+    if (hand) { sab = guardSabre(hand); hand.add(sab); }
     // the Royal Guard's own musket rides the game's right weapon bone (baked into the soldier pack)
     const gun = model.getObjectByName('Guard_musket');
     if (gun) { gun.visible = false; gun.traverse((o: any) => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); }
@@ -943,6 +970,37 @@ export function createRoom(ui: RoomUI): Room {
     for (let i = n; i < threatPool.length; i++) threatPool[i].visible = false;
   }
   const hud = () => ui.onHud(hp, MAXHP, kills, wave);
+  let lastPrompt = -1;
+  const rctx = ui.radar?.getContext('2d') ?? null;
+  /** radar: 12 m around Jaspreet, the top edge is where the camera looks; red = swordsman, amber = musket, brighter when attacking */
+  function drawRadar() {
+    if (!rctx || !ui.radar || !jas) return;
+    const c = ui.radar, w = c.width, h = c.height, R = w / 2 - 6, cx = w / 2, cy = h / 2, RANGE = 12;
+    rctx.clearRect(0, 0, w, h);
+    rctx.save(); rctx.beginPath(); rctx.arc(cx, cy, R, 0, Math.PI * 2); rctx.fillStyle = 'rgba(8,14,16,0.62)'; rctx.fill();
+    rctx.strokeStyle = 'rgba(220,232,234,0.55)'; rctx.lineWidth = 2; rctx.stroke(); rctx.clip();
+    rctx.strokeStyle = 'rgba(220,232,234,0.16)'; rctx.lineWidth = 1;
+    for (const f of [1 / 3, 2 / 3]) { rctx.beginPath(); rctx.arc(cx, cy, R * f, 0, Math.PI * 2); rctx.stroke(); }
+    rctx.beginPath(); rctx.moveTo(cx - R, cy); rctx.lineTo(cx + R, cy); rctx.moveTo(cx, cy - R); rctx.lineTo(cx, cy + R); rctx.stroke();
+    const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
+    const jp = jas.group.position;
+    for (const x of soldiers) {
+      if (x.st === 'dead' || x.hp <= 0) continue;
+      const dx = x.a.group.position.x - jp.x, dz = x.a.group.position.z - jp.z;
+      let sx = (dx * rx + dz * rz) / RANGE, sy = -(dx * fx + dz * fz) / RANGE;
+      const L = Math.hypot(sx, sy); if (L > 0.95) { sx *= 0.95 / L; sy *= 0.95 / L; }
+      const hot = (isAtk(x) && inWindow(x)) || (x.role === 'rifle' && x.rState === 'aim');
+      rctx.fillStyle = x.role === 'rifle' ? (hot ? '#ffb84a' : '#c98a2e') : (hot ? '#ff4a3d' : '#b8322a');
+      rctx.beginPath(); rctx.arc(cx + sx * R, cy + sy * R, hot ? 6 : 4.5, 0, Math.PI * 2); rctx.fill();
+      if (hot) { rctx.strokeStyle = rctx.fillStyle; rctx.lineWidth = 1.5; rctx.beginPath(); rctx.arc(cx + sx * R, cy + sy * R, 10, 0, Math.PI * 2); rctx.stroke(); }
+    }
+    // Jaspreet: an arrow pointing where he faces, in camera terms
+    const jy = jas.yaw, jx = -Math.sin(jy), jz = -Math.cos(jy);
+    const ax = jx * rx + jz * rz, ay = -(jx * fx + jz * fz), ang = Math.atan2(ax, -ay);
+    rctx.translate(cx, cy); rctx.rotate(ang); rctx.fillStyle = '#eef4f2';
+    rctx.beginPath(); rctx.moveTo(0, -9); rctx.lineTo(6, 6); rctx.lineTo(0, 3); rctx.lineTo(-6, 6); rctx.closePath(); rctx.fill();
+    rctx.restore();
+  }
 
   // ---------- Jaspreet ----------
   function pickTarget(): Soldier | null {
@@ -1660,6 +1718,11 @@ export function createRoom(ui: RoomUI): Room {
       const warn = !!tg && isAtk(tg) && inWindow(tg);
       const tk = th * 2 + (warn ? 1 : 0);
       if (tk !== lastTh) { lastTh = tk; ui.onTarget?.(th, 3, warn); }
+      { const padOn = Array.from(navigator.getGamepads?.() ?? []).some((g) => g && g.connected);
+        const cnt = soldiers.some((x) => x.hp > 0 && x.st !== 'dead' && isAtk(x) && inWindow(x)) || soldiers.some((x) => x.role === 'rifle' && x.rState === 'aim' && x.hp > 0);
+        const pk = (padOn ? 4 : 0) + (cnt ? 2 : 0) + (chakCool <= 0 ? 1 : 0);
+        if (pk !== lastPrompt) { lastPrompt = pk; ui.onPrompts?.(padOn, cnt, chakCool <= 0); } }
+      drawRadar();
       if (pdT > 0) pdT -= dt;
       jas?.update(dt);
       updateSoldiers(dt);

@@ -14,7 +14,7 @@ import { getProjects, projectPath } from '../lib/projects';
 
 const projects = await getProjects();
 const pick = (id: string) => projects.find((p) => p.id === id);
-const cards = ['blueprint-for-justice', 'ink-and-iron', 'nanak-nivaas']
+const cards = ['blueprint-for-justice', 'aggudo', 'nanak-nivaas']
   .map(pick)
   .filter((p): p is NonNullable<typeof p> => Boolean(p));
 
