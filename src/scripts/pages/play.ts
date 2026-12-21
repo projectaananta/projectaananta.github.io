@@ -35,7 +35,8 @@ onPage('play', {
     if (!canvas || !start || !go) return;
     const ctx = canvas.getContext('2d')!;
     const c3 = main.querySelector<HTMLCanvasElement>('[data-play-3d]');
-    const j3 = c3 ? makeHero3D(c3, W, H, 112) : null;
+    let j3: ReturnType<typeof makeHero3D> | null = null;
+    try { j3 = c3 ? makeHero3D(c3, W, H, 112) : null; } catch (e) { console.warn('Two Blades: no WebGL, 2D fallback', e); if (c3) c3.hidden = true; }
     const j3on = () => !!j3 && j3.ready && hero().kind === 'j';
     const jMove = (h: Hero, m: Move, minT: number) => { if (h.kind === 'j' && j3 && j3.ready) h.t = Math.max(minT, j3.play(m) * 0.8); };
     const ctrl = new AbortController();
@@ -368,9 +369,11 @@ onPage('play', {
       if (running) update(dt);
       draw();
       if (j3) {
+        try {
         const h = hero();
         j3.frame(h.x, h.y, h.face, h.act === 'walk', h.act === 'hurt', running ? dt : 0, h.kind === 'j' && h.act !== 'down');
         j3.render();
+        } catch (e) { console.warn(e); j3 = null; }
       }
       raf = requestAnimationFrame(loop);
     };
