@@ -11,6 +11,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 const K = '79e66c96606d7311904df0b10f299117d36d6f623dbaef3bade7ef0f82b677b3'.match(/../g)!.map((h) => parseInt(h, 16));
 const HIPS = 'b_ded10611';
@@ -228,61 +232,102 @@ export function createRoom(ui: RoomUI): Room {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-  // ---------- the room: white Animus loading space ----------
-  const BG = 0xeef3f3;
+  // ---------- the room: the Animus loading space ----------
+  // Overcast grey sky over a field of white glass slabs with glowing seams, raised blocks
+  // rolling out to the horizon, everything sinking into white haze. Bloom makes the seams glow.
+  const HAZE = 0xe8ecef;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(BG);
-  scene.fog = new THREE.Fog(BG, 14, 70);
-  const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.05, 200);
+  scene.background = new THREE.Color(HAZE);
+  scene.fog = new THREE.FogExp2(HAZE, 0.034);
+  const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.05, 400);
+  const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xc9d6d6, 1.6));
-  const sun = new THREE.DirectionalLight(0xffffff, 2.4);
+  // sky dome: bright horizon band under heavy grey cloud
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 48, 24), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { t: { value: 0 } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `varying vec3 vP; uniform float t;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+      float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
+      float fbm(vec2 p){ float v=0., a=.5; for(int i=0;i<6;i++){ v+=a*n(p); p*=2.03; a*=.5; } return v; }
+      void main(){
+        float y = vP.y;
+        vec2 uv = vP.xz / max(0.12, y + 0.18) * 1.3 + vec2(t*0.004, t*0.002);
+        float c = fbm(uv); float c2 = fbm(uv*2.3 + 7.);
+        vec3 haze = vec3(0.91, 0.925, 0.94);
+        vec3 cloudLo = vec3(0.42, 0.44, 0.47), cloudHi = vec3(0.78, 0.8, 0.82);
+        vec3 col = mix(cloudLo, cloudHi, smoothstep(0.35, 0.75, c*0.7 + c2*0.4));
+        col = mix(col, vec3(0.3,0.31,0.34), smoothstep(0.55, 0.9, c) * 0.5);
+        float band = smoothstep(0.32, 0.02, y);
+        col = mix(col, haze, band);
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  }));
+  scene.add(sky);
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xd9dee2, 1.9));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.7);
   sun.position.set(6, 14, 8); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 });
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target);
-  const fill = new THREE.DirectionalLight(0xbfe8e4, 0.8); fill.position.set(-8, 5, -6); scene.add(fill);
 
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(120, 96), new THREE.MeshStandardMaterial({ color: 0xf7fafa, roughness: 0.92, metalness: 0 }));
-  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
-  const gridMat = (op: number) => { const m = new THREE.LineBasicMaterial({ color: 0x7fa3a3, transparent: true, opacity: op, depthWrite: false }); return m; };
-  const g1 = new THREE.GridHelper(120, 120); g1.material = gridMat(0.22); g1.position.y = 0.002; scene.add(g1);
-  const g2 = new THREE.GridHelper(120, 24); g2.material = gridMat(0.35); g2.position.y = 0.003; scene.add(g2);
-  // play-space ring, teal, faint
+  // one slab: frosted white face, bright bevel at the edges
+  const TILE = 2.6;
+  const slabTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')!;
+    const g = x.createRadialGradient(128, 128, 20, 128, 128, 190); g.addColorStop(0, '#d9dee2'); g.addColorStop(1, '#eef1f3');
+    x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 6; i++) { x.strokeStyle = `rgba(255,255,255,${0.95 - i * 0.15})`; x.lineWidth = 2; x.strokeRect(1 + i * 2, 1 + i * 2, 254 - i * 4, 254 - i * 4); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  })();
+  const glowTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')!;
+    x.fillStyle = '#000'; x.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 5; i++) { x.strokeStyle = `rgba(255,255,255,${1 - i * 0.2})`; x.lineWidth = 2; x.strokeRect(1 + i * 2, 1 + i * 2, 254 - i * 4, 254 - i * 4); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const floorTex = slabTex.clone(); floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(400 / TILE, 400 / TILE); floorTex.needsUpdate = true;
+  const floorGlow = glowTex.clone(); floorGlow.wrapS = floorGlow.wrapT = THREE.RepeatWrapping; floorGlow.repeat.copy(floorTex.repeat); floorGlow.needsUpdate = true;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({
+    map: floorTex, emissiveMap: floorGlow, emissive: 0xffffff, emissiveIntensity: 1.1, roughness: 0.35, metalness: 0,
+  }));
+  floor.rotation.x = -Math.PI / 2; floor.position.set(TILE / 2, 0, TILE / 2); floor.receiveShadow = true; scene.add(floor);
+
+  // raised blocks on the same grid, low near the play space, taller toward the horizon
   const ARENA = 13;
-  const ring = new THREE.Mesh(new THREE.RingGeometry(ARENA - 0.03, ARENA + 0.03, 160), new THREE.MeshBasicMaterial({ color: 0x2bb3a3, transparent: true, opacity: 0.55, depthWrite: false }));
-  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.004; scene.add(ring);
-  const ring2 = new THREE.Mesh(new THREE.RingGeometry(2.6, 2.63, 96), ring.material); ring2.rotation.x = -Math.PI / 2; ring2.position.y = 0.004; scene.add(ring2);
-
-  // floating data blocks, the Animus white-room architecture
-  const blockN = 180;
-  const blocks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, emissive: 0xdff2f0, emissiveIntensity: 0.25 }), blockN);
-  const bData: { p: THREE.Vector3; s: THREE.Vector3; ph: number; sp: number }[] = [];
-  const rnd = (a: number, b: number) => a + Math.random() * (b - a);
-  for (let i = 0; i < blockN; i++) {
-    const r = rnd(20, 60), th = rnd(0, Math.PI * 2);
-    const tall = Math.random() < 0.35;
-    const s = tall ? new THREE.Vector3(rnd(0.6, 2), rnd(6, 26), rnd(0.6, 2)) : new THREE.Vector3(rnd(0.4, 2.5), rnd(0.4, 2.5), rnd(0.4, 2.5));
-    const p = new THREE.Vector3(Math.cos(th) * r, tall ? s.y / 2 : rnd(1, 18), Math.sin(th) * r);
-    bData.push({ p, s, ph: rnd(0, 6.28), sp: rnd(0.2, 0.6) });
-  }
-  blocks.castShadow = false; scene.add(blocks);
+  const blockMat = new THREE.MeshStandardMaterial({ map: slabTex, emissiveMap: glowTex, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.3, transparent: true, opacity: 0.82 });
+  const cells: THREE.Matrix4[] = [];
   const dummy = new THREE.Object3D();
-  const placeBlocks = (t: number) => {
-    bData.forEach((b, i) => {
-      dummy.position.copy(b.p); dummy.position.y += b.s.y < 6 ? Math.sin(t * b.sp + b.ph) * 0.6 : 0;
-      dummy.scale.copy(b.s); dummy.rotation.set(0, b.ph, 0); dummy.updateMatrix(); blocks.setMatrixAt(i, dummy.matrix);
-    });
-    blocks.instanceMatrix.needsUpdate = true;
-  };
-  placeBlocks(0);
+  for (let i = -36; i <= 36; i++) for (let j = -36; j <= 36; j++) {
+    const x = i * TILE + TILE / 2, z = j * TILE + TILE / 2, r = Math.hypot(x, z);
+    if (r < ARENA + 4 || r > 95) continue;
+    const p = Math.min(0.55, (r - ARENA - 4) / 30 + 0.12);
+    if (Math.random() > p) continue;
+    const h = rnd(0.15, 0.6) + Math.pow(Math.random(), 3) * Math.min(14, (r - ARENA) * 0.25);
+    dummy.position.set(x, h / 2, z); dummy.scale.set(TILE - 0.04, h, TILE - 0.04); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+    cells.push(dummy.matrix.clone());
+  }
+  const blocks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), blockMat, cells.length);
+  cells.forEach((m, i) => blocks.setMatrixAt(i, m));
+  blocks.receiveShadow = true; scene.add(blocks);
 
-  // drifting motes
-  const moteN = 500, motePos = new Float32Array(moteN * 3);
-  for (let i = 0; i < moteN; i++) { motePos[i * 3] = rnd(-30, 30); motePos[i * 3 + 1] = rnd(0, 14); motePos[i * 3 + 2] = rnd(-30, 30); }
+  // bloom: the seams and the haze glow like the Animus
+  let composer: EffectComposer | null = null;
+  if (!ui.renderer) {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(1280, 720), 0.55, 0.6, 0.82));
+    composer.addPass(new OutputPass());
+  }
+
+  // faint drifting motes
+  const moteN = 300, motePos = new Float32Array(moteN * 3);
+  for (let i = 0; i < moteN; i++) { motePos[i * 3] = rnd(-25, 25); motePos[i * 3 + 1] = rnd(0, 10); motePos[i * 3 + 2] = rnd(-25, 25); }
   const motesGeo = new THREE.BufferGeometry(); motesGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
-  const motes = new THREE.Points(motesGeo, new THREE.PointsMaterial({ color: 0x5fbfb4, size: 0.05, transparent: true, opacity: 0.55, depthWrite: false }));
+  const motes = new THREE.Points(motesGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.05, transparent: true, opacity: 0.8, depthWrite: false }));
   scene.add(motes);
 
   // hit sparks
@@ -327,7 +372,7 @@ export function createRoom(ui: RoomUI): Room {
 
   const resize = () => {
     const w = canvas.clientWidth || 1280, h = canvas.clientHeight || 720;
-    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false); composer?.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
   };
   const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
 
@@ -664,12 +709,12 @@ export function createRoom(ui: RoomUI): Room {
     spkGeo.attributes.position.needsUpdate = true;
     for (let i = 0; i < moteN; i++) { motePos[i * 3 + 1] += dt * 0.25; if (motePos[i * 3 + 1] > 14) motePos[i * 3 + 1] = 0; }
     motesGeo.attributes.position.needsUpdate = true;
-    placeBlocks(time);
+    (sky.material as THREE.ShaderMaterial).uniforms.t.value = time;
     if (!running && jas) camYaw += dt * 0.15;
     updateCamera(Math.max(dt, 1 / 240));
     render();
   }
-  function render() { renderer.render(scene, camera); }
+  function render() { if (composer) composer.render(); else renderer.render(scene, camera); }
   raf = requestAnimationFrame(frame);
 
   // ---------- input ----------
