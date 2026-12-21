@@ -58,7 +58,7 @@ onPage('work', {
           g === 'all'
             ? false
             : g === 'featured'
-              ? !!tier
+              ? !!tier || !li.hasAttribute('data-featured')
               : g === 'earlier' || g === 'academic'
                 ? tier !== g
                 : !!tier || li.dataset.group !== g;

@@ -53,7 +53,7 @@ const filters = [
     <div class="db__grid">
       <ol class="db__list" role="list">
         {projects.map(({ id, data }, i) => (
-          <li data-group={groupOf(data.discipline)}>
+          <li data-group={groupOf(data.discipline)} data-featured={i < 5 ? '' : undefined}>
             <a
               class:list={['db__item', { 'is-picked': i === 0 }]}
               href={projectPath(id)}

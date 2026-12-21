@@ -215,10 +215,20 @@ const railItems = [
   }
 
   .entry__cover {
+    position: relative;
     margin: 0;
     aspect-ratio: 21 / 9;
     overflow: hidden;
     background: var(--deep);
+  }
+
+  /* Same dark edge at the top as where the title bar meets the bottom. */
+  .entry__cover::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(180deg, var(--deep) 0, transparent 9%, transparent 84%, var(--deep) 100%);
   }
 
   .entry__cover img {

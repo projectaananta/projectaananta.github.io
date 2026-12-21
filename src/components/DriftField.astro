@@ -35,6 +35,8 @@ const data = lanes.map((l) => ({ label: l.label, ids: l.ids ?? items.map((i) => 
   <canvas class="db__wave" data-float-wave aria-hidden="true"></canvas>
   <div class="db__glow" aria-hidden="true"></div>
 
+  <button type="button" class="db__close" data-float-close aria-label="Close Drift"><span aria-hidden="true">✕</span> Close</button>
+
   <div class="db__head">
     <span class="db__line" aria-hidden="true"></span>
     <h2 class="db__title">Work</h2>
@@ -138,8 +140,8 @@ const data = lanes.map((l) => ({ label: l.label, ids: l.ids ?? items.map((i) => 
       const scale = 0.42 + depth * 0.58;
       t.style.transform = `translate(calc(-50% + ${x.toFixed(1)}px), calc(-50% + ${y.toFixed(1)}px)) scale(${scale.toFixed(3)})`;
       t.style.zIndex = String(Math.round(depth * 100));
-      t.style.opacity = String(Math.max(0.25, depth).toFixed(2));
-      t.style.filter = d === 0 ? 'none' : `saturate(${(0.4 + depth * 0.5).toFixed(2)}) brightness(${(0.55 + depth * 0.35).toFixed(2)})`;
+      t.style.opacity = '1';
+      t.style.filter = d === 0 ? 'none' : `saturate(${(0.4 + depth * 0.5).toFixed(2)}) brightness(${(0.4 + depth * 0.5).toFixed(2)})`;
       t.style.pointerEvents = 'auto';
       t.classList.toggle('is-current', d === 0);
       t.tabIndex = d === 0 ? 0 : -1;
@@ -407,6 +409,26 @@ const data = lanes.map((l) => ({ label: l.label, ids: l.ids ?? items.map((i) => 
     width: 0;
     height: 0;
   }
+  .db__close {
+    position: absolute;
+    top: max(1rem, env(safe-area-inset-top));
+    right: max(1rem, env(safe-area-inset-right));
+    z-index: 200;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.55rem 0.9rem;
+    border: 1px solid #c0392b;
+    background: rgba(2, 8, 9, 0.75);
+    color: #e9fffb;
+    font: inherit;
+    font-size: 0.7rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .db__close:hover,
+  .db__close:focus-visible { background: rgba(192, 57, 43, 0.3); }
   .db__tile {
     position: absolute;
     left: 0;

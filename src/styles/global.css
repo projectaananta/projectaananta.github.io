@@ -414,3 +414,27 @@ footer {
   -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
   mask-image: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent);
 }
+
+/* Game-style cursor on mouse and trackpad. Text fields keep the text cursor. */
+@media (pointer: fine) {
+  html,
+  body {
+    cursor: url('/cursors/arrow.svg') 3 2, auto;
+  }
+  a,
+  button,
+  [role='button'],
+  [role='tab'],
+  label,
+  summary,
+  select,
+  input[type='range'],
+  [data-db-tile] {
+    cursor: url('/cursors/pointer.svg') 3 2, pointer !important;
+  }
+  input:not([type='range']),
+  textarea,
+  [contenteditable='true'] {
+    cursor: text;
+  }
+}
