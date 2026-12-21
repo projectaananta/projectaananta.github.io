@@ -68,7 +68,24 @@ const angDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a
  * to the standard skinning so coats and shoulders deform as they do in Blender.
  */
 function eightWeights(mesh: THREE.SkinnedMesh) {
-  if (!mesh.geometry.getAttribute('joints_1')) return;
+  const geo = mesh.geometry;
+  const w1 = geo.getAttribute('weights_1');
+  if (!geo.getAttribute('joints_1') || !w1) return;
+  // GLTFLoader rescales the first four weights to sum to 1 on load; give them back their real
+  // share so all eight sum to 1 (once per geometry: soldier clones share it)
+  if (!geo.userData.eightFixed) {
+    geo.userData.eightFixed = true;
+    const w0 = geo.getAttribute('skinWeight');
+    for (let i = 0; i < w0.count; i++) {
+      const rest = w1.getX(i) + w1.getY(i) + w1.getZ(i) + w1.getW(i);
+      const k = Math.max(0, 1 - rest);
+      w0.setXYZW(i, w0.getX(i) * k, w0.getY(i) * k, w0.getZ(i) * k, w0.getW(i) * k);
+    }
+    w0.needsUpdate = true;
+  }
+  // a material can be shared with meshes that carry only four weights: patch a private copy
+  const own = (m: THREE.Material) => { const c = m.clone(); c.name = m.name; return c; };
+  mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material);
   const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
   for (const m of mats as THREE.Material[]) {
     if (m.userData.eight) continue;
@@ -120,7 +137,7 @@ class Actor {
         // transparent pixels show as a halo against the room
         const m = o.material;
         if (m.transparent) { m.transparent = false; m.alphaTest = 0.45; m.depthWrite = true; m.userData.cut = true; }
-        if (m.name === 'F_fur') { m.normalMap = null; m.roughness = 1; m.needsUpdate = true; } // bearskin: no glossy speckle
+        if (m.name === 'F_fur') { m.normalMap = null; m.roughness = 1; m.color.setHex(0x1e1c1c); m.needsUpdate = true; } // bearskin: no glossy speckle
       }
     });
     this.hips = model.getObjectByName(HIPS)!;
