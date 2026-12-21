@@ -585,6 +585,13 @@ export function createRoom(ui: RoomUI): Room {
   })().catch((e) => ui.onError(e));
 
   // ---------- weapons ----------
+  /** mid-move the wheel still opens on the pick, and he draws it as soon as the move ends */
+  let pendingW: number | null = null;
+  function pickWeapon(i: number) {
+    const n = (i + WEAPONS.length) % WEAPONS.length;
+    if (jMove || closing) { pendingW = n; ui.onWeapon?.(WEAPONS.map((w) => w.label), n, true); sfx.wheel(); wheelT = 1.4; return; }
+    pendingW = null; setWeapon(n);
+  }
   function setWeapon(i: number, show = true) {
     wi = (i + WEAPONS.length) % WEAPONS.length;
     for (const [name, o] of weaponMeshes) o.visible = name === WEAPONS[wi].mesh;
@@ -987,6 +994,7 @@ export function createRoom(ui: RoomUI): Room {
         stepAcc += moved;
         if (stepAcc > (run ? 1.6 : 0.62)) { stepAcc = 0; sfx.step(run); }
       }
+      if (pendingW !== null && !jMove && !closing) { setWeapon(pendingW); pendingW = null; }
       if (wheelT > 0) { wheelT -= dt; if (wheelT <= 0) ui.onWeapon?.(WEAPONS.map((w) => w.label), wi, false); }
       const tg = closing ? closing.s : jTarget ?? attackToken;
       const th = tg && tg.st !== 'dead' ? Math.max(0, tg.hp) : -1;
@@ -1027,7 +1035,7 @@ export function createRoom(ui: RoomUI): Room {
       if (hit(2)) strike();
       if (hit(3)) counter();
       if (hit(0) || hit(1)) dodge();
-      if ((hit(4) || hit(5)) && !jMove && !closing) setWeapon(wi + (hit(4) ? -1 : 1));
+      if (hit(4) || hit(5)) pickWeapon((pendingW ?? wi) + (hit(4) ? -1 : 1));
     }
     if (hit(9)) ui.onPadStart?.();
     pad.prev = b;
@@ -1090,8 +1098,8 @@ export function createRoom(ui: RoomUI): Room {
         if (k === 'j' || k === 'attack') strike();
         else if (k === 'k' || k === 'counter') counter();
         else if (k === 'l' || k === ' ' || k === 'dodge') dodge();
-        else if (k === 'q' || k === 'weapon') { if (!jMove && !closing) setWeapon(wi + 1); }
-        else if (/^[1-9]$/.test(k) && +k <= WEAPONS.length) { if (!jMove && !closing) setWeapon(+k - 1); }
+        else if (k === 'q' || k === 'e' || k === 'weapon' || k === 'weaponprev') pickWeapon((pendingW ?? wi) + (k === 'e' || k === 'weaponprev' ? -1 : 1));
+        else if (/^[1-9]$/.test(k) && +k <= WEAPONS.length) pickWeapon(+k - 1);
         keys.add(k);
       } else keys.delete(k);
     },
