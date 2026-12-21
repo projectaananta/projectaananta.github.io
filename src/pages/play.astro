@@ -13,6 +13,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
     <div class="play__stage" data-play>
       <canvas class="play__canvas" data-play-canvas width="1280" height="720" aria-label="Combat game"></canvas>
+      <canvas class="play__canvas play__canvas--3d" data-play-3d width="1280" height="720" aria-hidden="true"></canvas>
       <div class="play__start" data-play-start>
         <p class="play__start-kicker">Combat sequence</p>
         <p class="play__start-title">Two Blades</p>
@@ -68,6 +69,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   .play__title { margin: 0.3rem 0 0; font-family: var(--font-display); font-stretch: 125%; font-size: clamp(2rem, 1.2rem + 3vw, 3.6rem); text-transform: uppercase; letter-spacing: 0.04em; }
   .play__lede { max-width: 60ch; color: var(--soft); margin: 0.6rem 0 1.2rem; }
   .play__stage { position: relative; border: 1px solid color-mix(in srgb, var(--hi) 18%, transparent); background: #050d0e; }
+  .play__canvas--3d { position: absolute; inset: 0; pointer-events: none; user-select: none; }
   .play__canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; touch-action: none; }
   .play__start { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 0.6rem; background: rgb(2 10 11 / 0.82); text-align: center; color: #e9fffb; }
   .play__start[hidden] { display: none; }

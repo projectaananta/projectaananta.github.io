@@ -6,6 +6,7 @@
  * own health.
  */
 import { onPage } from '../../lib/interlude';
+import { makeHero3D, type Move } from './play3d';
 
 type Kind = 'j' | 'i';
 type Act = 'idle' | 'walk' | 'strike' | 'dodge' | 'hurt' | 'counter' | 'special' | 'down';
@@ -22,7 +23,7 @@ interface Spark { x: number; y: number; vx: number; vy: number; life: number; co
 const W = 1280, H = 720, FLOOR_T = 380, FLOOR_B = 680;
 
 const STATS: Record<Kind, { name: string; speed: number; reach: number; dmg: number; chain: number; strikeT: number; dodgeT: number; dodgeV: number; robe: string; trim: string; sash: string }> = {
-  j: { name: 'Jaspreet', speed: 230, reach: 120, dmg: 2, chain: 2, strikeT: 0.42, dodgeT: 0.32, dodgeV: 520, robe: '#2c4a8a', trim: '#3d6fd6', sash: '#c0392b' },
+  j: { name: 'Jaspreet', speed: 230, reach: 130, dmg: 2, chain: 3, strikeT: 0.42, dodgeT: 0.32, dodgeV: 520, robe: '#2c4a8a', trim: '#3d6fd6', sash: '#c0392b' },
   i: { name: 'Ishpreet', speed: 320, reach: 80, dmg: 1, chain: 3, strikeT: 0.2, dodgeT: 0.42, dodgeV: 700, robe: '#5a1f2e', trim: '#d9a52b', sash: '#d9a52b' },
 };
 
@@ -33,6 +34,10 @@ onPage('play', {
     const go = main.querySelector<HTMLButtonElement>('[data-play-go]');
     if (!canvas || !start || !go) return;
     const ctx = canvas.getContext('2d')!;
+    const c3 = main.querySelector<HTMLCanvasElement>('[data-play-3d]');
+    const j3 = c3 ? makeHero3D(c3, W, H, 112) : null;
+    const j3on = () => !!j3 && j3.ready && hero().kind === 'j';
+    const jMove = (h: Hero, m: Move, minT: number) => { if (h.kind === 'j' && j3 && j3.ready) h.t = Math.max(minT, j3.play(m) * 0.8); };
     const ctrl = new AbortController();
     const sig = { signal: ctrl.signal };
 
@@ -123,7 +128,7 @@ onPage('play', {
       const busy = h.act === 'strike' || h.act === 'dodge' || h.act === 'hurt' || h.act === 'counter' || h.act === 'special';
       if (busy && h.t <= 0) {
         if (h.act === 'strike' && h.queued && h.step < s.chain) { h.step++; h.queued = false; strike(h); }
-        else { h.act = 'idle'; h.step = 0; h.queued = false; }
+        else { h.act = 'idle'; h.step = 0; h.queued = false; if (h.kind === 'j' && j3?.ready) j3.play('idle'); }
       }
       if (!busy || h.t <= 0) {
         let mx = 0, my = 0;
@@ -207,6 +212,7 @@ onPage('play', {
     function strike(h: Hero) {
       const s = STATS[h.kind];
       h.act = 'strike'; h.t = s.strikeT; h.vx = h.face * 160;
+      jMove(h, h.step >= 3 ? 'ender' : (['a1', 'a2', 'a3'] as Move[])[h.step - 1], s.strikeT);
       for (const f of foes) {
         const dx = (f.x - h.x) * h.face;
         if (dx > -10 && dx < s.reach + (h.kind === 'j' ? 20 : 0) && Math.abs(f.y - h.y) < (h.kind === 'j' ? 60 : 40)) {
@@ -219,6 +225,7 @@ onPage('play', {
       const f = foes.find((f) => f.act !== 'down' && f.tell > 0 && Math.hypot(f.x - h.x, (f.y - h.y) * 1.6) < 260);
       h.act = 'counter'; h.t = 0.3;
       if (!f) return;
+      jMove(h, 'counter', 0.3);
       h.face = f.x > h.x ? 1 : -1; h.x = f.x - h.face * 70; h.y = f.y;
       f.hp = 0; f.act = 'down'; f.t = 1.2; f.tell = 0; score += 200; slow = 0.35;
       burst(f.x, f.y - 70, '#c0392b', 24);
@@ -226,6 +233,7 @@ onPage('play', {
     }
     function special(h: Hero) {
       h.meter = 0; h.act = 'special'; h.t = 0.45;
+      jMove(h, 'kill', 0.45);
       if (h.kind === 'j') shots.push({ x: h.x + h.face * 40, y: h.y, vx: h.face * 900, kind: 'chakra', life: 1.6, hits: new Set() });
       else for (let k = -2; k <= 2; k++) shots.push({ x: h.x + h.face * 30, y: Math.max(FLOOR_T, Math.min(FLOOR_B, h.y + k * 55)), vx: h.face * 1100, kind: 'teer', life: 1.2, hits: new Set() });
       burst(h.x, h.y - 90, STATS[h.kind].trim, 16);
@@ -337,7 +345,10 @@ onPage('play', {
         if (f.tell > 0) { ctx.fillStyle = '#ff3b2f'; ctx.beginPath(); const r = 8 + Math.sin(performance.now() / 40) * 3; ctx.moveTo(f.x, f.y - 190 - r); ctx.lineTo(f.x + r, f.y - 190); ctx.lineTo(f.x, f.y - 190 + r); ctx.lineTo(f.x - r, f.y - 190); ctx.fill(); }
       } });
       const s = STATS[h.kind];
-      bodies.push({ y: h.y, d: () => drawFighter(h, s.robe, s.trim, s.sash, h.kind) });
+      bodies.push({ y: h.y, d: () => {
+        if (j3on()) { ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(h.x, h.y, 40, 10, 0, 0, Math.PI * 2); ctx.fill(); }
+        else drawFighter(h, s.robe, s.trim, s.sash, h.kind);
+      } });
       bodies.sort((a, b) => a.y - b.y).forEach((b) => b.d());
 
       for (const sh of shots) {
@@ -356,6 +367,11 @@ onPage('play', {
       last = now;
       if (running) update(dt);
       draw();
+      if (j3) {
+        const h = hero();
+        j3.frame(h.x, h.y, h.face, h.act === 'walk', h.act === 'hurt', running ? dt : 0, h.kind === 'j' && h.act !== 'down');
+        j3.render();
+      }
       raf = requestAnimationFrame(loop);
     };
     reset();
@@ -364,6 +380,6 @@ onPage('play', {
     // Pause when the tab is hidden, so a returning visitor isn't already beaten.
     document.addEventListener('visibilitychange', () => { if (document.hidden) running = false; else if (start.hidden) running = true; }, sig);
 
-    return () => { cancelAnimationFrame(raf); ctrl.abort(); };
+    return () => { cancelAnimationFrame(raf); ctrl.abort(); j3?.dispose(); };
   },
 });
