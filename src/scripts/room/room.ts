@@ -529,6 +529,8 @@ export interface RoomUI {
   onTarget?(hp: number, max: number, warn?: boolean): void;
   /** control prompts: whether a controller is in use, whether a guard's attack can be parried now, whether the chakram is ready */
   onPrompts?(pad: boolean, counter: boolean, chakram: boolean): void;
+  /** equipped weapon id, the one R swaps back to, and the equipped weapon's name */
+  onArms?(cur: string, alt: string, label: string): void;
   /** radar canvas: guards drawn around Jaspreet, up = where the camera looks */
   radar?: HTMLCanvasElement | null;
   /** test harness hook */
@@ -710,7 +712,7 @@ export function createRoom(ui: RoomUI): Room {
   const MAXHP = 10;
   let hp = MAXHP, kills = 0, wave = 0;
   let combo = 0, queued = false, jTarget: Soldier | null = null, jMove: MoveId | null = null, jMv: Mv | null = null, jHitDone = false, jMoveT = 0;
-  let wi = 0, closing: { id: MoveId; m: Mv; s: Soldier; t: number } | null = null;
+  let wi = 0, prevW = 1, closing: { id: MoveId; m: Mv; s: Soldier; t: number } | null = null;
   // fight director: up to two attackers at once (Syndicate's director spaces attacks by crowd size)
   let attackToken: Soldier | null = null, tokenCool = 1.5;
   let second: Soldier | null = null, third: Soldier | null = null;
@@ -882,7 +884,10 @@ export function createRoom(ui: RoomUI): Room {
     pendingW = null; setWeapon(n);
   }
   function setWeapon(i: number, show = true) {
-    wi = (i + WEAPONS.length) % WEAPONS.length;
+    const n = (i + WEAPONS.length) % WEAPONS.length;
+    if (n !== wi) prevW = wi;
+    wi = n;
+    ui.onArms?.(WEAPONS[wi].id, WEAPONS[prevW].id, WEAPONS[wi].label);
     for (const [name, o] of weaponMeshes) o.visible = name === WEAPONS[wi].mesh;
     ui.onWeapon?.(WEAPONS.map((w) => w.label), wi, show);
     if (show) { sfx.wheel(); wheelT = 1.4; }
@@ -1767,6 +1772,7 @@ export function createRoom(ui: RoomUI): Room {
       if (hit(0)) dodge();
       if (hit(1)) throwChakram();
       if (hit(4) || hit(5)) pickWeapon((pendingW ?? wi) + (hit(4) ? -1 : 1));
+      if (hit(12) || hit(13) || hit(14) || hit(15)) pickWeapon(prevW);
     }
     if (hit(9)) ui.onPadStart?.();
     pad.prev = b;
@@ -1783,7 +1789,7 @@ export function createRoom(ui: RoomUI): Room {
   window.addEventListener('keydown', (e) => {
     if (!running) return;
     const k = keyOf(e);
-    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'j', 'k', 'l', 'u', 'f', 'shift'].includes(k) || e.key === ' ') e.preventDefault();
+    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'j', 'k', 'l', 'u', 'f', 'r', 'shift'].includes(k) || e.key === ' ') e.preventDefault();
     if (e.repeat) return;
     room.key(k, true);
   }, sig);
@@ -1957,6 +1963,7 @@ export function createRoom(ui: RoomUI): Room {
         else if (k === 'l' || k === ' ' || k === 'dodge') dodge();
         else if (k === 'u' || k === 'f' || k === 'chakram') throwChakram();
         else if (k === 'q' || k === 'e' || k === 'weapon' || k === 'weaponprev') pickWeapon((pendingW ?? wi) + (k === 'e' || k === 'weaponprev' ? -1 : 1));
+        else if (k === 'r' || k === 'swap') pickWeapon(prevW);
         else if (/^[1-9]$/.test(k) && +k <= WEAPONS.length) pickWeapon(+k - 1);
         keys.add(k);
       } else keys.delete(k);

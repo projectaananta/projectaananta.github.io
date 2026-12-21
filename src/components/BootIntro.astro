@@ -502,4 +502,15 @@ const record = [
       transition: opacity 0.25s;
     }
   }
+
+  /* Light mode: the title screen on pale paper. Text pairs meet WCAG AA (4.5:1 and up) against the lightest and darkest parts of the ground. */
+  :global(html[data-theme='light'][data-boot='on']) .title {
+    background: radial-gradient(130% 90% at 50% 60%, #ffffff 0%, #e8f0ee 55%, #d7e4e1 100%);
+  }
+  :global(html[data-theme='light']) .title__sub { color: #1d3b3f; }
+  :global(html[data-theme='light']) .title__enter { border-color: #2b4a46; background: rgb(255 255 255 / 0.75); color: #071a1d; }
+  :global(html[data-theme='light']) .title__drift { background: rgb(255 255 255 / 0.75); color: #071a1d; }
+  :global(html[data-theme='light']) .title__corner,
+  :global(html[data-theme='light']) .title__record { color: #2b4a46; }
+  :global(html[data-theme='light']) .title__logo { filter: drop-shadow(0 0 0.5rem rgb(10 93 85 / 0.25)); }
 </style>

@@ -23,6 +23,11 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         </div>
         <ul class="play__prompts" data-hud-prompts></ul>
       </div>
+      <div class="play__arms" data-hud-arms aria-hidden="true">
+        <span class="play__arm play__arm--alt"><img data-hud-alt src="/play/icons/w_tegha.webp" alt="" width="48" height="48" /></span>
+        <span class="play__arm"><img data-hud-arm src="/play/icons/w_talwar.webp" alt="" width="64" height="64" /></span>
+        <span class="play__arm-swap"><kbd data-hud-swap>R</kbd> <b data-hud-arm-name>Talwar</b></span>
+      </div>
       <p class="play__score" aria-hidden="true">Wave <b data-hud-wave>0</b> · Kills <b data-hud-kills>0</b></p>
       <canvas class="play__radar" data-hud-radar width="200" height="200" aria-hidden="true"></canvas>
       <button type="button" class="play__full" data-play-full aria-label="Full screen">⤢</button>
@@ -120,6 +125,15 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   .play__wheel :global(.play__wheel-name) { position: absolute; left: 50%; top: 49.85%; transform: translate(-50%, -50%); width: 26%; text-align: center; color: #f2f4f5; font-size: 0.66rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; text-shadow: 0 1px 2px #000; }
   .play__score { position: absolute; left: 1rem; bottom: 0.9rem; margin: 0; pointer-events: none; color: #f2f4f5; text-shadow: 0 1px 2px rgb(0 0 0 / 0.6); font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; opacity: 0; transition: opacity 0.4s; }
   .play__stage.is-live .play__score, .play__stage.is-live .play__radar { opacity: 1; } .play__score b { color: #c0392b; font-weight: 600; }
+  .play__arms { position: absolute; left: 1.4rem; bottom: 2.6rem; display: flex; align-items: center; gap: 0.2rem; pointer-events: none; opacity: 0; transition: opacity 0.4s; color: #f2f4f5; text-shadow: 0 1px 2px rgb(0 0 0 / 0.6); }
+  .play__stage.is-live .play__arms { opacity: 1; }
+  .play__arm { display: grid; place-items: center; width: 3.6rem; height: 3.6rem; transform: rotate(45deg); background: #5c5f63; border: 2px solid #f4f6f7; box-shadow: 0 0 6px rgb(0 0 0 / 0.45), inset 0 0 0 1px rgb(0 0 0 / 0.35); }
+  .play__arm img { width: 120%; height: 120%; transform: rotate(-45deg); }
+  .play__arm--alt { width: 2.4rem; height: 2.4rem; opacity: 0.75; margin-right: -0.2rem; order: 0; }
+  .play__arm-swap { margin-left: 0.9rem; display: flex; align-items: center; gap: 0.45rem; font-size: 0.64rem; letter-spacing: 0.16em; text-transform: uppercase; }
+  .play__arm-swap kbd { min-width: 1.45rem; height: 1.45rem; display: inline-grid; place-items: center; border: 1.5px solid currentColor; border-radius: 0.25rem; font: 600 0.62rem/1 system-ui, sans-serif; background: rgb(0 0 0 / 0.35); }
+  .play__arm-swap kbd.is-pad { border-radius: 50%; }
+  .play__arm-swap b { font-weight: 600; }
   .play__prompts { list-style: none; margin: 0; position: absolute; right: -5.6rem; top: 2.4rem; padding: 0; display: grid; gap: 0.32rem; justify-items: end; font-size: 0.64rem; letter-spacing: 0.16em; }
   .play__prompts :global(li) { display: flex; align-items: center; gap: 0.5rem; transition: color 0.15s, opacity 0.15s; }
   .play__prompts :global(li.is-off) { opacity: 0.4; }

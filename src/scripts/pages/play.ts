@@ -73,6 +73,10 @@ onPage('play', {
         },
         onDesync() { if (document.pointerLockElement) document.exitPointerLock(); if (desync) desync.hidden = false; },
         onPadStart() { if (!start.hidden && !go.disabled) go.click(); else if (desync && !desync.hidden) again?.click(); },
+        onArms(cur, alt, label) {
+          const a = main.querySelector<HTMLImageElement>('[data-hud-arm]'), b = main.querySelector<HTMLImageElement>('[data-hud-alt]'), n = main.querySelector<HTMLElement>('[data-hud-arm-name]');
+          if (a) a.src = `/play/icons/w_${cur}.webp`; if (b) b.src = `/play/icons/w_${alt}.webp`; if (n) n.textContent = label;
+        },
         radar: main.querySelector<HTMLCanvasElement>('[data-hud-radar]'),
         onPrompts(padOn, counter, chak) {
           const el = main.querySelector<HTMLElement>('[data-hud-prompts]');
@@ -84,8 +88,10 @@ onPage('play', {
             ['Dodge', 'Space', '✕', ''],
             ['Chakram', 'F', '○', chak ? '' : 'is-off'],
             ['Weapon', 'Q E', 'L1 R1', ''],
+            ['Swap', 'R', 'D-pad', ''],
             ['Run', 'Shift', 'R2', ''],
           ];
+          const sw = main.querySelector<HTMLElement>('[data-hud-swap]'); if (sw) { sw.textContent = padOn ? 'D-pad' : 'R'; sw.classList.toggle('is-pad', false); }
           el.innerHTML = rows.map(([label, key, pad, cls]) => `<li class="${cls}">${label} ${k(key, pad)}</li>`).join('');
         },
         onError(e) { console.warn('Two Blades', e); fail('The room failed to load. Refresh to try again.'); },
