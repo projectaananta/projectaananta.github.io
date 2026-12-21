@@ -117,6 +117,8 @@ class Actor {
   inner = new THREE.Group();
   mixer: THREE.AnimationMixer;
   hips: THREE.Object3D;
+  root: THREE.Object3D;
+  rootRest = new THREE.Vector3();
   acts = new Map<string, THREE.AnimationAction>();
   loco: THREE.AnimationAction[] = [];
   locoT = [1, 0, 0];
@@ -141,6 +143,7 @@ class Actor {
       }
     });
     this.hips = model.getObjectByName(HIPS)!;
+    this.root = this.hips.parent!; this.rootRest = this.root.position.clone();
     this.inner.add(model); this.group.add(this.inner);
     this.mixer = new THREE.AnimationMixer(model);
     for (const c of clips) this.acts.set(c.name, this.mixer.clipAction(c));
@@ -207,7 +210,7 @@ class Actor {
     if (snap) {
       this.fading?.stop(); this.fading = null;
       a.setEffectiveWeight(1); this.loco.forEach((l) => l.setEffectiveWeight(0));
-      this.mixer.update(0); this.group.updateMatrixWorld(true);
+      this.root.position.copy(this.rootRest); this.mixer.update(0); this.group.updateMatrixWorld(true);
       const h = this.hipsLocal(); this.anchor.set(h.x, h.z); this.prev = new THREE.Vector2(h.x, h.z);
       const after = this.worldHips(new THREE.Vector3());
       this.offset.add(before.sub(after).setY(0));
@@ -226,7 +229,7 @@ class Actor {
     this.fading?.stop(); this.fading = null;
     this.locoT = [1, 0, 0];
     this.loco.forEach((l, i) => l.setEffectiveWeight(i === 0 ? 1 : 0));
-    this.mixer.update(0); this.group.updateMatrixWorld(true);
+    this.root.position.copy(this.rootRest); this.mixer.update(0); this.group.updateMatrixWorld(true);
     this.offset.add(before.sub(this.worldHips(new THREE.Vector3())).setY(0));
   }
 
@@ -243,6 +246,7 @@ class Actor {
     } else {
       this.loco.forEach((l, i) => l.setEffectiveWeight(l.getEffectiveWeight() + (this.locoT[i] - l.getEffectiveWeight()) * k));
     }
+    this.root.position.copy(this.rootRest); // the mixer rewrites it when a clip animates it
     this.mixer.update(dt);
     // root motion: hips travel in the clip moves the group; the hips stay pinned at the anchor
     this.group.updateMatrixWorld(true);
@@ -252,11 +256,15 @@ class Actor {
       if (dx * dx + dz * dz < 0.25) this.group.position.add(v2.set(dx, 0, dz).applyAxisAngle(UP, this.yaw));
       this.prev.set(h.x, h.z);
     } else this.prev = new THREE.Vector2(h.x, h.z);
+    // pin by moving the skeleton's root bone, not the hips: in the game rig the spine, arms and
+    // weapon hang off the root beside the hips, so moving the hips alone tore the body apart
     this.group.updateMatrixWorld(true);
-    v1.set(this.anchor.x, h.y, this.anchor.y);
-    this.inner.localToWorld(v1);
-    this.hips.parent!.worldToLocal(v1);
-    this.hips.position.copy(v1);
+    const rp = this.root.parent!;
+    v1.set(this.anchor.x - h.x, 0, this.anchor.y - h.z);
+    v2.set(0, 0, 0);
+    this.inner.localToWorld(v1); this.inner.localToWorld(v2);
+    rp.worldToLocal(v1); rp.worldToLocal(v2);
+    this.root.position.add(v1.sub(v2));
     // visual offset decays so snapped pairs slide into place instead of popping
     this.offset.multiplyScalar(Math.exp(-dt * 10));
     this.inner.position.copy(this.offset).applyAxisAngle(UP, -this.yaw);
