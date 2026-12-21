@@ -53,10 +53,12 @@ onPage('play', {
           if (hudKills) hudKills.textContent = String(kills);
           if (hudWave) hudWave.textContent = String(wave);
         },
-        onTarget(hp, max) {
+        onTarget(hp, max, warn) {
           if (!foe || !foeCells) return;
           foe.hidden = hp < 0;
           if (hp >= 0) setCells(foeCells, hp, max, false);
+          foeCells.classList.toggle('is-warn', !!warn);
+          foeCells.classList.toggle('is-low', hp === 1 && !warn);
         },
         onWeapon(labels, index, open) {
           if (!wheel) return;

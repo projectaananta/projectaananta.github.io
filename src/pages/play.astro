@@ -47,7 +47,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         <div class="play__acts">
           <button type="button" data-k="shift">Run</button>
           <button type="button" data-k="attack">Strike</button>
-          <button type="button" data-k="counter">Counter</button>
+          <button type="button" data-k="counter">Parry</button>
           <button type="button" data-k="dodge">Dodge</button>
         </div>
       </div>
@@ -58,16 +58,16 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         <div><dt>Move</dt><dd>WASD, Shift to run</dd></div>
         <div><dt>Camera</dt><dd>Mouse (click the room to lock it)</dd></div>
         <div><dt>Strike</dt><dd>Left click or J, again to chain</dd></div>
-        <div><dt>Counter</dt><dd>Right click or K on a red glint</dd></div>
+        <div><dt>Parry</dt><dd>K or right click. When his bar flashes yellow it is a perfect parry: he staggers and your next strikes chain kills</dd></div>
         <div><dt>Dodge</dt><dd>Space or L</dd></div>
         <div><dt>Weapons</dt><dd>1 to 5, or Q and E to cycle. L1 and R1 on a controller</dd></div>
-        <div><dt>Controller</dt><dd>Square strike, Triangle counter, Cross dodge, R2 run</dd></div>
+        <div><dt>Controller</dt><dd>Square strike, Triangle parry, Cross dodge, R2 run</dd></div>
       </dl>
       <div class="play__cards">
         <article class="play__card play__card--j">
           <p class="play__card-k">Talwar, Tegha, Nagni barsha, Gada, Katar</p>
           <h2>Jaspreet</h2>
-          <p>Five weapons, each with its own moves from Unity and Syndicate. Chain strikes into a finishing kill, read the red glint and counter for a one-move kill.</p>
+          <p>Five weapons, each with its own moves from Unity and Syndicate. Parry on the yellow flash to open a takedown chain, dodge just before a hit for a triple-damage strike, and finish a blinking guard in one move.</p>
         </article>
         <article class="play__card play__card--i">
           <p class="play__card-k">Royal Guard</p>
@@ -100,6 +100,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   @keyframes play-cell { 0% { background: #c0392b; border-color: #c0392b; } 100% { background: transparent; } }
   .play__foe { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.35rem; color: #f2f4f5; font-size: 0.62rem; text-shadow: 0 1px 2px #000; }
   .play__foe[hidden] { display: none; }
+  .play__cells--foe.is-warn :global(i:not(.is-out)) { background: #f5c542; border-color: #f5c542; box-shadow: 0 0 10px rgb(245 197 66 / 0.9); }
+  .play__cells--foe.is-low :global(i:not(.is-out)) { animation: play-blink 0.5s steps(2) infinite; }
+  @keyframes play-blink { 50% { opacity: 0.2; } }
   .play__cells--foe { padding-bottom: 0; }
   .play__cells--foe :global(i), .play__cells--foe :global(i:nth-child(even)) { transform: rotate(45deg) scale(0.8); margin-right: 0.12rem; width: 0.6rem; height: 0.6rem; border-width: 1.5px; border-color: #7fe3d6; background: #7fe3d6; }
   .play__hud { color: #f2f4f5; text-shadow: 0 1px 2px rgb(0 0 0 / 0.6); }

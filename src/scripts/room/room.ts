@@ -378,7 +378,7 @@ export interface RoomUI {
   /** weapon wheel: labels, selected index, whether the wheel is showing */
   onWeapon?(labels: string[], index: number, open: boolean): void;
   /** the guard being fought: hp left of max, or -1 when none */
-  onTarget?(hp: number, max: number): void;
+  onTarget?(hp: number, max: number, warn?: boolean): void;
   /** test harness hook */
   renderer?: THREE.WebGLRenderer;
 }
@@ -533,7 +533,9 @@ export function createRoom(ui: RoomUI): Room {
   let combo = 0, queued = false, jTarget: Soldier | null = null, jMove: MoveId | null = null, jMv: Mv | null = null, jHitDone = false, jMoveT = 0;
   let wi = 0, closing: { id: MoveId; m: Mv; s: Soldier; t: number } | null = null;
   let attackToken: Soldier | null = null, tokenCool = 1.5;
-  let hitstop = 0, shake = 0;
+  let hitstop = 0, shake = 0, slowmo = 0, streakT = 0, killCam = 0, pdT = 0, dodgeAt = -9;
+  /** the attacker's swing is inside the perfect-parry window (Unity: his bar flashes yellow) */
+  const inWindow = (x: Soldier) => x.st === 'attack' && x.a.moveTime() >= 0.18 && x.a.moveTime() < 0.6;
   let dodgeT = 0, dodgeCool = 0; const dodgeDir = new THREE.Vector3();
   const pad = { x: 0, y: 0, cx: 0, cy: 0, run: false, prev: [] as boolean[] };
   const keys = new Set<string>();
@@ -564,6 +566,46 @@ export function createRoom(ui: RoomUI): Room {
     jg.scene.updateMatrixWorld(true);
     { const t = jg.scene.getObjectByName('Jaspreet_talwar'), h = jg.scene.getObjectByName(RHAND);
       if (t && h) { const c = t.clone(); const rel = h.matrixWorld.clone().invert().multiply(t.matrixWorld); rel.decompose(c.position, c.quaternion, c.scale); c.visible = true; talwar = c; } }
+    // the katar is held by its crossbar inside the fist with the blade out past the knuckles, so it
+    // rides the hand bone itself: blade along the fingers, crossbar across the palm
+    { const k = jg.scene.getObjectByName('Jaspreet_katar'), h = jg.scene.getObjectByName(RHAND);
+      if (k && h) {
+        const hp = h.getWorldPosition(new THREE.Vector3());
+        // fingertips: the deepest bone of each finger chain off the hand
+        const tips: THREE.Vector3[] = [];
+        for (const c of h.children) { if (!(c as any).isBone) continue; let d: THREE.Object3D = c, n = 0; c.traverse(() => n++); if (n < 3) continue; while (d.children.some((x: any) => x.isBone)) d = d.children.find((x: any) => x.isBone)!; tips.push(d.getWorldPosition(new THREE.Vector3())); }
+        if (tips.length >= 3 && h.parent) {
+          // the blade runs on along the forearm, out past the knuckles
+          const f = hp.clone().sub(h.parent.getWorldPosition(new THREE.Vector3())).normalize();
+          const proj = (p: THREE.Vector3) => { const d = p.clone().sub(hp); return d.sub(f.clone().multiplyScalar(d.dot(f))); };
+          // across the palm: the two fingertips furthest apart sideways (thumb included is fine: it sits on the index side)
+          let A = tips[0], Bp = tips[1], best = -1;
+          for (const p of tips) for (const q of tips) { const dd = proj(p).distanceTo(proj(q)); if (dd > best) { best = dd; A = p; Bp = q; } }
+          const across = proj(A).sub(proj(Bp)).normalize();
+          const c2 = across.clone().sub(f.clone().multiplyScalar(across.dot(f))).normalize();
+          // S's own katar mesh: read its own axes from the geometry. Longest = blade line (the blade is the
+          // longer side of the origin), next = across the crossbars, last = thickness. The crossbars sit on
+          // the origin, so the origin goes in the fist with the blade along the fingers.
+          const km = (k as any).isMesh ? (k as THREE.Mesh) : (k.getObjectByProperty('isMesh', true) as THREE.Mesh);
+          const pa = km.geometry.attributes.position as THREE.BufferAttribute;
+          const pts: THREE.Vector3[] = []; for (let i = 0; i < pa.count; i++) pts.push(new THREE.Vector3().fromBufferAttribute(pa, i));
+          const ext = (v: THREE.Vector3) => { let lo = 0, hi = 0; for (const p of pts) { const d = p.dot(v); if (d < lo) lo = d; if (d > hi) hi = d; } return [lo, hi]; };
+          const axes = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)].map((v) => { const [lo, hi] = ext(v); return { v, span: hi - lo, lo, hi }; }).sort((x, y) => y.span - x.span);
+          const kLong = axes[0].v.clone(); if (-axes[0].lo > axes[0].hi) kLong.negate();
+          let kAcross = axes[1].v.clone(); const kThick = axes[2].v.clone();
+          if (kThick.clone().cross(kLong).dot(kAcross) < 0) kAcross.negate(); // keep the local basis right-handed
+          const thick = c2.clone().cross(f).normalize();
+          const Bsrc = new THREE.Matrix4().makeBasis(kThick, kLong, kAcross);
+          const Bdst = new THREE.Matrix4().makeBasis(thick, f, thick.clone().cross(f).normalize());
+          const P = hp.clone().add(f.clone().multiplyScalar(0.075));
+          const Mw = new THREE.Matrix4().makeTranslation(P.x, P.y, P.z).multiply(Bdst).multiply(Bsrc.transpose());
+          const rel = h.matrixWorld.clone().invert().multiply(Mw);
+          if (km !== k) { km.removeFromParent(); }
+          const kk = km;
+          h.add(kk); rel.decompose(kk.position, kk.quaternion, kk.scale); kk.updateMatrixWorld(true); kk.name = 'Jaspreet_katar';
+          if (kk !== k) k.removeFromParent();
+        }
+      } }
     jas = new Actor(jg.scene, all, '');
     scene.add(jas.group);
     // steel and brass catch the light: a studio reflection map on the weapons only
@@ -647,7 +689,7 @@ export function createRoom(ui: RoomUI): Room {
       if (s.st === 'dead' || s.st === 'enter' || s.hp <= 0) continue;
       const p = s.a.worldHips(v1);
       const d = Math.hypot(p.x - jp.x, p.z - jp.z);
-      if (d > 4.2) continue;
+      if (d > 6.5) continue;
       const ang = Math.abs(angDiff(look(p.x - jp.x, p.z - jp.z), face));
       const score = d + ang * 1.4;
       if (score < bs) { bs = score; best = s; }
@@ -681,7 +723,9 @@ export function createRoom(ui: RoomUI): Room {
     if (jMove || closing) { queued = true; return; }
     const t = pickTarget();
     if (t) {
-      const id: MoveId = t.hp <= 1 ? 'kill' : CHAIN[combo % CHAIN.length];
+      // Brotherhood kill streak: right after a kill, the next guard you go for dies in one move
+      const id: MoveId = t.hp <= 1 || streakT > 0 ? 'kill' : CHAIN[combo % CHAIN.length];
+      if (id === 'kill') streakT = 0;
       const m = id === 'a1' ? opener(t) : pick(W()[id as 'a2' | 'a3' | 'kill']);
       engage(id, m, t);
     } else {
@@ -722,14 +766,23 @@ export function createRoom(ui: RoomUI): Room {
 
   function counter() {
     if (!jas || dead) return;
-    const s = soldiers.find((x) => x === attackToken && x.hp > 0 && (x.st === 'tell' || (x.st === 'attack' && x.a.moveTime() < 0.5)));
+    const s = soldiers.find((x) => x === attackToken && x.hp > 0 && (x.st === 'tell' || x.st === 'attack'));
     if (!s || (jMove && jMove !== 'a1' && jMove !== 'a2' && jMove !== 'a3' && jMove !== 'ender')) return;
     if (Math.hypot(s.a.group.position.x - jas.group.position.x, s.a.group.position.z - jas.group.position.z) > 4.5) return;
     if (jMove) { jas.endMove(); if (jTarget && jTarget !== s && jTarget.hp > 0) { jTarget.a.endMove(); jTarget.st = 'hold'; } }
     closing = null;
+    if (!inWindow(s)) {
+      // early parry: a plain block. His swing is stopped and his guard drops a step, nothing more
+      if (s.st === 'attack') s.a.endMove();
+      s.st = 'hold'; s.glint.visible = false; s.hp = Math.max(1, s.hp - 1);
+      attackToken = null; tokenCool = 0.9; hitstop = 0.05; shake = 0.1; sfx.parry();
+      faceToward(jas, s.a.worldHips(v2));
+      return;
+    }
+    // perfect parry: he's thrown off balance, the counter lands, and a takedown chain opens
     s.hp = W().parry ? 1 : 0;
-    if (s.st === 'attack') s.a.endMove();
-    combo = 0; hitstop = 0.06;
+    s.a.endMove();
+    combo = 0; hitstop = 0.1; shake = 0.2; streakT = 2.6;
     sfx.parry();
     engage('counter', pick(W().counter), s);
   }
@@ -745,7 +798,7 @@ export function createRoom(ui: RoomUI): Room {
     jMove = null; queued = false; combo = 0; hurtT = 0;
     const d = inputDir();
     if (d) dodgeDir.copy(d); else dodgeDir.set(Math.sin(jas.yaw), 0, Math.cos(jas.yaw)); // back-step: facing is -Z
-    dodgeT = 0.42; dodgeCool = 0.55;
+    dodgeT = 0.42; dodgeCool = 0.55; dodgeAt = time;
     jas.yaw = look(dodgeDir.x, dodgeDir.z);
     jas.play('Dodge', { speed: 1.5 });
   }
@@ -790,11 +843,11 @@ export function createRoom(ui: RoomUI): Room {
     if (closing) {
       // run or step into reach, turning onto the strike's line, then strike
       const c = closing; c.t += dt;
-      if (c.s.hp <= 0 && c.id !== 'counter' || c.s.st === 'dead' || c.t > 1.4) { closing = null; c.s.st = c.s.hp > 0 ? 'hold' : c.s.st; jas.setGait(0); return; }
+      if (c.s.hp <= 0 && c.id !== 'counter' || c.s.st === 'dead' || c.t > 1.2) { closing = null; c.s.st = c.s.hp > 0 ? 'hold' : c.s.st; jas.setGait(0); return; }
       const spot = pairSpot(c.m, c.s), g = jas.group.position;
       const dx = spot.x - g.x, dz = spot.z - g.z, d = Math.hypot(dx, dz);
       if (d <= 0.55) { startPaired(c.id, c.m, c.s); return; }
-      const sp = Math.min(d / dt, d > 1.6 ? 5.0 : 2.6);
+      const sp = Math.min(d / dt, d > 1.6 ? 7.0 : 3.2);
       g.x += (dx / d) * sp * dt; g.z += (dz / d) * sp * dt;
       const want = d > 1.2 ? look(dx, dz) : spot.yaw;
       jas.yaw += angDiff(want, jas.yaw) * (1 - Math.exp(-dt * 14));
@@ -802,6 +855,7 @@ export function createRoom(ui: RoomUI): Room {
       jas.loco[1].timeScale = sp / 0.81; jas.loco[2].timeScale = sp / 6.25;
       return;
     }
+    if (!jMove && !closing && streakT > 0) streakT -= dt;
     if (jMove) {
       jMoveT += dt;
       const m = jMv!;
@@ -810,11 +864,16 @@ export function createRoom(ui: RoomUI): Room {
         jHitDone = true;
         if (jTarget) {
           const s = jTarget;
-          s.hp -= jMove === 'kill' || (jMove === 'counter' && !W().parry) ? 99 : jMove === 'counter' ? 0 : 1;
+          s.hp -= jMove === 'kill' || (jMove === 'counter' && !W().parry) ? 99 : jMove === 'counter' ? 0 : pdT > 0 ? 3 : 1;
+          if (pdT > 0 && jMove !== 'counter') pdT = 0;
           const p = s.a.worldHips(new THREE.Vector3()).add(new THREE.Vector3(0, 0.4, 0));
           burst(p, s.hp <= 0 ? 44 : 26);
           hitstop = s.hp <= 0 ? 0.14 : 0.07; shake = s.hp <= 0 ? 0.3 : 0.15;
-          if (s.hp <= 0) { kills++; hud(); }
+          if (s.hp <= 0) {
+            kills++; hud(); streakT = 2.2;
+            const left = soldiers.filter((o) => o !== s && o.hp > 0 && o.st !== 'dead').length;
+            if (left === 0) { slowmo = 1.3; killCam = 1.6; }
+          }
           sfx.hit(s.hp <= 0);
         }
       }
@@ -892,6 +951,7 @@ export function createRoom(ui: RoomUI): Room {
             g.x += (dx / d) * m; g.z += (dz / d) * m;
             s.a.setGait(want > 4 ? 2 : want > 0 ? 1 : 0.6);
           } else s.a.setGait(0);
+          if (!mine && s.st === 'hold' && d > 2.5) { const dir = s.slot % 2 ? 1 : -1; g.x += (-dz / d) * dir * 0.45 * dt; g.z += (dx / d) * dir * 0.45 * dt; s.a.setGait(0.45); }
           g.x += px * dt * 3; g.z += pz * dt * 3;
           clampArena(g);
           s.st = Math.abs(want) <= 0.4 ? 'hold' : 'approach';
@@ -922,7 +982,8 @@ export function createRoom(ui: RoomUI): Room {
             const p = s.a.worldHips(v1);
             const dd = Math.hypot(jp.x - p.x, jp.z - p.z);
             const ang = Math.abs(angDiff(look(jp.x - p.x, jp.z - p.z), s.a.yaw));
-            if (dd < 2.0 && ang < 1.0 && !(jMove === 'counter' || jMove === 'kill')) hurtJaspreet(s);
+            if (dd < 2.2 && dodgeT > 0 && time - dodgeAt < 0.35) { pdT = 1.4; slowmo = 0.45; sfx.dodge(); }
+            else if (dd < 2.0 && ang < 1.0 && !(jMove === 'counter' || jMove === 'kill')) hurtJaspreet(s);
           }
           if (s.a.moveLeft() <= 0.02) { s.a.endMove(); s.st = 'hold'; if (attackToken === s) { attackToken = null; tokenCool = rnd(0.8, 1.8); } }
           break;
@@ -965,7 +1026,8 @@ export function createRoom(ui: RoomUI): Room {
     camTarget.lerp(tgt, 1 - Math.exp(-dt * 8));
     // pull back a little when soldiers crowd in
     let near = 0; for (const s of soldiers) if (s.st !== 'dead' && s.a.group.position.distanceTo(jas.group.position) < 5) near++;
-    const want = 3.4 + Math.min(near, 4) * 0.35 + (jMove === 'counter' || jMove === 'kill' ? -0.4 : 0);
+    const want = killCam > 0 ? 2.2 : 3.4 + Math.min(near, 4) * 0.35 + (jMove === 'counter' || jMove === 'kill' ? -0.4 : 0);
+    if (killCam > 0) camYaw += dt * 0.9;
     camDist += (want - camDist) * (1 - Math.exp(-dt * 3));
     const cp = Math.cos(camPitch);
     const ideal = new THREE.Vector3(camTarget.x + Math.sin(camYaw) * cp * camDist, camTarget.y + Math.sin(camPitch) * camDist, camTarget.z + Math.cos(camYaw) * cp * camDist);
@@ -987,6 +1049,8 @@ export function createRoom(ui: RoomUI): Room {
     pollPad(dt);
     if (running && ready) {
       if (hitstop > 0) { hitstop -= dt; dt *= 0.06; }
+      else if (slowmo > 0) { slowmo -= dt; dt *= 0.32; }
+      if (killCam > 0) killCam -= dt;
       const bx = jas ? jas.group.position.x : 0, bz = jas ? jas.group.position.z : 0;
       updateJaspreet(dt);
       if (jas) {
@@ -999,7 +1063,10 @@ export function createRoom(ui: RoomUI): Room {
       if (wheelT > 0) { wheelT -= dt; if (wheelT <= 0) ui.onWeapon?.(WEAPONS.map((w) => w.label), wi, false); }
       const tg = closing ? closing.s : jTarget ?? attackToken;
       const th = tg && tg.st !== 'dead' ? Math.max(0, tg.hp) : -1;
-      if (th !== lastTh) { lastTh = th; ui.onTarget?.(th, 3); }
+      const warn = !!tg && tg === attackToken && inWindow(tg);
+      const tk = th * 2 + (warn ? 1 : 0);
+      if (tk !== lastTh) { lastTh = tk; ui.onTarget?.(th, 3, warn); }
+      if (pdT > 0) pdT -= dt;
       jas?.update(dt);
       updateSoldiers(dt);
     } else if (jas) { jas.update(dt); }
@@ -1082,7 +1149,7 @@ export function createRoom(ui: RoomUI): Room {
   function reset() {
     for (const s of soldiers) scene.remove(s.a.group, s.glint);
     soldiers.length = 0;
-    hp = MAXHP; kills = 0; wave = 0; dead = false; dodgeT = 0; dodgeCool = 0; combo = 0; queued = false; jMove = null; jMv = null; closing = null; jTarget = null; attackToken = null; tokenCool = 1.5; hurtT = 0;
+    hp = MAXHP; kills = 0; wave = 0; dead = false; slowmo = 0; streakT = 0; killCam = 0; dodgeT = 0; dodgeCool = 0; combo = 0; queued = false; jMove = null; jMv = null; closing = null; jTarget = null; attackToken = null; tokenCool = 1.5; hurtT = 0;
     if (jas) { if (jas.busy) jas.endMove(); jas.group.position.set(0, 0, 0); jas.yaw = 0; jas.offset.set(0, 0, 0); }
     camYaw = 0; camPitch = 0.16;
     hud();
