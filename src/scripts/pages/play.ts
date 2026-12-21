@@ -43,13 +43,17 @@ onPage('play', {
       KeyJ: 'attack', KeyK: 'counter', KeyL: 'dodge', ShiftLeft: 'dodge', ShiftRight: 'dodge', KeyI: 'special', KeyQ: 'swap', Tab: 'swap',
     };
     let running = false;
+    // Capture phase, so the site's own Q and E page shortcuts don't fire mid-fight.
     window.addEventListener('keydown', (e) => {
+      if (!running) return;
+      if (e.code === 'KeyE') { e.preventDefault(); e.stopImmediatePropagation(); return; }
       const k = map[e.code];
-      if (!k || !running) return;
+      if (!k) return;
       e.preventDefault();
+      e.stopImmediatePropagation();
       if (!keys.has(k)) pressed.add(k);
       keys.add(k);
-    }, sig);
+    }, { ...sig, capture: true });
     window.addEventListener('keyup', (e) => { const k = map[e.code]; if (k) keys.delete(k); }, sig);
     main.querySelectorAll<HTMLButtonElement>('[data-play-touch] [data-k]').forEach((b) => {
       const k = b.dataset.k!;
