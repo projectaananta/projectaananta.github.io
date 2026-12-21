@@ -1,0 +1,222 @@
+---
+/**
+ * Custom visuals for the Rhealize case study, drawn from the record of the work itself:
+ * the mail rhythm of the two phases, the converge/diverge method, the bias-aware
+ * profile card, and how the 2022 research reads in Ikimy today.
+ */
+interface Props { kind: string }
+const { kind } = Astro.props;
+
+// mails per day (S, Dona), Oct 6 to Nov 21 2022, from the project's inbox export
+const DAYS: Record<string, [number, number]> = {"2022-10-06":[2,1],"2022-10-12":[2,3],"2022-10-13":[3,4],"2022-10-14":[1,1],"2022-10-17":[0,1],"2022-10-18":[1,3],"2022-10-19":[1,2],"2022-10-22":[0,1],"2022-10-23":[0,1],"2022-10-24":[0,2],"2022-10-26":[1,1],"2022-10-27":[0,1],"2022-10-28":[0,4],"2022-10-31":[2,5],"2022-11-01":[1,3],"2022-11-02":[0,1],"2022-11-03":[1,3],"2022-11-04":[1,1],"2022-11-06":[1,1],"2022-11-07":[2,0],"2022-11-08":[1,2],"2022-11-09":[2,4],"2022-11-10":[1,2],"2022-11-11":[1,2],"2022-11-13":[1,1],"2022-11-14":[4,6],"2022-11-15":[4,4],"2022-11-16":[1,1],"2022-11-17":[1,1],"2022-11-21":[1,3]};
+const start = Date.UTC(2022, 9, 6), N = 47;
+const day = (iso: string) => Math.round((Date.parse(iso + 'T00:00:00Z') - start) / 864e5);
+const W = 940, H = 280, base = 240, x0 = 30, step = (W - 60) / (N - 1), u = 14;
+const X = (i: number) => x0 + i * step;
+const bars = Object.entries(DAYS).map(([d, [s, o]]) => ({ i: day(d), s, o }));
+// a pulse line through the day totals
+const pulse = Array.from({ length: N }, (_, i) => { const b = bars.find((q) => q.i === i); return [X(i), base - (b ? (b.s + b.o) * u : 0)]; });
+const pulsePath = pulse.map(([x, y], i) => (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1)).join(' ');
+const ships = [
+  { d: '2022-10-12', t: 'Journey mapping research' },
+  { d: '2022-10-13', t: 'Discovery questionnaire' },
+  { d: '2022-11-06', t: 'Phase I debrief: personas, journey map' },
+  { d: '2022-11-10', t: 'MLP sitemap' },
+  { d: '2022-11-11', t: 'Accessibility best practices' },
+  { d: '2022-11-14', t: 'Sign-up redesign, type tests' },
+].map((s, k) => ({ ...s, i: day(s.d), row: k % 3 }));
+const weeks = Array.from({ length: 7 }, (_, k) => k * 7);
+---
+
+{kind === 'inbox' && (
+  <figure class="rv rv--inbox">
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Emails per day from October 6 to November 21, 2022: 101 in all, 36 of them Satveer's, with peaks on each delivery day">
+      <rect class="rv__band" x={X(0) - 6} y="12" width={X(31) - X(0)} height={base - 4} />
+      <rect class="rv__band rv__band--2" x={X(32) - 6} y="12" width={X(46) - X(32) + 12} height={base - 4} />
+      <text class="rv__phase" x={X(0)} y="30">PHASE I · UNDERSTAND THE USER AND THE FOUNDER</text>
+      <text class="rv__phase" x={X(32)} y="30">PHASE II · BUILD</text>
+      {weeks.map((w) => <line class="rv__grid" x1={X(w)} x2={X(w)} y1={base} y2={base + 8} />)}
+      {weeks.map((w, k) => <text class="rv__tick" x={X(w)} y={base + 26}>{['Oct 6', 'Oct 13', 'Oct 20', 'Oct 27', 'Nov 3', 'Nov 10', 'Nov 17'][k]}</text>)}
+      {bars.map((b) => (
+        <g>
+          <rect class="rv__dona" x={X(b.i) - 6} y={base - (b.s + b.o) * u} width="12" height={b.o * u} rx="2" />
+          <rect class="rv__mine" x={X(b.i) - 6} y={base - b.s * u} width="12" height={b.s * u} rx="2" />
+        </g>
+      ))}
+      <path class="rv__pulse" d={pulsePath} />
+      <line class="rv__base" x1={x0 - 10} x2={W - 20} y1={base} y2={base} />
+      {ships.map((s, k) => (
+        <g class="rv__ship">
+          <line x1={X(s.i)} x2={X(s.i)} y1={base - (DAYS[s.d][0] + DAYS[s.d][1]) * u - 6} y2={base - (DAYS[s.d][0] + DAYS[s.d][1]) * u - 22} />
+          <circle cx={X(s.i)} cy={base - (DAYS[s.d][0] + DAYS[s.d][1]) * u - 34} r="12" />
+          <text x={X(s.i)} y={base - (DAYS[s.d][0] + DAYS[s.d][1]) * u - 29} text-anchor="middle">{k + 1}</text>
+        </g>
+      ))}
+    </svg>
+    <ol class="rv__ships" role="list">{ships.map((s) => <li>{s.t}<span>{new Date(s.d + 'T12:00:00Z').toLocaleDateString('en-CA', { month: 'short', day: 'numeric', timeZone: 'UTC' })}</span></li>)}</ol>
+    <figcaption class="rv__key">
+      <span><i class="rv__sw rv__sw--mine"></i>My emails (36)</span>
+      <span><i class="rv__sw rv__sw--dona"></i>The founder's (65)</span>
+      <span><i class="rv__sw rv__sw--ship"></i>A deliverable went out</span>
+    </figcaption>
+  </figure>
+)}
+
+{kind === 'numbers' && (
+  <div class="rv rv--numbers" role="list">
+    {[
+      ['3', 'cross-functional research projects'],
+      ['30+', 'structured interviews and surveys'],
+      ['4', 'personas scoped from real job searches'],
+      ['101', 'emails across seven weeks of Phase I and II'],
+    ].map(([n, t]) => (
+      <div class="rv__num" role="listitem"><b>{n}</b><span>{t}</span></div>
+    ))}
+  </div>
+)}
+
+{kind === 'diamond' && (
+  <figure class="rv rv--diamond">
+    <svg viewBox="0 0 940 300" role="img" aria-label="Converge, diverge, converge: take everything in, sort and cut scope, reset deliverables and remove assumptions, find what every source shares">
+      <path class="rv__dia" d="M30 150 L250 40 L470 150 L250 260 Z" />
+      <path class="rv__dia rv__dia--2" d="M470 150 L690 40 L910 150 L690 260 Z" />
+      <line class="rv__axis" x1="30" x2="910" y1="150" y2="150" />
+      {[
+        [30, 'Take in everything', 'testimonials, past letters, coaching results, the founder\u2019s own profiles'],
+        [250, 'Sort and cut', 'themes, then a scope that ships in two weeks'],
+        [470, 'Reset deliverables', 'present, discuss, strip out assumptions'],
+        [690, 'Build', 'accessibility first, sitemap, sign-up'],
+        [910, 'Common factors', 'what every source shares'],
+      ].map(([x, h, t], k) => (
+        <g class="rv__node">
+          <circle cx={x} cy="150" r={k === 2 ? 9 : 6} class={k === 2 ? 'rv__red' : ''} />
+          <text class="rv__h" x={x} y={k % 2 ? 24 : 290} text-anchor={k === 0 ? 'start' : k === 4 ? 'end' : 'middle'}>{h}</text>
+        </g>
+      ))}
+    </svg>
+    <ol class="rv__steps" role="list">
+      <li><b>Take in everything.</b> Testimonials, past letters, coaching results, the founder's own profiles.</li>
+      <li><b>Sort and cut.</b> Themes first, then a scope that could ship in two weeks.</li>
+      <li><b>Reset the deliverables.</b> Present them, and use the discussion to strip out assumptions.</li>
+      <li><b>Find the common factors.</b> What every source shares becomes the brief for Phase II.</li>
+    </ol>
+  </figure>
+)}
+
+{kind === 'card' && (
+  <figure class="rv rv--card">
+    <div class="rv__cards">
+      <article class="rv__tc">
+        <p class="rv__tc-k">Candidate profile · what the employer sees</p>
+        <div class="rv__tc-hide" aria-label="Hidden from the employer">
+          <span>Name</span><span>Photo</span><span>Age</span><span>Where they're from</span>
+        </div>
+        <dl>
+          <div><dt>Talents and skills</dt><dd></dd></div>
+          <div><dt>Tasks they excel at</dt><dd></dd></div>
+          <div><dt>Challenges they want</dt><dd></dd></div>
+          <div><dt>Strengths and interests</dt><dd></dd></div>
+        </dl>
+        <p class="rv__tc-foot">Matched on what they can do, not who they are</p>
+      </article>
+      <ul class="rv__people" role="list" aria-label="Personas">
+        <li class="is-lead"><b>Parvati</b><span>Lead persona. An Indian woman who moved to Alberta; the journey map follows her.</span></li>
+        <li><b>Persona 2</b><span>An Indigenous job seeker</span></li>
+        <li><b>Persona 3</b><span>A job seeker with a physical disability</span></li>
+        <li><b>Persona 4</b><span>A BIPOC job seeker born and raised in Canada</span></li>
+      </ul>
+    </div>
+  </figure>
+)}
+
+{kind === 'thennow' && (
+  <figure class="rv rv--thennow">
+    <div class="rv__tn-head"><span>2022 · what job seekers told us</span><span>Today · what Ikimy tells job seekers</span></div>
+    {[
+      ['People felt disrespected by the process: ambiguous instructions, no word back.', '\u201cWasting your time applying for jobs, never hearing back, getting no interest and no clue why.\u201d'],
+      ['People want to see themselves in their work: a strengths-based profile.', '\u201cTell us where you\u2019ve been, what you love and where you\u2019d like to be. Tell us about your superpowers!\u201d'],
+      ['Ask less: one column, fewer fields, email only, no phone until there\u2019s trust.', '\u201cApply Once: One-&-Done.\u201d'],
+      ['Fair process: people accept a decision when they can see how it was made.', '\u201cThorough, transparent, and fair.\u201d'],
+      ['Free coaching for job seekers, never a bill.', 'Free for job seekers.'],
+    ].map(([a, b]) => (
+      <div class="rv__tn-row"><p>{a}</p><i aria-hidden="true"></i><p class="rv__q">{b}</p></div>
+    ))}
+    <figcaption class="rv__src">Quotes from <a href="https://ikimy.com/candidate" target="_blank" rel="noopener">ikimy.com/candidate ↗</a>, Rhealize's candidate portal today.</figcaption>
+  </figure>
+)}
+
+<style>
+  .rv { margin: 0; color: var(--hi); }
+  .rv svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .rv text { fill: var(--hi); font-family: inherit; }
+  .rv__band { fill: color-mix(in srgb, var(--teal) 7%, transparent); }
+  .rv__band--2 { fill: color-mix(in srgb, var(--teal) 13%, transparent); }
+  .rv__phase { font-size: 14px; letter-spacing: 0.14em; opacity: 0.75; }
+  .rv__grid, .rv__base { stroke: color-mix(in srgb, var(--hi) 35%, transparent); stroke-width: 1; }
+  .rv__tick { font-size: 14px; opacity: 0.7; text-anchor: middle; }
+  .rv__mine { fill: var(--teal); }
+  .rv__dona { fill: none; stroke: color-mix(in srgb, var(--hi) 55%, transparent); stroke-width: 1.2; }
+  .rv__pulse { fill: none; stroke: var(--hi); stroke-width: 1.4; stroke-linejoin: round; opacity: 0.9; }
+  .rv__ship line { stroke: var(--red); stroke-width: 1.2; }
+  .rv__ship circle { fill: var(--red); }
+  .rv__ship text { font-size: 13px; font-weight: 700; fill: #fff; }
+  .rv__ships { list-style: none; counter-reset: d; padding: 0; margin: 1rem 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem 1.4rem; font-size: 0.92rem; }
+  .rv__ships li { counter-increment: d; display: flex; gap: 0.6rem; align-items: baseline; }
+  .rv__ships li::before { content: counter(d); flex: none; width: 1.3rem; height: 1.3rem; border-radius: 50%; background: var(--red); color: #fff; font-size: 0.72rem; font-weight: 700; display: grid; place-items: center; }
+  .rv__ships span { margin-left: auto; color: var(--color-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .rv__key { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; margin-top: 0.8rem; font-size: 0.85rem; color: var(--color-muted); }
+  .rv__key span { display: inline-flex; align-items: center; gap: 0.45rem; }
+  .rv__sw { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 2px; }
+  .rv__sw--mine { background: var(--teal); }
+  .rv__sw--dona { border: 1.2px solid color-mix(in srgb, var(--hi) 55%, transparent); }
+  .rv__sw--ship { background: var(--red); border-radius: 50%; width: 0.55rem; height: 0.55rem; }
+
+  .rv--numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: color-mix(in srgb, var(--hi) 16%, transparent); border: 1px solid color-mix(in srgb, var(--hi) 16%, transparent); }
+  .rv__num { background: var(--color-bg, transparent); padding: 1.4rem 1.2rem; display: grid; gap: 0.4rem; backdrop-filter: blur(2px); }
+  .rv__num b { font-family: var(--font-display, inherit); font-size: clamp(2.4rem, 5vw, 3.6rem); line-height: 1; color: var(--teal); font-weight: 600; }
+  .rv__num span { font-size: 0.95rem; color: var(--color-muted); }
+
+  .rv__dia { fill: color-mix(in srgb, var(--teal) 10%, transparent); stroke: var(--teal); stroke-width: 1.2; }
+  .rv__dia--2 { fill: color-mix(in srgb, var(--teal) 18%, transparent); }
+  .rv__axis { stroke: color-mix(in srgb, var(--hi) 30%, transparent); stroke-dasharray: 3 5; }
+  .rv__node circle { fill: var(--hi); }
+  .rv__node circle.rv__red { fill: var(--red); }
+  .rv__h { font-size: 17px; font-weight: 600; letter-spacing: 0.02em; }
+  .rv__steps { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: 0.5rem; counter-reset: s; }
+  .rv__steps li { counter-increment: s; padding-left: 2rem; position: relative; color: var(--color-muted); font-size: 0.95rem; }
+  .rv__steps li::before { content: '0' counter(s); position: absolute; left: 0; color: var(--teal); font-variant-numeric: tabular-nums; }
+  .rv__steps b { color: var(--hi); font-weight: 600; }
+
+  .rv__cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.4rem; align-items: center; }
+  .rv__tc { border: 1px solid var(--teal); padding: 1.2rem; aspect-ratio: 5 / 7; display: flex; flex-direction: column; gap: 0.9rem; background: color-mix(in srgb, var(--teal) 8%, transparent); position: relative; }
+  .rv__tc::after { content: ''; position: absolute; inset: 6px; border: 1px solid color-mix(in srgb, var(--teal) 35%, transparent); pointer-events: none; }
+  .rv__tc-k { font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--teal); margin: 0; }
+  .rv__tc-hide { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; }
+  .rv__tc-hide span { font-size: 0.78rem; padding: 0.35rem 0.5rem; border: 1px dashed color-mix(in srgb, var(--hi) 35%, transparent); color: var(--color-muted); text-decoration: line-through; text-decoration-color: var(--red); text-decoration-thickness: 2px; }
+  .rv__tc dl { margin: 0; display: grid; gap: 0.7rem; flex: 1; }
+  .rv__tc dt { font-size: 0.85rem; color: var(--hi); }
+  .rv__tc dd { margin: 0.3rem 0 0; height: 0.5rem; width: 80%; background: color-mix(in srgb, var(--teal) 40%, transparent); border-radius: 3px; }
+  .rv__tc div:nth-child(2) dd { width: 62%; } .rv__tc div:nth-child(3) dd { width: 72%; } .rv__tc div:nth-child(4) dd { width: 54%; }
+  .rv__tc-foot { margin: 0; font-size: 0.8rem; color: var(--color-muted); }
+  .rv__people { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.6rem; }
+  .rv__people li { border-left: 2px solid color-mix(in srgb, var(--hi) 25%, transparent); padding: 0.3rem 0 0.3rem 0.9rem; display: grid; gap: 0.15rem; }
+  .rv__people li.is-lead { border-left-color: var(--red); }
+  .rv__people b { font-weight: 600; } .rv__people span { color: var(--color-muted); font-size: 0.9rem; }
+
+  .rv__tn-head, .rv__tn-row { display: grid; grid-template-columns: minmax(0, 1fr) 2.2rem minmax(0, 1fr); gap: 0.6rem; align-items: center; }
+  .rv__tn-head { font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--teal); padding-bottom: 0.6rem; border-bottom: 1px solid color-mix(in srgb, var(--hi) 20%, transparent); }
+  .rv__tn-head span:last-child { grid-column: 3; }
+  .rv__tn-row { padding: 0.75rem 0; border-bottom: 1px solid color-mix(in srgb, var(--hi) 10%, transparent); }
+  .rv__tn-row p { margin: 0; font-size: 0.95rem; }
+  .rv__tn-row i { height: 1px; background: var(--red); position: relative; }
+  .rv__tn-row i::after { content: ''; position: absolute; right: -1px; top: -3px; border: 3.5px solid transparent; border-left: 6px solid var(--red); border-right: 0; }
+  .rv__q { color: var(--teal); font-style: italic; }
+  .rv__src { margin-top: 0.8rem; font-size: 0.85rem; color: var(--color-muted); }
+  .rv__src a { color: var(--hi); }
+
+  @media (max-width: 760px) {
+    .rv__cards { grid-template-columns: 1fr; }
+    .rv__tn-head, .rv__tn-row { grid-template-columns: 1fr; gap: 0.3rem; }
+    .rv__tn-row i, .rv__tn-head span:last-child { display: none; }
+  }
+</style>

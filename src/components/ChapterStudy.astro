@@ -5,6 +5,7 @@
  * annotated figures and links. The progress rail tracks them on the right.
  */
 import ProgressRail from './ProgressRail.astro';
+import RhealizeViz from './RhealizeViz.astro';
 import { inline } from '../lib/inline';
 
 interface Props {
@@ -79,6 +80,8 @@ const railItems = [{ id: 'cover', label: 'Cover' }, ...chapters.map((c) => ({ id
           )}
           {c.small && <p class="cs__small">{c.small}</p>}
         </div>
+
+        {c.viz && <div class="cs__figs cs__figs--viz"><RhealizeViz kind={c.viz} /></div>}
 
         {c.figures.length > 0 && (
           <div class="cs__figs" data-count={c.figures.length}>

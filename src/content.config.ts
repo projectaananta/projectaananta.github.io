@@ -57,6 +57,8 @@ const projects = defineCollection({
             .default([]),
           links: z.array(z.object({ label: z.string(), href: z.string(), note: z.string().optional() })).optional(),
           small: z.string().optional(),
+          /** Optional: a custom drawn visual in place of figures (see RhealizeViz). */
+          viz: z.string().optional(),
         }),
       )
       .optional(),

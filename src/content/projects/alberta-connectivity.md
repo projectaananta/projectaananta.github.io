@@ -1,6 +1,6 @@
 ---
 title: Alberta Connectivity
-order: 3
+order: 12
 discipline: UX Research & Data Design
 year: 2021
 summary: Best overall at the Cybera and ISAIC hackathon. A plain-language map of rural Alberta's internet gap, municipality by municipality.
