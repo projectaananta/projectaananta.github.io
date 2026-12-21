@@ -167,6 +167,7 @@ export function createSfx(): Sfx {
     },
     shot() {
       if (!ok()) return; const t = now();
+      if (sample('shot', 1.0, 1, 0.3)) { thud(t, 58, 0.4, 0.6); return; }
       noiseHit(t, 0.05, 5200, 1800, 0.7, 0.9, 'highpass', 0.3);
       thud(t, 58, 0.55, 0.85); noiseHit(t, 0.6, 900, 90, 0.5, 0.45, 'lowpass', 0.6);
     },
