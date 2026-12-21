@@ -139,6 +139,8 @@ class Actor {
         // transparent pixels show as a halo against the room
         const m = o.material;
         if (m.transparent) { m.transparent = false; m.alphaTest = 0.45; m.depthWrite = true; m.userData.cut = true; }
+        // the bearskin shell uses the uniform atlas, which reads pale grey under the room's light
+        if (o.name === 'Soldier_hat') { o.material = m.clone(); o.material.color.setHex(0x2a2828); }
         if (m.name === 'F_fur') { m.normalMap = null; m.roughness = 1; m.color.setHex(0x1e1c1c); m.needsUpdate = true; } // bearskin: no glossy speckle
       }
     });
@@ -234,9 +236,12 @@ class Actor {
   }
 
   /** dead bodies keep their last frame */
-  freeze() { if (this.move) this.move.paused = true; }
+  frozen = false;
+  freeze() { if (this.move) this.move.paused = true; this.frozen = true; }
 
   update(dt: number) {
+    // a dead body keeps its last pose exactly: no mixer, no root pinning
+    if (this.frozen) return;
     const k = 1 - Math.exp(-dt * 14);
     if (this.move) {
       const w = Math.min(1, this.move.getEffectiveWeight() + dt * 9);
