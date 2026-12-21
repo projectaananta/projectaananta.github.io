@@ -8,6 +8,7 @@
  * Both rigs share one skeleton, so every clip plays on either one: soldiers swing with
  * the game's attack, Jaspreet staggers with the soldier's reaction.
  */
+import { PAKV } from './pakver';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -21,7 +22,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 const K = '79e66c96606d7311904df0b10f299117d36d6f623dbaef3bade7ef0f82b677b3'.match(/../g)!.map((h) => parseInt(h, 16));
 const HIPS = 'b_ded10611';
 const RHAND = 'b_75f94d30';
-const SPEED = 1.15; // fight clips a touch faster than game time
+const SPEED = 1.3; // fight clips a touch faster than game time
 
 // Paired moves. Each half of a paired clip is stored around its own character; pl is where the
 // soldier's origin sits in Jaspreet's frame at the strike (game axes: x right, y forward, yaw in
@@ -552,8 +553,8 @@ export function createRoom(ui: RoomUI): Room {
     let fj = 0, fs = 0;
     const prog = () => ui.onProgress(fj * 0.68 + fs * 0.27, 'Synchronizing');
     const [jb, sb] = await Promise.all([
-      unpack('/play/j.pak', (f) => { fj = f; prog(); }),
-      unpack('/play/s.pak', (f) => { fs = f; prog(); }),
+      unpack(`/play/j.pak?v=${PAKV.j}`, (f) => { fj = f; prog(); }),
+      unpack(`/play/s.pak?v=${PAKV.s}`, (f) => { fs = f; prog(); }),
     ]);
     ui.onProgress(0.96, 'Building memory');
     const [jg, sg] = await Promise.all([parse(jb), parse(sb)]);
@@ -818,9 +819,9 @@ export function createRoom(ui: RoomUI): Room {
         }
       }
       // chain: once the blade has landed, a queued press cuts into the next move
-      const canChain = jHitDone && t >= m.hit + 0.12 && jMove !== 'counter' && jMove !== 'kill';
+      const canChain = jHitDone && t >= m.hit + 0.06 && jMove !== 'counter' && jMove !== 'kill';
       if (queued && canChain) { jMove = null; strike(); return; }
-      if (jas.moveLeft() <= 0.02 || (canChain && inputDir() && t > m.hit + 0.35)) {
+      if (jas.moveLeft() <= 0.02 || (canChain && inputDir() && t > m.hit + 0.22)) {
         jas.endMove(); jMove = null; jMv = null; jTarget = null;
         if (!queued) combo = 0;
       }

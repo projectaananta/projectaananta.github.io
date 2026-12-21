@@ -1,5 +1,5 @@
 // Synthesized sound for the simulation room: no audio files, everything is built in Web Audio.
-// Steel rings as a stack of inharmonic partials, swings are swept noise, the room hums underneath.
+// Blows are low thuds with cloth noise, blade clashes are a scrape with a short ring, the room is quiet.
 
 export interface Sfx {
   unlock(): void;
@@ -28,17 +28,16 @@ export function createSfx(): Sfx {
     ctx = new AC();
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16; comp.ratio.value = 5;
-    out = ctx.createGain(); out.gain.value = muted ? 0 : 0.8;
+    out = ctx.createGain(); out.gain.value = muted ? 0 : 0.65;
     out.connect(comp); comp.connect(ctx.destination);
     // short room reverb from decaying noise
     const len = Math.floor(ctx.sampleRate * 1.6);
     const ir = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
     verb = ctx.createConvolver(); verb.buffer = ir;
-    const vg = ctx.createGain(); vg.gain.value = 0.28; verb.connect(vg); vg.connect(out);
+    const vg = ctx.createGain(); vg.gain.value = 0.16; verb.connect(vg); vg.connect(out);
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-    hum();
   }
   let verb: ConvolverNode | null = null;
 
@@ -92,44 +91,43 @@ export function createSfx(): Sfx {
 
   return {
     get muted() { return muted; },
-    setMuted(m: boolean) { muted = m; if (out && ctx) out.gain.setTargetAtTime(m ? 0 : 0.8, ctx.currentTime, 0.05); },
+    setMuted(m: boolean) { muted = m; if (out && ctx) out.gain.setTargetAtTime(m ? 0 : 0.65, ctx.currentTime, 0.05); },
     unlock() { init(); ctx?.resume(); },
     swing() {
       if (!ok()) return; const t = now();
-      noiseHit(t, 0.28, 900, 3800, 1.4, 0.35, 'bandpass', 0.2);
+      // a blade cutting air: a low, fast whoosh, not a hiss
+      noiseHit(t, 0.22, 260, 1100, 0.8, 0.22, 'bandpass', 0.12);
     },
     hit(kill: boolean) {
       if (!ok()) return; const t = now();
-      ring(t, kill ? 520 : 610 + Math.random() * 80, kill ? 1.2 : 0.8, kill ? 0.22 : 0.18);
-      noiseHit(t, 0.12, 5200, 1800, 0.9, 0.5, 'highpass', 0.3);
-      thud(t, kill ? 140 : 170, kill ? 0.35 : 0.2, kill ? 0.55 : 0.35);
-      if (kill) noiseHit(t + 0.05, 0.6, 600, 120, 0.7, 0.18, 'lowpass', 0.5);
+      // steel into a body: a dull blow and a short cloth tear, no bell
+      thud(t, kill ? 95 : 115, kill ? 0.32 : 0.18, kill ? 0.7 : 0.5);
+      noiseHit(t, kill ? 0.16 : 0.1, 1600, 380, 0.7, kill ? 0.5 : 0.38, 'lowpass', 0.08);
+      if (kill) { thud(t + 0.38, 70, 0.25, 0.45); noiseHit(t + 0.38, 0.2, 500, 120, 0.6, 0.25, 'lowpass', 0.1); }
     },
     parry() {
       if (!ok()) return; const t = now();
-      ring(t, 880, 1.4, 0.24); ring(t + 0.012, 1320, 0.9, 0.1);
-      noiseHit(t, 0.08, 7000, 3000, 0.8, 0.45, 'highpass', 0.4);
+      // blade on blade: a hard scrape and a short ring that dies quickly
+      noiseHit(t, 0.07, 4200, 2400, 1.2, 0.5, 'bandpass', 0.2);
+      ring(t, 1180 + Math.random() * 120, 0.45, 0.07);
+      thud(t, 160, 0.1, 0.25);
     },
     dodge() {
       if (!ok()) return; const t = now();
-      noiseHit(t, 0.32, 400, 1400, 0.9, 0.3, 'bandpass', 0.15);
+      noiseHit(t, 0.26, 200, 700, 0.7, 0.18, 'bandpass', 0.08);
     },
     hurt() {
       if (!ok()) return; const t = now();
-      thud(t, 120, 0.3, 0.6); noiseHit(t, 0.25, 1200, 300, 0.7, 0.3, 'lowpass', 0.3);
-      // the sync glitch
-      const o = ctx!.createOscillator(); o.type = 'square'; o.frequency.setValueAtTime(1600, t); o.frequency.exponentialRampToValueAtTime(200, t + 0.18);
-      const g = ctx!.createGain(); g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
-      o.connect(g); g.connect(dest(0.3)); o.start(t); o.stop(t + 0.22);
+      thud(t, 105, 0.24, 0.6); noiseHit(t, 0.16, 1400, 300, 0.7, 0.32, 'lowpass', 0.1);
     },
     step(run: boolean) {
       if (!ok()) return; const t = now();
-      noiseHit(t, run ? 0.09 : 0.07, run ? 900 : 700, 250, 1.1, run ? 0.16 : 0.09, 'bandpass', 0.15);
+      noiseHit(t, 0.06, run ? 520 : 420, 160, 0.9, run ? 0.07 : 0.04, 'lowpass', 0.05);
     },
     wheel() {
       if (!ok()) return; const t = now();
-      const o = ctx!.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(660, t); o.frequency.exponentialRampToValueAtTime(990, t + 0.06);
-      const g = ctx!.createGain(); g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+      const o = ctx!.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(700, t + 0.05);
+      const g = ctx!.createGain(); g.gain.setValueAtTime(0.04, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
       o.connect(g); g.connect(dest(0.2)); o.start(t); o.stop(t + 0.14);
     },
     desync() {
