@@ -39,7 +39,7 @@ const filters = [
     <header class="db__head">
       <p class="db__crumb">Archive <span>/</span> Work</p>
       <h1 class="db__title">Work</h1>
-      <p class="db__count">{projects.length + academic.length + earlier.length} entries · 2019 to 2026</p>
+      <p class="db__count"><a class="db__play" href="/play/" data-transition="columns">Play Two Blades ▶</a> · {projects.length + academic.length + earlier.length} entries · 2019 to 2026</p>
     </header>
 
     <div class="db__filters" role="group" aria-label="Filter the work" data-edge-fade>
@@ -178,6 +178,9 @@ const filters = [
     text-transform: uppercase;
     color: var(--color-muted);
   }
+
+  .db__play { color: var(--teal); text-decoration: none; }
+  .db__play:hover { color: var(--red); }
 
   .db__filters {
     display: flex;
