@@ -9,8 +9,8 @@ ground: night
 images:
   - { src: /work/release-the-arrow/00_cover.webp, alt: 'Release the Arrow, the bow and arrow mark over a red sun disc with the Gurmukhi wordmark', wide: true }
   - { src: /work/release-the-arrow/01_dissection.webp, alt: 'The mark taken apart: sun disc, bow, arrow, fletching and wordmark', wide: true }
-  - { src: /work/release-the-arrow/03_moodboard_epic.webp, alt: 'Moodboard 1, the epic: sun disc, Gandiva at full draw, volleys, temple gold, brush weight, dusk', wide: true }
-  - { src: /work/release-the-arrow/04_moodboard_anime.webp, alt: 'Moodboard 2, anime: speed lines, the flag disc, key frames, halftone, impact burst, sunset title card', wide: true }
+  - { src: /work/release-the-arrow/03_moodboard_epic.webp, alt: 'Moodboard 1, the epic: Giampaolo Tomassetti''s Kurukshetra, Partha-Sarathi and Vishvarupa paintings, 18 Days art by Mukesh Singh, and stills from Ramanand Sagar''s Ramayan and B.R. Chopra''s Mahabharat', wide: true }
+  - { src: /work/release-the-arrow/04_moodboard_anime.webp, alt: 'Moodboard 2, anime: archers from Fate/stay night, Princess Mononoke, Sailor Moon, Yona of the Dawn, Bleach and InuYasha', wide: true }
   - { src: /work/release-the-arrow/02_scale.webp, alt: 'The mark at four sizes, with the palette: sindoor red, temple gold and ink', wide: true }
   - { src: /work/release-the-arrow/05_rollingstone.webp, alt: 'Rolling Stone India Daily Music List post, August 29, 2023, with the mark on the release artwork', wide: true }
 ---
@@ -31,7 +31,7 @@ One mark that had to carry two worlds at once: the epic weight of the Mahabharat
 
 ## Two moodboards
 
-The epic board collected the sun, the bow at full draw, volleys of arrows over Kurukshetra, temple gold and single-stroke brush weight. The anime board collected speed lines, the flag disc, key frames, halftone screens and impact bursts. The mark sits where the two overlap: a mythic archer, drawn with the punch of a title card.
+The epic board pulled from the Mahabharata and Ramayana as people grew up with them: Ramanand Sagar's Ramayan and B.R. Chopra's Mahabharat on Doordarshan, the war art of 18 Days by Mukesh Singh, and Giampaolo Tomassetti's oil paintings of Kurukshetra. It gave the mark its temple gold, its sindoor red and the bow at full draw. The anime board collected archers from Fate/stay night, Princess Mononoke, Sailor Moon and Yona of the Dawn: red bows, fire, and the arrow as one clean line. The mark sits where the two overlap: a mythic archer, drawn with the punch of a title card.
 
 ## Holding up small
 
