@@ -13,6 +13,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { createSfx } from './sfx';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
@@ -21,19 +23,89 @@ const HIPS = 'b_ded10611';
 const RHAND = 'b_75f94d30';
 const SPEED = 1.15; // fight clips a touch faster than game time
 
-// Jaspreet's moves: clip, the soldier's paired clip, when the blade lands (s, clip time), and how far
-// in front the soldier stands (the game stores each half around its own character and spaces them at
-// runtime; these gaps put Jaspreet's hand at the soldier's chest on the hit frame).
-const MOVES = {
-  a1: { clip: 'Attack01_V01', pair: 'S_Attack01_V01', hit: 0.57, gap: 1.6 },
-  a2: { clip: 'Attack02_V01', pair: 'S_Attack02_V01', hit: 0.27, gap: 1.4 },
-  a3: { clip: 'Attack03_V01', pair: 'S_Attack03_V01', hit: 0.2, gap: 1.4 },
-  kill: { clip: 'Kill_V01', pair: 'S_Kill_V01', hit: 0.8, gap: 1.5 },
-  counter: { clip: 'CounterKill_V01', pair: 'S_CounterKill_V01', hit: 1.0, gap: 1.25 },
-  ender: { clip: 'ComboEnder', pair: '', hit: 0.37, gap: 1.2 },
-} as const;
-type MoveId = keyof typeof MOVES;
+// Paired moves. Each half of a paired clip is stored around its own character; pl is where the
+// soldier's origin sits in Jaspreet's frame at the strike (game axes: x right, y forward, yaw in
+// degrees), measured from the clips so Jaspreet's hand meets the soldier's chest on the hit frame.
+// Directional strikes keep the soldier where he stands: Jaspreet turns and steps into him.
+interface Pl { x: number; y: number; yaw: number }
+interface Mv { clip: string; pair: string; hit: number; pl: Pl }
+const mv = (clip: string, hit: number, x: number, y: number, yaw: number, pair = 'S_' + clip): Mv => ({ clip, pair, hit, pl: { x, y, yaw } });
+interface Weapon {
+  id: string; label: string; mesh: string;
+  front: Mv[]; left: Mv[]; right: Mv[]; backLeft: Mv[]; backRight: Mv[];
+  a2: Mv[]; a3: Mv[]; kill: Mv[]; counter: Mv[]; ender: Mv; step: string;
+  /** Unity's parries leave the guard standing: the counter staggers him and the next strike kills */
+  parry?: boolean;
+}
+const WEAPONS: Weapon[] = [
+  {
+    parry: true,
+    id: 'talwar', label: 'Talwar', mesh: 'Jaspreet_talwar',
+    front: [mv('U_Sword_Combo_01', 0.73, 0, 1.45, 180), mv('U_Sword_Combo_02', 0.63, 0, 1.4, 180), mv('U_Sword_Combo_03', 0.82, 0, 1.4, 180)],
+    left: [mv('U_Sword_Combo_02', 0.63, 0, 1.4, 180)], right: [mv('U_Sword_Combo_03', 0.82, 0, 1.4, 180)], backLeft: [mv('U_Sword_Combo_04', 0.57, 0, 1.25, 180)], backRight: [mv('U_Sword_Combo_04', 0.57, 0, 1.25, 180)],
+    a2: [mv('U_Sword_Combo_02', 0.63, 0, 1.4, 180), mv('U_Sword_Combo_04', 0.57, 0, 1.25, 180)],
+    a3: [mv('U_Sword_Combo_03', 0.82, 0, 1.4, 180)],
+    kill: [mv('U_Sword_Kill_Front_02', 0.93, 0, 2.0, 180), mv('U_Sword_Kill_Front_03', 0.6, 0, 1.95, 180)],
+    counter: [mv('U_Sword_Parry_Front_UR', 0.7, 0, 1.55, 180)],
+    ender: mv('U_Sword_Combo_05', 1.13, 0, 0.75, 180),
+    step: 'Knife_Attack01_InitApp_V01',
+  },
+  {
+    id: 'tegha', label: 'Tegha', mesh: 'Jaspreet_tegha',
+    front: [mv('Attack01_V01', 0.57, 0, 1.6, 180), mv('Knife_Attack01_V02', 0.27, 0.026, 1.691, 180), mv('Knife_Attack01_V03', 0.63, -0.07, 1.582, 180), mv('Knife_Attack01_V04', 0.27, -0.007, 1.684, 180)],
+    left: [mv('Knife_Attack01_Left_V01', 0.6, -1.563, 0.412, -105)],
+    right: [mv('Knife_Attack01_Right_V01', 0.6, 1.552, 0.341, 105)],
+    backLeft: [mv('Knife_Attack01_BackLeft_V01', 0.6, -0.904, -1.351, -35)],
+    backRight: [mv('Knife_Attack01_BackRight_V01', 0.6, 0.779, -1.267, 35)],
+    a2: [mv('Attack02_V01', 0.27, 0, 1.4, 180)],
+    a3: [mv('Attack03_V01', 0.2, 0, 1.4, 180)],
+    kill: [mv('Kill_V01', 0.8, 0, 1.5, 180), mv('Knife_Kill_V02', 0.9, 0, 1.5, 180), mv('Knife_Kill_V05', 0.97, 0, 1.5, 180)],
+    counter: [mv('CounterKill_V01', 1.0, 0, 1.25, 180)],
+    ender: mv('ComboEnder', 0.37, 0, 1.2, 180, ''),
+    step: 'Knife_Attack01_InitApp_V01',
+  },
+  {
+    id: 'katar', label: 'Katar', mesh: 'Jaspreet_katar',
+    front: [mv('Knuckle_Attack01_V01', 0.63, 0.003, 1.807, 180)],
+    left: [mv('Knuckle_Attack01_Left_V01', 0.33, -1.756, 0.406, -105.7)],
+    right: [mv('Knuckle_Attack01_Right_V01', 0.63, 1.744, 0.344, 105)],
+    backLeft: [mv('Knuckle_Attack01_BackLeft_V01', 0.63, -0.878, -1.43, -35)],
+    backRight: [mv('Knuckle_Attack01_BackRight_V01', 0.63, 0.877, -1.458, 35)],
+    a2: [mv('Knuckle_Attack02_V01', 0.23, 0, 1.1, 180)],
+    a3: [mv('Knuckle_Attack03_V01', 0.3, 0, 1.4, 180)],
+    kill: [mv('Knuckle_Kill_V01', 0.73, 0, 1.3, 180)],
+    counter: [mv('Knuckle_CounterKill_V01', 1.2, 0, 1.25, 180)],
+    ender: mv('Knuckle_ComboEnder', 0.37, 0, 1.2, 180, ''),
+    step: 'Knuckle_Attack01_InitApp_V01',
+  },
+  {
+    parry: true,
+    id: 'nagni', label: 'Nagni barsha', mesh: 'Jaspreet_nagni',
+    front: [mv('U_Long_Combo_01', 0.17, 0, 2.05, 180), mv('U_Long_Combo_02', 0.83, 0, 1.85, 180)],
+    left: [mv('U_Long_Combo_02', 0.83, 0, 1.85, 180)], right: [mv('U_Long_Combo_03', 0.52, 0, 1.8, 180)], backLeft: [mv('U_Long_Combo_05', 1.0, 0, 2.35, 180)], backRight: [mv('U_Long_Combo_05', 1.0, 0, 2.35, 180)],
+    a2: [mv('U_Long_Combo_03', 0.52, 0, 1.8, 180)],
+    a3: [mv('U_Long_Combo_05', 1.0, 0, 2.35, 180)],
+    kill: [mv('U_Long_Kill_Front_01', 0.9, 0, 2.45, 180)],
+    counter: [mv('U_Long_PerfectParry_VsSword_Front_UR', 0.9, 0, 1.65, 180)],
+    ender: mv('U_Long_Combo_01', 0.17, 0, 2.05, 180),
+    step: 'Knife_Attack01_InitApp_V01',
+  },
+  {
+    parry: true,
+    id: 'gada', label: 'Gada', mesh: 'Jaspreet_gada',
+    front: [mv('U_Heavy_Combo_Finisher_01', 0.9, 0, 0.9, 180, 'S_U_Heavy_Combo_01')],
+    left: [mv('U_Heavy_Combo_Finisher_02', 0.9, 0, 0.9, 180, 'S_U_Heavy_Combo_01')], right: [mv('U_Heavy_Combo_Finisher_02', 0.9, 0, 0.9, 180, 'S_U_Heavy_Combo_01')], backLeft: [mv('U_Heavy_Combo_Finisher_03', 1.0, 0, 0.9, 180, 'S_U_Heavy_Combo_01')], backRight: [mv('U_Heavy_Combo_Finisher_03', 1.0, 0, 0.9, 180, 'S_U_Heavy_Combo_01')],
+    a2: [mv('U_Heavy_Combo_Finisher_02', 0.9, 0, 0.9, 180, 'S_U_Heavy_Combo_01')],
+    a3: [mv('U_Heavy_Combo_Finisher_03', 1.0, 0, 0.9, 180, 'S_U_Heavy_Combo_01')],
+    kill: [mv('U_Heavy_Kill_Front_01', 1.37, 0, 1.5, 180), mv('U_Heavy_Kill_Front_02', 0.9, 0, 1.05, 180)],
+    counter: [mv('U_HeavyVsSword_Perfect_Parry_Front_UR', 0.9, 0, 1.35, 180)],
+    ender: mv('U_Heavy_Combo_Finisher_01', 0.9, 0, 0.9, 180, 'S_U_Heavy_Combo_01'),
+    step: 'Knife_Attack01_InitApp_V01',
+  },
+];
+type MoveId = 'a1' | 'a2' | 'a3' | 'kill' | 'counter' | 'ender';
 const CHAIN: MoveId[] = ['a1', 'a2', 'a3'];
+const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
 async function unpack(url: string, onProgress: (f: number) => void): Promise<ArrayBuffer> {
   const res = await fetch(url, { cache: 'force-cache' });
@@ -51,7 +123,11 @@ async function unpack(url: string, onProgress: (f: number) => void): Promise<Arr
     buf = buf.subarray(0, at);
   } else { buf = new Uint8Array(await res.arrayBuffer()); onProgress(1); }
   const k = await crypto.subtle.importKey('raw', new Uint8Array(K), 'AES-GCM', false, ['decrypt']);
-  return crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, k, buf.slice(12));
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, k, buf.slice(12));
+  const head = new Uint8Array(plain, 0, 2);
+  if (head[0] !== 0x1f || head[1] !== 0x8b) return plain;
+  // packed with gzip before encryption: unpack in memory
+  return new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 const parse = (data: ArrayBuffer) => new Promise<any>((res, rej) => new GLTFLoader().parse(data, '', res, rej));
 
@@ -129,6 +205,14 @@ class Actor {
   refQ = new THREE.Quaternion();
   prev: THREE.Vector2 | null = null;
   offset = new THREE.Vector3();
+  yawOff = 0;
+  /** move the logical character but keep the body where it is on screen; it glides over after */
+  shiftTo(x: number, z: number, yaw: number) {
+    const g = this.group.position;
+    this.offset.x += g.x - x; this.offset.z += g.z - z;
+    this.yawOff += angDiff(this.yaw + this.yawOff, yaw) - this.yawOff;
+    g.x = x; g.z = z; this.yaw = yaw;
+  }
 
   constructor(public model: THREE.Object3D, clips: THREE.AnimationClip[], prefix: string) {
     model.traverse((o: any) => {
@@ -138,10 +222,10 @@ class Actor {
         // fur, beard and lash cards: cut the alpha instead of blending it, or their white
         // transparent pixels show as a halo against the room
         const m = o.material;
-        if (m.transparent) { m.transparent = false; m.alphaTest = 0.45; m.depthWrite = true; m.userData.cut = true; }
+        if (m.transparent) { m.transparent = false; m.alphaTest = m.name === 'F_fur' ? 0.22 : 0.45; m.depthWrite = true; m.userData.cut = true; }
         // the bearskin shell uses the uniform atlas, which reads pale grey under the room's light
         if (o.name === 'Soldier_hat') { o.material = m.clone(); o.material.color.setHex(0x2a2828); }
-        if (m.name === 'F_fur') { m.normalMap = null; m.roughness = 1; m.color.setHex(0x1e1c1c); m.needsUpdate = true; } // bearskin: no glossy speckle
+        if (m.name === 'F_fur') { m.map = null; m.normalMap = null; m.alphaTest = 0; m.roughness = 0.95; m.color.setHex(0x161414); m.needsUpdate = true; } // the hair atlas decodes pale in the browser: the cards read as a solid black bearskin // bearskin: no glossy speckle
       }
     });
     this.hips = model.getObjectByName(HIPS)!;
@@ -271,12 +355,14 @@ class Actor {
     rp.worldToLocal(v1); rp.worldToLocal(v2);
     this.root.position.add(v1.sub(v2));
     // visual offset decays so snapped pairs slide into place instead of popping
-    this.offset.multiplyScalar(Math.exp(-dt * 10));
+    const ease = Math.exp(-dt * 7);
+    this.offset.multiplyScalar(ease); this.yawOff *= ease;
     this.inner.position.copy(this.offset).applyAxisAngle(UP, -this.yaw);
+    this.inner.rotation.y = this.yawOff;
   }
 }
 
-type SState = 'enter' | 'approach' | 'hold' | 'tell' | 'attack' | 'react' | 'dead';
+type SState = 'enter' | 'approach' | 'hold' | 'held' | 'tell' | 'attack' | 'react' | 'dead';
 interface Soldier { a: Actor; st: SState; t: number; hp: number; hitDone: boolean; glint: THREE.Sprite; fade: number; slot: number }
 
 export interface RoomUI {
@@ -288,15 +374,20 @@ export interface RoomUI {
   onDesync(): void;
   onError(e: unknown): void;
   onPadStart?(): void;
+  /** weapon wheel: labels, selected index, whether the wheel is showing */
+  onWeapon?(labels: string[], index: number, open: boolean): void;
+  /** the guard being fought: hp left of max, or -1 when none */
+  onTarget?(hp: number, max: number): void;
   /** test harness hook */
   renderer?: THREE.WebGLRenderer;
 }
 
-export interface Room { start(): void; restart(): void; dispose(): void; key(k: string, down: boolean): void }
+export interface Room { start(): void; restart(): void; dispose(): void; key(k: string, down: boolean): void; setMuted(m: boolean): void }
 
 export function createRoom(ui: RoomUI): Room {
   const { canvas, stage } = ui;
-  const renderer = ui.renderer ?? new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const sfx = createSfx();
+  const renderer = ui.renderer ?? new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -305,12 +396,12 @@ export function createRoom(ui: RoomUI): Room {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   // ---------- the room: the Animus loading space ----------
-  // Overcast grey sky over a field of white glass slabs with glowing seams, raised blocks
-  // rolling out to the horizon, everything sinking into white haze. Bloom makes the seams glow.
-  const HAZE = 0xc9ced2;
+  // Overcast grey sky over a field of dark glass slabs with thin glowing seams, raised blocks
+  // rolling out to the horizon, everything sinking into grey haze. Bloom makes the seams glow.
+  const HAZE = 0x868c91;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(HAZE);
-  scene.fog = new THREE.FogExp2(HAZE, 0.024);
+  scene.fog = new THREE.FogExp2(HAZE, 0.028);
   const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.05, 400);
   const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -327,8 +418,8 @@ export function createRoom(ui: RoomUI): Room {
         float y = vP.y;
         vec2 uv = vP.xz / max(0.12, y + 0.18) * 1.3 + vec2(t*0.004, t*0.002);
         float c = fbm(uv); float c2 = fbm(uv*2.3 + 7.);
-        vec3 haze = vec3(0.80, 0.82, 0.84);
-        vec3 cloudLo = vec3(0.17, 0.18, 0.2), cloudHi = vec3(0.52, 0.54, 0.57);
+        vec3 haze = vec3(0.525, 0.55, 0.57);
+        vec3 cloudLo = vec3(0.12, 0.13, 0.14), cloudHi = vec3(0.40, 0.42, 0.44);
         vec3 col = mix(cloudLo, cloudHi, smoothstep(0.35, 0.75, c*0.7 + c2*0.4));
         col = mix(col, vec3(0.1,0.11,0.12), smoothstep(0.55, 0.9, c) * 0.6);
         float band = smoothstep(0.22, 0.0, y);
@@ -338,8 +429,8 @@ export function createRoom(ui: RoomUI): Room {
   }));
   scene.add(sky);
 
-  scene.add(new THREE.HemisphereLight(0xf2f4f6, 0x8a9096, 1.35));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.9);
+  scene.add(new THREE.HemisphereLight(0xe4e9ed, 0x3a3f44, 1.15));
+  const sun = new THREE.DirectionalLight(0xfdfcf8, 2.3);
   sun.position.set(6, 14, 8); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 });
@@ -350,27 +441,27 @@ export function createRoom(ui: RoomUI): Room {
   const TILE = 2.6;
   const slabTex = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')!;
-    const g = x.createRadialGradient(128, 128, 20, 128, 128, 190); g.addColorStop(0, '#7d8388'); g.addColorStop(1, '#9aa0a5');
+    const g = x.createRadialGradient(128, 128, 20, 128, 128, 190); g.addColorStop(0, '#2c3035'); g.addColorStop(1, '#3c4146');
     x.fillStyle = g; x.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 3; i++) { x.strokeStyle = `rgba(235,240,243,${0.9 - i * 0.3})`; x.lineWidth = 2; x.strokeRect(1 + i * 2, 1 + i * 2, 254 - i * 4, 254 - i * 4); }
+    for (let i = 0; i < 2; i++) { x.strokeStyle = `rgba(205,218,226,${0.85 - i * 0.45})`; x.lineWidth = 1.5; x.strokeRect(1 + i * 2, 1 + i * 2, 254 - i * 4, 254 - i * 4); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
   })();
   const glowTex = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')!;
     x.fillStyle = '#000'; x.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 3; i++) { x.strokeStyle = `rgba(255,255,255,${1 - i * 0.35})`; x.lineWidth = 2; x.strokeRect(1 + i * 2, 1 + i * 2, 254 - i * 4, 254 - i * 4); }
+    for (let i = 0; i < 2; i++) { x.strokeStyle = `rgba(255,255,255,${1 - i * 0.55})`; x.lineWidth = 1.5; x.strokeRect(1 + i * 2, 1 + i * 2, 254 - i * 4, 254 - i * 4); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   })();
   const floorTex = slabTex.clone(); floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(400 / TILE, 400 / TILE); floorTex.needsUpdate = true;
   const floorGlow = glowTex.clone(); floorGlow.wrapS = floorGlow.wrapT = THREE.RepeatWrapping; floorGlow.repeat.copy(floorTex.repeat); floorGlow.needsUpdate = true;
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({
-    map: floorTex, emissiveMap: floorGlow, emissive: 0xffffff, emissiveIntensity: 0.75, roughness: 0.45, metalness: 0,
+    map: floorTex, emissiveMap: floorGlow, emissive: 0xdff0ff, emissiveIntensity: 0.9, roughness: 0.22, metalness: 0.1,
   }));
   floor.rotation.x = -Math.PI / 2; floor.position.set(TILE / 2, 0, TILE / 2); floor.receiveShadow = true; scene.add(floor);
 
   // raised blocks on the same grid, low near the play space, taller toward the horizon
   const ARENA = 13;
-  const blockMat = new THREE.MeshStandardMaterial({ map: slabTex, emissiveMap: glowTex, emissive: 0xffffff, emissiveIntensity: 0.6, roughness: 0.4, transparent: true, opacity: 0.92 });
+  const blockMat = new THREE.MeshStandardMaterial({ map: slabTex, emissiveMap: glowTex, emissive: 0xffffff, emissiveIntensity: 0.7, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.94 });
   const cells: THREE.Matrix4[] = [];
   const dummy = new THREE.Object3D();
   for (let i = -36; i <= 36; i++) for (let j = -36; j <= 36; j++) {
@@ -404,6 +495,7 @@ export function createRoom(ui: RoomUI): Room {
 
   // hit sparks
   const SPK = 240, spkPos = new Float32Array(SPK * 3), spkVel = new Float32Array(SPK * 3), spkLife = new Float32Array(SPK);
+  for (let i = 0; i < SPK; i++) spkPos[i * 3 + 1] = -10;
   const spkGeo = new THREE.BufferGeometry(); spkGeo.setAttribute('position', new THREE.BufferAttribute(spkPos, 3));
   const sparks = new THREE.Points(spkGeo, new THREE.PointsMaterial({ color: 0xff5a3c, size: 0.06, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   sparks.frustumCulled = false; scene.add(sparks);
@@ -435,7 +527,8 @@ export function createRoom(ui: RoomUI): Room {
   let running = false, dead = false, ready = false;
   const MAXHP = 10;
   let hp = MAXHP, kills = 0, wave = 0;
-  let combo = 0, queued = false, jTarget: Soldier | null = null, jMove: MoveId | null = null, jHitDone = false, jMoveT = 0;
+  let combo = 0, queued = false, jTarget: Soldier | null = null, jMove: MoveId | null = null, jMv: Mv | null = null, jHitDone = false, jMoveT = 0;
+  let wi = 0, closing: { id: MoveId; m: Mv; s: Soldier; t: number } | null = null;
   let attackToken: Soldier | null = null, tokenCool = 1.5;
   let hitstop = 0, shake = 0;
   let dodgeT = 0, dodgeCool = 0; const dodgeDir = new THREE.Vector3();
@@ -450,6 +543,8 @@ export function createRoom(ui: RoomUI): Room {
   };
   const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
 
+  let wheelT = 0, stepAcc = 0, lastTh = -2;
+  const weaponMeshes = new Map<string, THREE.Object3D>();
   // ---------- loading ----------
   (async () => {
     let fj = 0, fs = 0;
@@ -462,9 +557,22 @@ export function createRoom(ui: RoomUI): Room {
     const [jg, sg] = await Promise.all([parse(jb), parse(sb)]);
     jasClips = jg.animations; solClips = sg.animations;
     const all = [...jasClips, ...solClips];
+    // the guards carry the talwar in the hand: its bind-pose offset from Jaspreet's hand
+    jg.scene.updateMatrixWorld(true);
+    { const t = jg.scene.getObjectByName('Jaspreet_talwar'), h = jg.scene.getObjectByName(RHAND);
+      if (t && h) { const c = t.clone(); const rel = h.matrixWorld.clone().invert().multiply(t.matrixWorld); rel.decompose(c.position, c.quaternion, c.scale); c.visible = true; talwar = c; } }
     jas = new Actor(jg.scene, all, '');
     scene.add(jas.group);
-    talwar = jg.scene.getObjectByName('Jaspreet_talwar') ?? null;
+    // steel and brass catch the light: a studio reflection map on the weapons only
+    const envTex = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+    const SHINE: Record<string, [number, number]> = { Jaspreet_gada: [0.95, 0.22], Jaspreet_talwar: [0.9, 0.3], Jaspreet_tegha: [0.85, 0.32], Jaspreet_nagni: [0.85, 0.3], Jaspreet_katar: [0.9, 0.28] };
+    for (const w of WEAPONS) {
+      const o = jas.model.getObjectByName(w.mesh); if (!o) continue;
+      weaponMeshes.set(w.mesh, o);
+      const [metal, rough] = SHINE[w.mesh] ?? [0.8, 0.3];
+      o.traverse((m: any) => { if (m.isMesh) { m.material = m.material.clone(); Object.assign(m.material, { metalness: metal, roughness: rough, envMap: envTex, envMapIntensity: 0.85 }); if (m.material.emissive) m.material.emissive.setHex(0x000000); m.material.needsUpdate = true; } });
+    }
+    setWeapon(0, false);
     solTemplate = sg.scene;
     // warm up shaders so the first fight frame doesn't hitch
     renderer.compile(scene, camera);
@@ -473,6 +581,14 @@ export function createRoom(ui: RoomUI): Room {
     ui.onReady();
     render();
   })().catch((e) => ui.onError(e));
+
+  // ---------- weapons ----------
+  function setWeapon(i: number, show = true) {
+    wi = (i + WEAPONS.length) % WEAPONS.length;
+    for (const [name, o] of weaponMeshes) o.visible = name === WEAPONS[wi].mesh;
+    ui.onWeapon?.(WEAPONS.map((w) => w.label), wi, show);
+    if (show) { sfx.wheel(); wheelT = 1.4; }
+  }
 
   function spawnSoldier(i: number, n: number) {
     if (!solTemplate) return;
@@ -531,34 +647,67 @@ export function createRoom(ui: RoomUI): Room {
 
   function faceToward(a: Actor, p: THREE.Vector3) { const g = a.group.position; a.yaw = look(p.x - g.x, p.z - g.z); }
 
-  function strike() {
-    if (!jas || dead) return;
-    if (jMove) { queued = true; return; }
-    const t = pickTarget();
-    let id: MoveId;
-    if (t) {
-      id = t.hp <= 1 ? 'kill' : CHAIN[combo % CHAIN.length];
-      faceToward(jas, t.a.worldHips(v2));
-      startPaired(id, t);
-    } else {
-      id = combo % 4 === 3 ? 'ender' : CHAIN[combo % CHAIN.length];
-      jas.play(MOVES[id].clip);
-      jTarget = null;
-    }
-    combo++;
-    jMove = id; jHitDone = false; jMoveT = 0; queued = false;
+  const W = () => WEAPONS[wi];
+  /** where Jaspreet's origin has to be for this paired move against soldier s */
+  function pairSpot(m: Mv, s: Soldier) {
+    const sy = s.a.yaw, jy = sy - (m.pl.yaw * Math.PI) / 180;
+    const lx = m.pl.x, lz = -m.pl.y; // game (x, y forward) -> three local (x, -z forward)
+    const c = Math.cos(jy), sn = Math.sin(jy);
+    const ox = lx * c + lz * sn, oz = -lx * sn + lz * c;
+    return { x: s.a.group.position.x - ox, z: s.a.group.position.z - oz, yaw: jy };
+  }
+  /** opener against s: the strike whose direction matches where he stands */
+  function opener(s: Soldier): Mv {
+    const jp = jas!.group.position, sp = s.a.group.position;
+    const b = angDiff(look(sp.x - jp.x, sp.z - jp.z), jas!.yaw); // + = to Jaspreet's left
+    const w = W(), ab = Math.abs(b);
+    if (ab < 0.9) return pick(w.front);
+    if (ab < 2.2) return pick(b > 0 ? w.left : w.right);
+    return pick(b > 0 ? w.backLeft : w.backRight);
   }
 
-  function startPaired(id: MoveId, s: Soldier, at = 0) {
-    jas!.play(MOVES[id].clip, { snap: id === 'counter', at });
-    // the soldier's clip shares the attacker's origin: put him on Jaspreet's root
+  function strike() {
+    if (!jas || dead) return;
+    if (jMove || closing) { queued = true; return; }
+    const t = pickTarget();
+    if (t) {
+      const id: MoveId = t.hp <= 1 ? 'kill' : CHAIN[combo % CHAIN.length];
+      const m = id === 'a1' ? opener(t) : pick(W()[id as 'a2' | 'a3' | 'kill']);
+      engage(id, m, t);
+    } else {
+      const id: MoveId = combo % 4 === 3 ? 'ender' : 'a1';
+      const m = id === 'ender' ? W().ender : pick(W().front);
+      jas.play(m.clip); jTarget = null;
+      jMove = id; jMv = m; jHitDone = false; jMoveT = 0; queued = false;
+      sfx.swing();
+    }
+    combo++;
+  }
+
+  /** close in if he's out of reach (Jaspreet runs or steps in), then play the pair */
+  function engage(id: MoveId, m: Mv, s: Soldier) {
     if (s === attackToken) { attackToken = null; tokenCool = 1.2; }
-    const y = jas!.yaw, gap = MOVES[id].gap;
-    s.a.group.position.copy(jas!.group.position).add(new THREE.Vector3(-Math.sin(y) * gap, 0, -Math.cos(y) * gap));
-    s.a.yaw = y + Math.PI;
-    s.a.play(MOVES[id].pair, { snap: true, at });
-    s.st = 'react'; s.t = 0; s.glint.visible = false;
-    jTarget = s;
+    s.st = 'held'; s.t = 0; s.glint.visible = false; s.a.setGait(0);
+    const spot = pairSpot(m, s);
+    const d = Math.hypot(spot.x - jas!.group.position.x, spot.z - jas!.group.position.z);
+    if (d > 0.7 && id !== 'counter') { closing = { id, m, s, t: 0 }; queued = false; return; }
+    startPaired(id, m, s);
+  }
+
+  function startPaired(id: MoveId, m: Mv, s: Soldier) {
+    // meet in the middle: the soldier gives a little ground, Jaspreet steps the rest
+    const spot = pairSpot(m, s);
+    const jp = jas!.group.position;
+    const dx = spot.x - jp.x, dz = spot.z - jp.z;
+    s.a.shiftTo(s.a.group.position.x - dx * 0.3, s.a.group.position.z - dz * 0.3, s.a.yaw);
+    const spot2 = pairSpot(m, s);
+    jas!.shiftTo(spot2.x, spot2.z, spot2.yaw);
+    jas!.play(m.clip);
+    s.a.play(m.pair, { snap: true });
+    s.st = 'react'; s.t = 0;
+    jTarget = s; jMove = id; jMv = m; jHitDone = false; jMoveT = 0; queued = false;
+    closing = null;
+    sfx.swing();
   }
 
   function counter() {
@@ -566,16 +715,20 @@ export function createRoom(ui: RoomUI): Room {
     const s = soldiers.find((x) => x === attackToken && x.hp > 0 && (x.st === 'tell' || (x.st === 'attack' && x.a.moveTime() < 0.5)));
     if (!s || (jMove && jMove !== 'a1' && jMove !== 'a2' && jMove !== 'a3' && jMove !== 'ender')) return;
     if (Math.hypot(s.a.group.position.x - jas.group.position.x, s.a.group.position.z - jas.group.position.z) > 4.5) return;
-    faceToward(jas, s.a.worldHips(v2));
-    s.hp = 0;
-    startPaired('counter', s);
-    jMove = 'counter'; jHitDone = false; jMoveT = 0; queued = false; combo = 0;
-    hitstop = 0.06;
+    if (jMove) { jas.endMove(); if (jTarget && jTarget !== s && jTarget.hp > 0) { jTarget.a.endMove(); jTarget.st = 'hold'; } }
+    closing = null;
+    s.hp = W().parry ? 1 : 0;
+    if (s.st === 'attack') s.a.endMove();
+    combo = 0; hitstop = 0.06;
+    sfx.parry();
+    engage('counter', pick(W().counter), s);
   }
 
   function dodge() {
     if (!jas || dead || dodgeT > 0 || dodgeCool > 0) return;
     if (jMove === 'counter' || jMove === 'kill') return;
+    if (closing) { if (closing.s.st === 'held') closing.s.st = 'hold'; closing = null; }
+    sfx.dodge();
     if (jTarget && jTarget.st === 'react' && jTarget.hp > 0) { jTarget.a.endMove(); jTarget.st = 'hold'; }
     jTarget = null;
     if (jas.busy) jas.endMove();
@@ -589,7 +742,8 @@ export function createRoom(ui: RoomUI): Room {
 
   function hurtJaspreet(from: Soldier) {
     if (!jas || dead || dodgeT > 0) return;
-    hp -= 1; hud(); shake = 0.25; hitstop = 0.05;
+    if (closing) { if (closing.s.st === 'held') closing.s.st = 'hold'; closing = null; }
+    hp -= 1; hud(); shake = 0.25; hitstop = 0.05; sfx.hurt();
     burst(jas.worldHips(new THREE.Vector3()).add(new THREE.Vector3(0, 0.45, 0)), 18);
     jMove = null; queued = false; combo = 0;
     if (jTarget && jTarget.st === 'react' && jTarget.hp > 0) { jTarget.a.endMove(); jTarget.st = 'hold'; }
@@ -598,6 +752,7 @@ export function createRoom(ui: RoomUI): Room {
     if (hp <= 0) {
       dead = true;
       jas.play('S_Kill_V01', { speed: 1 });
+      sfx.desync();
       setTimeout(() => ui.onDesync(), 2600);
       return;
     }
@@ -622,26 +777,42 @@ export function createRoom(ui: RoomUI): Room {
   function updateJaspreet(dt: number) {
     if (!jas) return;
     if (hurtT > 0) { hurtT -= dt; if (hurtT <= 0 && !dead) jas.endMove(); }
+    if (closing) {
+      // run or step into reach, turning onto the strike's line, then strike
+      const c = closing; c.t += dt;
+      if (c.s.hp <= 0 && c.id !== 'counter' || c.s.st === 'dead' || c.t > 1.4) { closing = null; c.s.st = c.s.hp > 0 ? 'hold' : c.s.st; jas.setGait(0); return; }
+      const spot = pairSpot(c.m, c.s), g = jas.group.position;
+      const dx = spot.x - g.x, dz = spot.z - g.z, d = Math.hypot(dx, dz);
+      if (d <= 0.55) { startPaired(c.id, c.m, c.s); return; }
+      const sp = Math.min(d / dt, d > 1.6 ? 5.0 : 2.6);
+      g.x += (dx / d) * sp * dt; g.z += (dz / d) * sp * dt;
+      const want = d > 1.2 ? look(dx, dz) : spot.yaw;
+      jas.yaw += angDiff(want, jas.yaw) * (1 - Math.exp(-dt * 14));
+      jas.setGait(sp > 3 ? 2 : 1);
+      jas.loco[1].timeScale = sp / 0.81; jas.loco[2].timeScale = sp / 6.25;
+      return;
+    }
     if (jMove) {
       jMoveT += dt;
-      const m = MOVES[jMove];
+      const m = jMv!;
       const t = jas.moveTime();
       if (!jHitDone && t >= m.hit) {
         jHitDone = true;
         if (jTarget) {
           const s = jTarget;
-          s.hp -= jMove === 'counter' || jMove === 'kill' ? 99 : 1;
+          s.hp -= jMove === 'kill' || (jMove === 'counter' && !W().parry) ? 99 : jMove === 'counter' ? 0 : 1;
           const p = s.a.worldHips(new THREE.Vector3()).add(new THREE.Vector3(0, 0.4, 0));
           burst(p, s.hp <= 0 ? 44 : 26);
           hitstop = s.hp <= 0 ? 0.14 : 0.07; shake = s.hp <= 0 ? 0.3 : 0.15;
           if (s.hp <= 0) { kills++; hud(); }
+          sfx.hit(s.hp <= 0);
         }
       }
       // chain: once the blade has landed, a queued press cuts into the next move
       const canChain = jHitDone && t >= m.hit + 0.12 && jMove !== 'counter' && jMove !== 'kill';
       if (queued && canChain) { jMove = null; strike(); return; }
       if (jas.moveLeft() <= 0.02 || (canChain && inputDir() && t > m.hit + 0.35)) {
-        jas.endMove(); jMove = null; jTarget = null;
+        jas.endMove(); jMove = null; jMv = null; jTarget = null;
         if (!queued) combo = 0;
       }
       return;
@@ -704,7 +875,7 @@ export function createRoom(ui: RoomUI): Room {
             if (od < 1.4 && od > 1e-3) { px += (ox / od) * (1.4 - od); pz += (oz / od) * (1.4 - od); }
           }
           const want = d - ringR;
-          if (Math.abs(want) > 0.25 && (!jMove || d > 3)) {
+          if (Math.abs(want) > 0.25 && ((!jMove && !closing) || d > 3)) {
             const sp = want > 4 ? 4.2 : 1.5;
             s.a.loco[1].timeScale = 1.5 / 2.07; s.a.loco[2].timeScale = 4.2 / 6.25;
             const m = Math.sign(want) * Math.min(Math.abs(want), sp * dt);
@@ -714,8 +885,14 @@ export function createRoom(ui: RoomUI): Room {
           g.x += px * dt * 3; g.z += pz * dt * 3;
           clampArena(g);
           s.st = Math.abs(want) <= 0.4 ? 'hold' : 'approach';
-          if (!attackToken && tokenCool <= 0 && !jMove && hurtT <= 0 && d < 4.2) { attackToken = s; }
-          if (mine && d < 1.95 && s.st === 'hold' && !jMove) { s.st = 'tell'; s.t = 0; s.glint.visible = true; }
+          if (!attackToken && tokenCool <= 0 && !jMove && !closing && hurtT <= 0 && d < 4.2) { attackToken = s; }
+          if (mine && d < 1.95 && s.st === 'hold' && !jMove && !closing) { s.st = 'tell'; s.t = 0; s.glint.visible = true; }
+          break;
+        }
+        case 'held': {
+          // waiting for Jaspreet's strike to reach him
+          s.a.setGait(0);
+          if (!closing || closing.s !== s) { if (!(jTarget === s && jMove)) s.st = 'hold'; }
           break;
         }
         case 'tell': {
@@ -758,8 +935,8 @@ export function createRoom(ui: RoomUI): Room {
       }
       if (s.glint.visible) { s.a.worldHips(s.glint.position); s.glint.position.y += 1.15; s.glint.material.rotation += dt * 3; }
       // keep bodies apart from Jaspreet unless they're locked in a paired move
-      if (s.st !== 'react' && s.st !== 'dead' && s.st !== 'attack' && jMove !== 'counter' && jMove !== 'kill') {
-        if (d < 1.0 && d > 1e-3) { g.x -= (dx / d) * (1.0 - d); g.z -= (dz / d) * (1.0 - d); }
+      if (s.st !== 'react' && s.st !== 'dead' && s.st !== 'attack' && s.st !== 'held' && jMove !== 'counter' && jMove !== 'kill') {
+        if (d < 1.0 && d > 1e-3) { const k = Math.min(1, dt * 10); g.x -= (dx / d) * (1.0 - d) * k; g.z -= (dz / d) * (1.0 - d) * k; }
       }
       s.a.update(dt);
     });
@@ -769,8 +946,10 @@ export function createRoom(ui: RoomUI): Room {
   }
 
   // ---------- camera ----------
+  let camOverride: { p: THREE.Vector3; t: THREE.Vector3 } | null = null;
   function updateCamera(dt: number) {
     if (!jas) return;
+    if (camOverride) { camera.position.copy(camOverride.p); camera.lookAt(camOverride.t); return; }
     const h = jas.worldHips(v1);
     const tgt = v2.set(h.x, h.y + 0.55, h.z);
     camTarget.lerp(tgt, 1 - Math.exp(-dt * 8));
@@ -798,7 +977,18 @@ export function createRoom(ui: RoomUI): Room {
     pollPad(dt);
     if (running && ready) {
       if (hitstop > 0) { hitstop -= dt; dt *= 0.06; }
+      const bx = jas ? jas.group.position.x : 0, bz = jas ? jas.group.position.z : 0;
       updateJaspreet(dt);
+      if (jas) {
+        const moved = Math.hypot(jas.group.position.x - bx, jas.group.position.z - bz);
+        const run = moved / Math.max(dt, 1e-4) > 3;
+        stepAcc += moved;
+        if (stepAcc > (run ? 1.6 : 0.62)) { stepAcc = 0; sfx.step(run); }
+      }
+      if (wheelT > 0) { wheelT -= dt; if (wheelT <= 0) ui.onWeapon?.(WEAPONS.map((w) => w.label), wi, false); }
+      const tg = closing ? closing.s : jTarget ?? attackToken;
+      const th = tg && tg.st !== 'dead' ? Math.max(0, tg.hp) : -1;
+      if (th !== lastTh) { lastTh = th; ui.onTarget?.(th, 3); }
       jas?.update(dt);
       updateSoldiers(dt);
     } else if (jas) { jas.update(dt); }
@@ -835,6 +1025,7 @@ export function createRoom(ui: RoomUI): Room {
       if (hit(2)) strike();
       if (hit(3)) counter();
       if (hit(0) || hit(1)) dodge();
+      if ((hit(4) || hit(5)) && !jMove && !closing) setWeapon(wi + (hit(4) ? -1 : 1));
     }
     if (hit(9)) ui.onPadStart?.();
     pad.prev = b;
@@ -878,22 +1069,25 @@ export function createRoom(ui: RoomUI): Room {
   function reset() {
     for (const s of soldiers) scene.remove(s.a.group, s.glint);
     soldiers.length = 0;
-    hp = MAXHP; kills = 0; wave = 0; dead = false; dodgeT = 0; dodgeCool = 0; combo = 0; queued = false; jMove = null; jTarget = null; attackToken = null; tokenCool = 1.5; hurtT = 0;
+    hp = MAXHP; kills = 0; wave = 0; dead = false; dodgeT = 0; dodgeCool = 0; combo = 0; queued = false; jMove = null; jMv = null; closing = null; jTarget = null; attackToken = null; tokenCool = 1.5; hurtT = 0;
     if (jas) { if (jas.busy) jas.endMove(); jas.group.position.set(0, 0, 0); jas.yaw = 0; jas.offset.set(0, 0, 0); }
     camYaw = 0; camPitch = 0.16;
     hud();
     nextWave();
   }
 
-  if (ui.renderer) (globalThis as any).__room = { get jas() { return jas; }, soldiers, get st() { return { hp, kills, wave, jMove, combo, dead }; } };
+  if (ui.renderer || /[?&]tbtest/.test(location.search)) (globalThis as any).__room = { get jas() { return jas; }, soldiers, get st() { return { hp, kills, wave, jMove, combo, dead, wi, closing: !!closing }; }, setWeapon, scene, camera, renderer, cam(p?: number[], t?: number[]) { camOverride = p && t ? { p: new THREE.Vector3(...p), t: new THREE.Vector3(...t) } : null; } };
   const room: Room = {
-    start() { if (!ready) return; running = true; reset(); canvas.requestPointerLock?.(); },
+    start() { if (!ready) return; sfx.unlock(); running = true; reset(); canvas.requestPointerLock?.(); },
+    setMuted(m) { sfx.setMuted(m); },
     restart() { running = true; reset(); canvas.requestPointerLock?.(); },
     key(k, down) {
       if (down) {
         if (k === 'j' || k === 'attack') strike();
         else if (k === 'k' || k === 'counter') counter();
         else if (k === 'l' || k === ' ' || k === 'dodge') dodge();
+        else if (k === 'q' || k === 'weapon') { if (!jMove && !closing) setWeapon(wi + 1); }
+        else if (/^[1-9]$/.test(k) && +k <= WEAPONS.length) { if (!jMove && !closing) setWeapon(+k - 1); }
         keys.add(k);
       } else keys.delete(k);
     },

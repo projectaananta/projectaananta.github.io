@@ -14,10 +14,18 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     <div class="play__stage" data-play>
       <canvas class="play__canvas" data-play-canvas aria-label="Simulation room"></canvas>
       <div class="play__hud" aria-hidden="true">
-        <div class="play__hp"><span>Sync</span><i><b data-hud-hp></b></i></div>
+        <div class="play__sync">
+          <img class="play__badge" src="/play/icons/jaspreet.webp" alt="" width="64" height="64" />
+          <div>
+            <div class="play__cells" data-hud-cells></div>
+            <div class="play__foe" data-hud-foe hidden><span>Guard</span><div class="play__cells play__cells--foe" data-hud-foe-cells></div></div>
+          </div>
+        </div>
         <p class="play__score">Wave <b data-hud-wave>0</b> · Kills <b data-hud-kills>0</b></p>
       </div>
       <button type="button" class="play__full" data-play-full aria-label="Full screen">⤢</button>
+      <button type="button" class="play__mute" data-play-mute aria-label="Sound on" aria-pressed="false">♪</button>
+      <div class="play__wheel" data-play-wheel hidden aria-hidden="true"></div>
       <div class="play__start" data-play-start>
         <p class="play__start-kicker">Simulation room</p>
         <p class="play__start-title">Two Blades</p>
@@ -52,13 +60,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         <div><dt>Strike</dt><dd>Left click or J, again to chain</dd></div>
         <div><dt>Counter</dt><dd>Right click or K on a red glint</dd></div>
         <div><dt>Dodge</dt><dd>Space or L</dd></div>
+        <div><dt>Weapons</dt><dd>Q or 1 to 5, L1 and R1 on a controller</dd></div>
         <div><dt>Controller</dt><dd>Square strike, Triangle counter, Cross dodge, R2 run</dd></div>
       </dl>
       <div class="play__cards">
         <article class="play__card play__card--j">
-          <p class="play__card-k">Talwar</p>
+          <p class="play__card-k">Talwar, Tegha, Nagni barsha, Gada, Katar</p>
           <h2>Jaspreet</h2>
-          <p>Three-cut chains that roll into a finishing kill. Read the red glint and counter for a one-move kill.</p>
+          <p>Five weapons, each with its own moves from Unity and Syndicate. Chain strikes into a finishing kill, read the red glint and counter for a one-move kill.</p>
         </article>
         <article class="play__card play__card--i">
           <p class="play__card-k">Royal Guard</p>
@@ -79,11 +88,29 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   .play__stage { position: relative; border: 1px solid color-mix(in srgb, var(--hi) 18%, transparent); background: #eef3f3; overflow: hidden; }
   .play__stage:fullscreen { border: 0; display: flex; flex-direction: column; justify-content: center; }
   .play__stage:fullscreen .play__canvas { aspect-ratio: auto; height: 100%; }
-  .play__hud { position: absolute; top: 0.9rem; left: 1rem; right: 3.4rem; display: flex; justify-content: space-between; align-items: center; pointer-events: none; color: #0e3b38; font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; opacity: 0; transition: opacity 0.4s; }
+  .play__hud { position: absolute; top: 0.9rem; left: 1rem; right: 6.2rem; display: flex; justify-content: space-between; align-items: center; pointer-events: none; color: #0e3b38; font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; opacity: 0; transition: opacity 0.4s; }
   .play__stage.is-live .play__hud { opacity: 1; }
-  .play__hp { display: flex; align-items: center; gap: 0.6rem; }
-  .play__hp i { display: block; width: min(16rem, 40vw); height: 0.4rem; background: rgb(14 59 56 / 0.15); }
-  .play__hp b { display: block; height: 100%; background: #2bb3a3; transform-origin: left; transition: transform 0.25s; }
+  .play__sync { display: flex; align-items: center; gap: 0.55rem; }
+  .play__badge { width: 3.8rem; height: 3.8rem; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.5)); }
+  .play__cells { display: flex; gap: 0; padding-bottom: 0.62rem; }
+  .play__cells :global(i) { width: 1rem; height: 1rem; margin-right: -0.06rem; transform: rotate(45deg); border: 2.5px solid #c9ccce; background: #fbfbfb; box-shadow: 0 0 5px rgb(255 255 255 / 0.4), inset 0 0 2px rgb(0 0 0 / 0.15); transition: background 0.2s, opacity 0.2s; }
+  .play__cells :global(i:nth-child(even)) { transform: translateY(0.62rem) rotate(45deg); }
+  .play__cells :global(i.is-out) { background: transparent; opacity: 0.45; box-shadow: none; }
+  .play__cells :global(i.is-hit) { animation: play-cell 0.4s; }
+  @keyframes play-cell { 0% { background: #c0392b; border-color: #c0392b; } 100% { background: transparent; } }
+  .play__foe { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.35rem; color: #f2f4f5; font-size: 0.62rem; text-shadow: 0 1px 2px #000; }
+  .play__foe[hidden] { display: none; }
+  .play__cells--foe { padding-bottom: 0; }
+  .play__cells--foe :global(i), .play__cells--foe :global(i:nth-child(even)) { transform: rotate(45deg) scale(0.8); margin-right: 0.12rem; width: 0.6rem; height: 0.6rem; border-width: 1.5px; border-color: #7fe3d6; background: #7fe3d6; }
+  .play__hud { color: #f2f4f5; text-shadow: 0 1px 2px rgb(0 0 0 / 0.6); }
+  .play__mute { position: absolute; top: 0.55rem; right: 3.2rem; width: 2.2rem; height: 2.2rem; border: 1px solid rgb(14 59 56 / 0.25); background: rgb(255 255 255 / 0.6); color: #0e3b38; font-size: 1rem; }
+  .play__mute[aria-pressed="true"] { text-decoration: line-through; opacity: 0.6; }
+  .play__wheel { position: absolute; left: 50%; top: 50%; width: min(26rem, 70vw); aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; }
+  .play__wheel[hidden] { display: none; }
+  .play__wheel :global(.play__wheel-img) { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 4px 18px rgb(0 0 0 / 0.5)); }
+  .play__wheel :global(.play__wheel-sel) { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 50% 49.85%; transition: transform 0.16s ease-out; overflow: visible; }
+  .play__wheel :global(.play__wheel-sel path) { fill: rgb(255 255 255 / 0.16); stroke: #c0392b; stroke-width: 6; filter: drop-shadow(0 0 6px rgb(192 57 43 / 0.9)); }
+  .play__wheel :global(.play__wheel-name) { position: absolute; left: 50%; top: 49.85%; transform: translate(-50%, -50%); width: 26%; text-align: center; color: #f2f4f5; font-size: 0.66rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; text-shadow: 0 1px 2px #000; }
   .play__score { margin: 0; } .play__score b { color: #c0392b; font-weight: 600; }
   .play__full { position: absolute; top: 0.55rem; right: 0.6rem; width: 2.2rem; height: 2.2rem; border: 1px solid rgb(14 59 56 / 0.25); background: rgb(255 255 255 / 0.6); color: #0e3b38; font-size: 1rem; }
   .play__load { width: min(18rem, 60vw); height: 2px; background: rgb(14 59 56 / 0.15); }

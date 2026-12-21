@@ -12,7 +12,20 @@ onPage('play', {
     const go = main.querySelector<HTMLButtonElement>('[data-play-go]');
     const bar = main.querySelector<HTMLElement>('[data-play-bar]');
     const label = main.querySelector<HTMLElement>('[data-play-label]');
-    const hudHp = main.querySelector<HTMLElement>('[data-hud-hp]');
+    const cells = main.querySelector<HTMLElement>('[data-hud-cells]');
+    const foe = main.querySelector<HTMLElement>('[data-hud-foe]');
+    const foeCells = main.querySelector<HTMLElement>('[data-hud-foe-cells]');
+    const wheel = main.querySelector<HTMLElement>('[data-play-wheel]');
+    const mute = main.querySelector<HTMLButtonElement>('[data-play-mute]');
+    let lastHp = -1;
+    const setCells = (el: HTMLElement, n: number, max: number, flash: boolean) => {
+      if (el.children.length !== max) el.innerHTML = '<i></i>'.repeat(max);
+      [...el.children].forEach((c, i) => {
+        const out = i >= n;
+        if (flash && out && !c.classList.contains('is-out')) { c.classList.remove('is-hit'); void (c as HTMLElement).offsetWidth; c.classList.add('is-hit'); }
+        c.classList.toggle('is-out', out);
+      });
+    };
     const hudKills = main.querySelector<HTMLElement>('[data-hud-kills]');
     const hudWave = main.querySelector<HTMLElement>('[data-hud-wave]');
     const desync = main.querySelector<HTMLElement>('[data-play-desync]');
@@ -35,9 +48,26 @@ onPage('play', {
         onProgress(f, text) { if (bar) bar.style.transform = `scaleX(${f})`; if (label) label.textContent = `${text} ${Math.round(f * 100)}%`; },
         onReady() { go.disabled = false; if (label) label.textContent = 'Synchronized'; },
         onHud(hp, max, kills, wave) {
-          if (hudHp) hudHp.style.transform = `scaleX(${Math.max(0, hp) / max})`;
+          if (cells) setCells(cells, Math.max(0, hp), max, hp < lastHp);
+          lastHp = hp;
           if (hudKills) hudKills.textContent = String(kills);
           if (hudWave) hudWave.textContent = String(wave);
+        },
+        onTarget(hp, max) {
+          if (!foe || !foeCells) return;
+          foe.hidden = hp < 0;
+          if (hp >= 0) setCells(foeCells, hp, max, false);
+        },
+        onWeapon(labels, index, open) {
+          if (!wheel) return;
+          if (!wheel.firstElementChild) {
+            wheel.innerHTML = `<img class="play__wheel-img" src="/play/icons/wheel.webp" alt=""><svg viewBox="0 0 640 640" class="play__wheel-sel"><path d="M264.4 238.3 L151.4 74.5 A297 297 0 0 1 488.6 74.5 L375.6 238.3 A98 98 0 0 0 264.4 238.3 Z"/></svg><b class="play__wheel-name"></b>`;
+          }
+          const sel = wheel.querySelector<SVGElement>('.play__wheel-sel');
+          if (sel) sel.style.transform = `rotate(${index * (360 / labels.length)}deg)`;
+          const nm = wheel.querySelector<HTMLElement>('.play__wheel-name');
+          if (nm) nm.textContent = labels[index] ?? '';
+          wheel.hidden = !open;
         },
         onDesync() { if (document.pointerLockElement) document.exitPointerLock(); if (desync) desync.hidden = false; },
         onPadStart() { if (!start.hidden && !go.disabled) go.click(); else if (desync && !desync.hidden) again?.click(); },
@@ -47,6 +77,11 @@ onPage('play', {
 
     go.addEventListener('click', () => { if (!room) return; start.hidden = true; stage.classList.add('is-live'); room.start(); }, sig);
     again?.addEventListener('click', () => { if (desync) desync.hidden = true; room?.restart(); }, sig);
+    mute?.addEventListener('click', () => {
+      const m = mute.getAttribute('aria-pressed') !== 'true';
+      mute.setAttribute('aria-pressed', String(m)); mute.setAttribute('aria-label', m ? 'Sound off' : 'Sound on');
+      room?.setMuted(m);
+    }, sig);
     full?.addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen(); else stage.requestFullscreen?.(); }, sig);
 
     // touch controls feed the same keys as the keyboard
