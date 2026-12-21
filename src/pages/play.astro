@@ -1,24 +1,33 @@
 ---
-/** A playable fight in the browser: Jaspreet and Ishpreet against a squad. Run by src/scripts/pages/play.ts. */
+/** Two Blades: a simulation room in live 3D. Jaspreet against the Royal Guard. Run by src/scripts/pages/play.ts. */
 import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 
-<BaseLayout page="play" ground="night" title="Play" description="A playable combat sequence: Jaspreet and Ishpreet against a squad, in the browser.">
+<BaseLayout page="play" ground="night" title="Play" description="Two Blades: a simulation room in live 3D. Jaspreet against the Royal Guard, with the game's own animations.">
   <section class="play wrap">
     <header class="play__head">
       <p class="play__crumb">Archive <span>/</span> Play</p>
       <h1 class="play__title">Two Blades</h1>
-      <p class="play__lede">A combat sequence built for the browser. Fight the squad as Jaspreet or Ishpreet, and swap between them mid-fight.</p>
+      <p class="play__lede">A simulation room in live 3D. Jaspreet against the Royal Guard, every move played from the game's own animations.</p>
     </header>
 
     <div class="play__stage" data-play>
-      <canvas class="play__canvas" data-play-canvas width="1280" height="720" aria-label="Combat game"></canvas>
-      <canvas class="play__canvas play__canvas--3d" data-play-3d width="1280" height="720" aria-hidden="true"></canvas>
+      <canvas class="play__canvas" data-play-canvas aria-label="Simulation room"></canvas>
+      <div class="play__hud" aria-hidden="true">
+        <div class="play__hp"><span>Sync</span><i><b data-hud-hp></b></i></div>
+        <p class="play__score">Wave <b data-hud-wave>0</b> · Kills <b data-hud-kills>0</b></p>
+      </div>
+      <button type="button" class="play__full" data-play-full aria-label="Full screen">⤢</button>
       <div class="play__start" data-play-start>
-        <p class="play__start-kicker">Combat sequence</p>
+        <p class="play__start-kicker">Simulation room</p>
         <p class="play__start-title">Two Blades</p>
-        <button type="button" class="play__go" data-play-go>Start</button>
-        <p class="play__start-hint">Best with a keyboard. Touch controls on phones.</p>
+        <div class="play__load"><i data-play-bar></i></div>
+        <p class="play__start-hint" data-play-label>Synchronizing 0%</p>
+        <button type="button" class="play__go" data-play-go>Enter</button>
+      </div>
+      <div class="play__desync" data-play-desync hidden>
+        <p class="play__start-title">Desynchronized</p>
+        <button type="button" class="play__go" data-play-again>Resynchronize</button>
       </div>
       <div class="play__touch" data-play-touch aria-hidden="true">
         <div class="play__pad">
@@ -28,34 +37,30 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           <button type="button" data-k="down">▼</button>
         </div>
         <div class="play__acts">
+          <button type="button" data-k="shift">Run</button>
           <button type="button" data-k="attack">Strike</button>
           <button type="button" data-k="counter">Counter</button>
-          <button type="button" data-k="dodge">Dodge</button>
-          <button type="button" data-k="special">Special</button>
-          <button type="button" data-k="swap">Swap</button>
         </div>
       </div>
     </div>
 
     <div class="play__help">
       <dl class="play__keys">
-        <div><dt>Move</dt><dd>WASD or arrows</dd></div>
-        <div><dt>Strike</dt><dd>J, press again to chain</dd></div>
-        <div><dt>Counter</dt><dd>K when a red glint shows</dd></div>
-        <div><dt>Dodge</dt><dd>L or Shift</dd></div>
-        <div><dt>Special</dt><dd>I, when the meter is full</dd></div>
-        <div><dt>Swap</dt><dd>Q or Tab</dd></div>
+        <div><dt>Move</dt><dd>WASD, Shift to run</dd></div>
+        <div><dt>Camera</dt><dd>Mouse (click the room to lock it)</dd></div>
+        <div><dt>Strike</dt><dd>Left click or J, again to chain</dd></div>
+        <div><dt>Counter</dt><dd>Right click or K on a red glint</dd></div>
       </dl>
       <div class="play__cards">
         <article class="play__card play__card--j">
-          <p class="play__card-k">Heavy · Talwar</p>
+          <p class="play__card-k">Talwar</p>
           <h2>Jaspreet</h2>
-          <p>Slow, wide cuts that hit everyone in front of him. Two-hit kills. His special throws the chakra from his dumala, cutting through the whole line.</p>
+          <p>Three-cut chains that roll into a finishing kill. Read the red glint and counter for a one-move kill.</p>
         </article>
         <article class="play__card play__card--i">
-          <p class="play__card-k">Swift · Katar and teer</p>
-          <h2>Ishpreet</h2>
-          <p>Fast three-strike katar chains and a long dodge. Her special looses a volley of teer across the field.</p>
+          <p class="play__card-k">Royal Guard</p>
+          <h2>The squad</h2>
+          <p>They circle in waves and take turns to strike. Each wave brings one more.</p>
         </article>
       </div>
     </div>
@@ -68,15 +73,28 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   .play__crumb span { color: var(--color-muted); }
   .play__title { margin: 0.3rem 0 0; font-family: var(--font-display); font-stretch: 125%; font-size: clamp(2rem, 1.2rem + 3vw, 3.6rem); text-transform: uppercase; letter-spacing: 0.04em; }
   .play__lede { max-width: 60ch; color: var(--soft); margin: 0.6rem 0 1.2rem; }
-  .play__stage { position: relative; border: 1px solid color-mix(in srgb, var(--hi) 18%, transparent); background: #050d0e; }
-  .play__canvas--3d { position: absolute; inset: 0; pointer-events: none; user-select: none; }
-  .play__canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; touch-action: none; }
-  .play__start { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 0.6rem; background: rgb(2 10 11 / 0.82); text-align: center; color: #e9fffb; }
+  .play__stage { position: relative; border: 1px solid color-mix(in srgb, var(--hi) 18%, transparent); background: #eef3f3; overflow: hidden; }
+  .play__stage:fullscreen { border: 0; display: flex; flex-direction: column; justify-content: center; }
+  .play__stage:fullscreen .play__canvas { aspect-ratio: auto; height: 100%; }
+  .play__hud { position: absolute; top: 0.9rem; left: 1rem; right: 3.4rem; display: flex; justify-content: space-between; align-items: center; pointer-events: none; color: #0e3b38; font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; opacity: 0; transition: opacity 0.4s; }
+  .play__stage.is-live .play__hud { opacity: 1; }
+  .play__hp { display: flex; align-items: center; gap: 0.6rem; }
+  .play__hp i { display: block; width: min(16rem, 40vw); height: 0.4rem; background: rgb(14 59 56 / 0.15); }
+  .play__hp b { display: block; height: 100%; background: #2bb3a3; transform-origin: left; transition: transform 0.25s; }
+  .play__score { margin: 0; } .play__score b { color: #c0392b; font-weight: 600; }
+  .play__full { position: absolute; top: 0.55rem; right: 0.6rem; width: 2.2rem; height: 2.2rem; border: 1px solid rgb(14 59 56 / 0.25); background: rgb(255 255 255 / 0.6); color: #0e3b38; font-size: 1rem; }
+  .play__load { width: min(18rem, 60vw); height: 2px; background: rgb(14 59 56 / 0.15); }
+  .play__load i { display: block; height: 100%; background: #2bb3a3; transform: scaleX(0); transform-origin: left; transition: transform 0.2s; }
+  .play__desync { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1rem; background: rgb(238 243 243 / 0.86); color: #0e3b38; }
+  .play__desync[hidden] { display: none; }
+  .play__go:disabled { opacity: 0.4; }
+    .play__canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; touch-action: none; }
+  .play__start { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 0.7rem; background: rgb(238 243 243 / 0.55); text-align: center; color: #0e3b38; }
   .play__start[hidden] { display: none; }
-  .play__start-kicker { margin: 0; font-size: 0.7rem; letter-spacing: 0.22em; text-transform: uppercase; color: #8fd3cb; }
+  .play__start-kicker { margin: 0; font-size: 0.7rem; letter-spacing: 0.22em; text-transform: uppercase; color: #1f8a7e; }
   .play__start-title { margin: 0; font-family: var(--font-display); font-stretch: 125%; font-size: clamp(1.8rem, 1rem + 3vw, 3.4rem); text-transform: uppercase; }
-  .play__start-hint { margin: 0; font-size: 0.75rem; color: #9fb7b3; }
-  .play__go { padding: 0.7rem 1.6rem; border: 1px solid #c0392b; background: rgb(192 57 43 / 0.25); color: #e9fffb; font: inherit; letter-spacing: 0.2em; text-transform: uppercase; }
+  .play__start-hint { margin: 0; font-size: 0.75rem; letter-spacing: 0.14em; text-transform: uppercase; color: #3f6663; }
+  .play__go { padding: 0.7rem 1.6rem; border: 1px solid #c0392b; background: rgb(192 57 43 / 0.25); color: #0e3b38; font: inherit; letter-spacing: 0.2em; text-transform: uppercase; }
   .play__go:hover, .play__go:focus-visible { background: rgb(192 57 43 / 0.5); }
   .play__touch { display: none; }
   @media (pointer: coarse) {
@@ -97,7 +115,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   @media (min-width: 40rem) { .play__cards { grid-template-columns: 1fr 1fr; } }
   .play__card { padding: 1rem 1.2rem; border: 1px solid color-mix(in srgb, var(--hi) 16%, transparent); border-left: 3px solid; }
   .play__card--j { border-left-color: #3d6fd6; }
-  .play__card--i { border-left-color: #d9a52b; }
+  .play__card--i { border-left-color: #c0392b; }
   .play__card h2 { margin: 0.2rem 0 0.4rem; font-family: var(--font-display); font-stretch: 125%; text-transform: uppercase; letter-spacing: 0.06em; font-size: 1.3rem; }
   .play__card p { margin: 0; color: var(--soft); line-height: 1.45; }
   .play__card .play__card-k { font-size: 0.66rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--teal); }
