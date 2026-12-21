@@ -61,6 +61,39 @@ const UP = new THREE.Vector3(0, 1, 0);
 const look = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 const angDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
+
+/**
+ * The game meshes use up to 8 bone weights per vertex; three.js skins with 4. The glTF carries
+ * the second set as JOINTS_1/WEIGHTS_1 (loaded as joints_1/weights_1), and this patch adds them
+ * to the standard skinning so coats and shoulders deform as they do in Blender.
+ */
+function eightWeights(mesh: THREE.SkinnedMesh) {
+  if (!mesh.geometry.getAttribute('joints_1')) return;
+  const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+  for (const m of mats as THREE.Material[]) {
+    if (m.userData.eight) continue;
+    m.userData.eight = true;
+    const prev = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      prev?.call(m, sh, r);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <skinning_pars_vertex>', '#include <skinning_pars_vertex>\n#ifdef USE_SKINNING\nattribute vec4 joints_1;\nattribute vec4 weights_1;\n#endif')
+        .replace('#include <skinbase_vertex>', `#include <skinbase_vertex>
+#ifdef USE_SKINNING
+  mat4 boneMatX1 = getBoneMatrix( joints_1.x ); mat4 boneMatY1 = getBoneMatrix( joints_1.y );
+  mat4 boneMatZ1 = getBoneMatrix( joints_1.z ); mat4 boneMatW1 = getBoneMatrix( joints_1.w );
+#endif`)
+        .replace('#include <skinnormal_vertex>', THREE.ShaderChunk.skinnormal_vertex.replace('skinMatrix += skinWeight.w * boneMatW;',
+          'skinMatrix += skinWeight.w * boneMatW; skinMatrix += weights_1.x * boneMatX1; skinMatrix += weights_1.y * boneMatY1; skinMatrix += weights_1.z * boneMatZ1; skinMatrix += weights_1.w * boneMatW1;'))
+        .replace('#include <skinning_vertex>', THREE.ShaderChunk.skinning_vertex.replace('skinned += boneMatW * skinVertex * skinWeight.w;',
+          'skinned += boneMatW * skinVertex * skinWeight.w; skinned += boneMatX1 * skinVertex * weights_1.x; skinned += boneMatY1 * skinVertex * weights_1.y; skinned += boneMatZ1 * skinVertex * weights_1.z; skinned += boneMatW1 * skinVertex * weights_1.w;'));
+    };
+    const key = m.customProgramCacheKey.bind(m);
+    m.customProgramCacheKey = () => key() + '|w8';
+    m.needsUpdate = true;
+  }
+}
+
 /** One animated character: group = logical position/facing; inner carries a decaying visual offset. */
 class Actor {
   group = new THREE.Group();
@@ -82,10 +115,12 @@ class Actor {
     model.traverse((o: any) => {
       if (o.isMesh) {
         o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+        if (o.isSkinnedMesh) eightWeights(o);
         // fur, beard and lash cards: cut the alpha instead of blending it, or their white
         // transparent pixels show as a halo against the room
         const m = o.material;
         if (m.transparent) { m.transparent = false; m.alphaTest = 0.45; m.depthWrite = true; m.userData.cut = true; }
+        if (m.name === 'F_fur') { m.normalMap = null; m.roughness = 1; m.needsUpdate = true; } // bearskin: no glossy speckle
       }
     });
     this.hips = model.getObjectByName(HIPS)!;
@@ -222,6 +257,7 @@ export interface RoomUI {
   onHud(hp: number, max: number, kills: number, wave: number): void;
   onDesync(): void;
   onError(e: unknown): void;
+  onPadStart?(): void;
   /** test harness hook */
   renderer?: THREE.WebGLRenderer;
 }
@@ -234,17 +270,17 @@ export function createRoom(ui: RoomUI): Room {
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  renderer.toneMappingExposure = 0.95;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   // ---------- the room: the Animus loading space ----------
   // Overcast grey sky over a field of white glass slabs with glowing seams, raised blocks
   // rolling out to the horizon, everything sinking into white haze. Bloom makes the seams glow.
-  const HAZE = 0xe8ecef;
+  const HAZE = 0xc9ced2;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(HAZE);
-  scene.fog = new THREE.FogExp2(HAZE, 0.034);
+  scene.fog = new THREE.FogExp2(HAZE, 0.024);
   const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.05, 400);
   const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -261,19 +297,19 @@ export function createRoom(ui: RoomUI): Room {
         float y = vP.y;
         vec2 uv = vP.xz / max(0.12, y + 0.18) * 1.3 + vec2(t*0.004, t*0.002);
         float c = fbm(uv); float c2 = fbm(uv*2.3 + 7.);
-        vec3 haze = vec3(0.91, 0.925, 0.94);
-        vec3 cloudLo = vec3(0.42, 0.44, 0.47), cloudHi = vec3(0.78, 0.8, 0.82);
+        vec3 haze = vec3(0.80, 0.82, 0.84);
+        vec3 cloudLo = vec3(0.17, 0.18, 0.2), cloudHi = vec3(0.52, 0.54, 0.57);
         vec3 col = mix(cloudLo, cloudHi, smoothstep(0.35, 0.75, c*0.7 + c2*0.4));
-        col = mix(col, vec3(0.3,0.31,0.34), smoothstep(0.55, 0.9, c) * 0.5);
-        float band = smoothstep(0.32, 0.02, y);
+        col = mix(col, vec3(0.1,0.11,0.12), smoothstep(0.55, 0.9, c) * 0.6);
+        float band = smoothstep(0.22, 0.0, y);
         col = mix(col, haze, band);
         gl_FragColor = vec4(col, 1.0);
       }`,
   }));
   scene.add(sky);
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xd9dee2, 1.9));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.7);
+  scene.add(new THREE.HemisphereLight(0xf2f4f6, 0x8a9096, 1.35));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.9);
   sun.position.set(6, 14, 8); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 });
@@ -284,27 +320,27 @@ export function createRoom(ui: RoomUI): Room {
   const TILE = 2.6;
   const slabTex = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')!;
-    const g = x.createRadialGradient(128, 128, 20, 128, 128, 190); g.addColorStop(0, '#d9dee2'); g.addColorStop(1, '#eef1f3');
+    const g = x.createRadialGradient(128, 128, 20, 128, 128, 190); g.addColorStop(0, '#7d8388'); g.addColorStop(1, '#9aa0a5');
     x.fillStyle = g; x.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 6; i++) { x.strokeStyle = `rgba(255,255,255,${0.95 - i * 0.15})`; x.lineWidth = 2; x.strokeRect(1 + i * 2, 1 + i * 2, 254 - i * 4, 254 - i * 4); }
+    for (let i = 0; i < 3; i++) { x.strokeStyle = `rgba(235,240,243,${0.9 - i * 0.3})`; x.lineWidth = 2; x.strokeRect(1 + i * 2, 1 + i * 2, 254 - i * 4, 254 - i * 4); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
   })();
   const glowTex = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d')!;
     x.fillStyle = '#000'; x.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 5; i++) { x.strokeStyle = `rgba(255,255,255,${1 - i * 0.2})`; x.lineWidth = 2; x.strokeRect(1 + i * 2, 1 + i * 2, 254 - i * 4, 254 - i * 4); }
+    for (let i = 0; i < 3; i++) { x.strokeStyle = `rgba(255,255,255,${1 - i * 0.35})`; x.lineWidth = 2; x.strokeRect(1 + i * 2, 1 + i * 2, 254 - i * 4, 254 - i * 4); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   })();
   const floorTex = slabTex.clone(); floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(400 / TILE, 400 / TILE); floorTex.needsUpdate = true;
   const floorGlow = glowTex.clone(); floorGlow.wrapS = floorGlow.wrapT = THREE.RepeatWrapping; floorGlow.repeat.copy(floorTex.repeat); floorGlow.needsUpdate = true;
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({
-    map: floorTex, emissiveMap: floorGlow, emissive: 0xffffff, emissiveIntensity: 1.1, roughness: 0.35, metalness: 0,
+    map: floorTex, emissiveMap: floorGlow, emissive: 0xffffff, emissiveIntensity: 0.75, roughness: 0.45, metalness: 0,
   }));
   floor.rotation.x = -Math.PI / 2; floor.position.set(TILE / 2, 0, TILE / 2); floor.receiveShadow = true; scene.add(floor);
 
   // raised blocks on the same grid, low near the play space, taller toward the horizon
   const ARENA = 13;
-  const blockMat = new THREE.MeshStandardMaterial({ map: slabTex, emissiveMap: glowTex, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.3, transparent: true, opacity: 0.82 });
+  const blockMat = new THREE.MeshStandardMaterial({ map: slabTex, emissiveMap: glowTex, emissive: 0xffffff, emissiveIntensity: 0.6, roughness: 0.4, transparent: true, opacity: 0.92 });
   const cells: THREE.Matrix4[] = [];
   const dummy = new THREE.Object3D();
   for (let i = -36; i <= 36; i++) for (let j = -36; j <= 36; j++) {
@@ -325,7 +361,7 @@ export function createRoom(ui: RoomUI): Room {
   if (!ui.renderer) {
     composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
-    composer.addPass(new UnrealBloomPass(new THREE.Vector2(1280, 720), 0.55, 0.6, 0.82));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(1280, 720), 0.32, 0.4, 0.9));
     composer.addPass(new OutputPass());
   }
 
@@ -372,8 +408,10 @@ export function createRoom(ui: RoomUI): Room {
   let combo = 0, queued = false, jTarget: Soldier | null = null, jMove: MoveId | null = null, jHitDone = false, jMoveT = 0;
   let attackToken: Soldier | null = null, tokenCool = 1.5;
   let hitstop = 0, shake = 0;
+  let dodgeT = 0, dodgeCool = 0; const dodgeDir = new THREE.Vector3();
+  const pad = { x: 0, y: 0, cx: 0, cy: 0, run: false, prev: [] as boolean[] };
   const keys = new Set<string>();
-  let camYaw = 0, camPitch = 0.28, camDist = 3.6;
+  let camYaw = 0, camPitch = 0.16, camDist = 3.6;
   const camTarget = new THREE.Vector3(0, 1.2, 0), camPos = new THREE.Vector3(0, 2, 4);
 
   const resize = () => {
@@ -424,7 +462,7 @@ export function createRoom(ui: RoomUI): Room {
     glint.scale.setScalar(0.45); glint.visible = false; glint.renderOrder = 10;
     scene.add(a.group, glint);
     // fade in from the room's white
-    a.model.traverse((o: any) => { if (o.isMesh) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0; } });
+    a.model.traverse((o: any) => { if (o.isMesh) { const src = o.material; o.material = src.clone(); o.material.onBeforeCompile = src.onBeforeCompile; o.material.customProgramCacheKey = src.customProgramCacheKey; o.material.transparent = true; o.material.opacity = 0; } });
     soldiers.push({ a, st: 'enter', t: 0, hp: 2 + (Math.random() < 0.5 ? 1 : 0), hitDone: false, glint, fade: 0, slot: i });
   }
 
@@ -505,8 +543,20 @@ export function createRoom(ui: RoomUI): Room {
     hitstop = 0.06;
   }
 
+  function dodge() {
+    if (!jas || dead || dodgeT > 0 || dodgeCool > 0) return;
+    if (jMove === 'counter' || jMove === 'kill') return;
+    if (jTarget && jTarget.st === 'react' && jTarget.hp > 0) { jTarget.a.endMove(); jTarget.st = 'hold'; }
+    jTarget = null;
+    if (jas.busy) jas.endMove();
+    jMove = null; queued = false; combo = 0; hurtT = 0;
+    const d = inputDir();
+    if (d) dodgeDir.copy(d); else dodgeDir.set(Math.sin(jas.yaw), 0, Math.cos(jas.yaw)); // back-step: facing is -Z
+    dodgeT = 0.42; dodgeCool = 0.55;
+  }
+
   function hurtJaspreet(from: Soldier) {
-    if (!jas || dead) return;
+    if (!jas || dead || dodgeT > 0) return;
     hp -= 1; hud(); shake = 0.25; hitstop = 0.05;
     burst(jas.worldHips(new THREE.Vector3()).add(new THREE.Vector3(0, 0.45, 0)), 18);
     jMove = null; queued = false; combo = 0;
@@ -524,13 +574,17 @@ export function createRoom(ui: RoomUI): Room {
   }
   let hurtT = 0;
 
+  let padMag = 1;
   function inputDir(): THREE.Vector3 | null {
+    padMag = 1;
     const f = (keys.has('w') || keys.has('arrowup') || keys.has('up') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') || keys.has('down') ? 1 : 0);
     const r = (keys.has('d') || keys.has('arrowright') || keys.has('right') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') || keys.has('left') ? 1 : 0);
-    if (!f && !r) return null;
+    const pf = f || -pad.y, pr = r || pad.x;
+    if (Math.hypot(pf, pr) < 0.2) return null;
     const fw = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw));
     const rt = new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw));
-    return fw.multiplyScalar(f).add(rt.multiplyScalar(r)).normalize();
+    const v = fw.multiplyScalar(pf).add(rt.multiplyScalar(pr));
+    padMag = Math.min(1, v.length()); return v.normalize();
   }
 
   function updateJaspreet(dt: number) {
@@ -560,13 +614,22 @@ export function createRoom(ui: RoomUI): Room {
       }
       return;
     }
+    dodgeCool -= dt;
+    if (dodgeT > 0) {
+      const k = dodgeT / 0.42; dodgeT -= dt;
+      jas.group.position.addScaledVector(dodgeDir, 9.5 * k * dt);
+      clampArena(jas.group.position);
+      jas.yaw += angDiff(look(dodgeDir.x, dodgeDir.z), jas.yaw) * (1 - Math.exp(-dt * 30));
+      jas.setGait(2); jas.loco[2].timeScale = 1.7;
+      return;
+    }
     if (dead || hurtT > 0) return;
     const dir = inputDir();
-    const run = keys.has('shift');
+    const run = keys.has('shift') || pad.run;
     if (dir) {
       const want = look(dir.x, dir.z);
       jas.yaw += angDiff(want, jas.yaw) * (1 - Math.exp(-dt * 12));
-      const sp = run ? 4.6 : 1.7;
+      const sp = (run ? 4.6 : 1.7) * (run ? 1 : Math.max(0.4, padMag));
       jas.group.position.addScaledVector(dir, sp * dt);
       clampArena(jas.group.position);
       jas.setGait(run ? 2 : 1);
@@ -698,6 +761,7 @@ export function createRoom(ui: RoomUI): Room {
     raf = requestAnimationFrame(frame);
     let dt = Math.min(clock.getDelta(), 1 / 20);
     time += dt;
+    pollPad(dt);
     if (running && ready) {
       if (hitstop > 0) { hitstop -= dt; dt *= 0.06; }
       updateJaspreet(dt);
@@ -720,16 +784,38 @@ export function createRoom(ui: RoomUI): Room {
     updateCamera(Math.max(dt, 1 / 240));
     render();
   }
+  // ---------- controller (standard gamepad mapping) ----------
+  // left stick move, right stick camera, Square/X strike, Triangle/Y counter,
+  // Cross/A or Circle/B dodge, R2/RT or L3 run, Options/Start to enter or resynchronize
+  function pollPad(dt: number) {
+    const gp = Array.from(navigator.getGamepads?.() ?? []).find((g) => g && g.connected);
+    if (!gp) { pad.x = pad.y = 0; pad.run = false; return; }
+    const dz = (v: number) => (Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82);
+    pad.x = dz(gp.axes[0] ?? 0); pad.y = dz(gp.axes[1] ?? 0);
+    const cx = dz(gp.axes[2] ?? 0), cy = dz(gp.axes[3] ?? 0);
+    camYaw -= cx * dt * 2.6; camPitch = Math.min(1.0, Math.max(-0.15, camPitch + cy * dt * 1.6));
+    const b = gp.buttons.map((x) => x.pressed);
+    const hit = (i: number) => b[i] && !pad.prev[i];
+    pad.run = !!(b[7] || b[10]);
+    if (running) {
+      if (hit(2)) strike();
+      if (hit(3)) counter();
+      if (hit(0) || hit(1)) dodge();
+    }
+    if (hit(9)) ui.onPadStart?.();
+    pad.prev = b;
+  }
+
   function render() { if (composer) composer.render(); else renderer.render(scene, camera); }
   raf = requestAnimationFrame(frame);
 
   // ---------- input ----------
   const ctrl = new AbortController(); const sig = { signal: ctrl.signal };
-  const keyMap: Record<string, string> = { ' ': 'j' };
+  const keyMap: Record<string, string> = {};
   window.addEventListener('keydown', (e) => {
     if (!running) return;
     const k = keyMap[e.key] ?? e.key.toLowerCase();
-    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'j', 'k', 'shift'].includes(k) || e.key === ' ') e.preventDefault();
+    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'j', 'k', 'l', 'shift'].includes(k) || e.key === ' ') e.preventDefault();
     if (e.repeat) return;
     room.key(k, true);
   }, sig);
@@ -758,9 +844,9 @@ export function createRoom(ui: RoomUI): Room {
   function reset() {
     for (const s of soldiers) scene.remove(s.a.group, s.glint);
     soldiers.length = 0;
-    hp = MAXHP; kills = 0; wave = 0; dead = false; combo = 0; queued = false; jMove = null; jTarget = null; attackToken = null; tokenCool = 1.5; hurtT = 0;
+    hp = MAXHP; kills = 0; wave = 0; dead = false; dodgeT = 0; dodgeCool = 0; combo = 0; queued = false; jMove = null; jTarget = null; attackToken = null; tokenCool = 1.5; hurtT = 0;
     if (jas) { if (jas.busy) jas.endMove(); jas.group.position.set(0, 0, 0); jas.yaw = 0; jas.offset.set(0, 0, 0); }
-    camYaw = 0; camPitch = 0.28;
+    camYaw = 0; camPitch = 0.16;
     hud();
     nextWave();
   }
@@ -773,6 +859,7 @@ export function createRoom(ui: RoomUI): Room {
       if (down) {
         if (k === 'j' || k === 'attack') strike();
         else if (k === 'k' || k === 'counter') counter();
+        else if (k === 'l' || k === ' ' || k === 'dodge') dodge();
         keys.add(k);
       } else keys.delete(k);
     },

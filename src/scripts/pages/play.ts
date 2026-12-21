@@ -40,6 +40,7 @@ onPage('play', {
           if (hudWave) hudWave.textContent = String(wave);
         },
         onDesync() { if (document.pointerLockElement) document.exitPointerLock(); if (desync) desync.hidden = false; },
+        onPadStart() { if (!start.hidden && !go.disabled) go.click(); else if (desync && !desync.hidden) again?.click(); },
         onError(e) { console.warn('Two Blades', e); fail('The room failed to load. Refresh to try again.'); },
       });
     }).catch((e) => { console.warn(e); fail('The room failed to load. Refresh to try again.'); });
