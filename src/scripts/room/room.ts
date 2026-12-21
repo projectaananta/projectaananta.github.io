@@ -480,7 +480,7 @@ class Actor {
 }
 
 type SState = 'enter' | 'approach' | 'hold' | 'held' | 'tell' | 'attack' | 'react' | 'dead';
-interface Soldier { a: Actor; st: SState; t: number; hp: number; hitDone: boolean; glint: THREE.Sprite; fade: number; slot: number; feintT: number; lunge: number; orbit: number; orbitT: number; wait: number; atk: { clip: string; hit: number }; stun: number; swingSnd?: boolean; heat: number; defT: number; dodgeT: number; dodgeX: number; dodgeZ: number; role: 'sabre' | 'rifle'; rState?: 'move' | 'aim' | 'reload'; rT: number; rifle?: THREE.Object3D; sabre?: THREE.Object3D; muzzle?: THREE.Object3D; flash?: THREE.Sprite }
+interface Soldier { a: Actor; st: SState; t: number; hp: number; hitDone: boolean; glint: THREE.Sprite; fade: number; slot: number; feintT: number; lunge: number; orbit: number; orbitT: number; wait: number; atk: { clip: string; hit: number }; stun: number; swingSnd?: boolean; heat: number; defT: number; dodgeT: number; dodgeX: number; dodgeZ: number; role: 'sabre' | 'rifle'; rState?: 'move' | 'aim' | 'reload'; rT: number; rifle?: THREE.Object3D; sabre?: THREE.Object3D; muzzle?: THREE.Object3D; flash?: THREE.Sprite; aimGun?: THREE.Object3D }
 
 export interface RoomUI {
   stage: HTMLElement;
@@ -858,14 +858,16 @@ export function createRoom(ui: RoomUI): Room {
     // from wave 2 one guard (two from wave 4) hangs back with a musket
     const riflemen = soldiers.filter((x) => x.role === 'rifle' && x.st !== 'dead').length;
     const role: 'sabre' | 'rifle' = wave >= 2 && riflemen < Math.min(2, Math.floor(wave / 2)) && i === n - 1 - riflemen ? 'rifle' : 'sabre';
-    let sab: THREE.Object3D | undefined, rifle: THREE.Object3D | undefined, muzzle: THREE.Object3D | undefined, flash: THREE.Sprite | undefined;
+    let sab: THREE.Object3D | undefined, rifle: THREE.Object3D | undefined, muzzle: THREE.Object3D | undefined, flash: THREE.Sprite | undefined, aimGun: THREE.Object3D | undefined;
     const hand = model.getObjectByName(RHAND);
     if (talwar && hand) { sab = talwar.clone(); hand.add(sab); }
     if (role === 'rifle' && talwarSrc && hand) {
       rifle = sabreFrom(talwarSrc, 'rifle') ?? undefined;
       if (rifle) { hand.add(rifle); muzzle = rifle.getObjectByName('Muzzle') ?? undefined; if (sab) sab.visible = false; }
-      flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: glintTex, color: 0xff2a1a, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending }));
+      flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: glintTex, color: 0xff2a1a, transparent: true, depthTest: true, depthWrite: false, blending: THREE.AdditiveBlending }));
       flash.scale.setScalar(0.6); flash.visible = false; flash.renderOrder = 11; scene.add(flash);
+      // while aiming, a second musket rides his hand and points straight down the line at Jaspreet
+      aimGun = aimMusket(); aimGun.visible = false; scene.add(aimGun); muzzle = aimGun.getObjectByName('Muzzle') ?? muzzle;
     }
     const th = (i / n) * Math.PI * 2 + rnd(-0.3, 0.3);
     const r = ARENA - 1;
@@ -878,7 +880,7 @@ export function createRoom(ui: RoomUI): Room {
     scene.add(a.group, glint);
     // fade in from the room's white
     a.model.traverse((o: any) => { if (o.isMesh) { const src = o.material; o.material = src.clone(); o.material.onBeforeCompile = src.onBeforeCompile; o.material.customProgramCacheKey = src.customProgramCacheKey; o.material.transparent = true; o.material.opacity = 0; } });
-    soldiers.push({ a, st: 'enter', t: 0, hp: 2 + (Math.random() < 0.5 ? 1 : 0), hitDone: false, glint, fade: 0, slot: i, feintT: rnd(1.5, 4), lunge: 0, orbit: Math.random() < 0.5 ? 1 : -1, orbitT: rnd(2.5, 5), wait: 0, atk: GUARD_ATK[0], stun: 0, heat: 0, defT: 0, dodgeT: 0, dodgeX: 0, dodgeZ: 0, role, rState: role === 'rifle' ? 'move' : undefined, rT: rnd(0.8, 1.8), rifle, sabre: sab, muzzle, flash });
+    soldiers.push({ a, st: 'enter', t: 0, hp: 2 + (Math.random() < 0.5 ? 1 : 0), hitDone: false, glint, fade: 0, slot: i, feintT: rnd(1.5, 4), lunge: 0, orbit: Math.random() < 0.5 ? 1 : -1, orbitT: rnd(2.5, 5), wait: 0, atk: GUARD_ATK[0], stun: 0, heat: 0, defT: 0, dodgeT: 0, dodgeX: 0, dodgeZ: 0, role, rState: role === 'rifle' ? 'move' : undefined, rT: rnd(0.8, 1.8), rifle, sabre: sab, muzzle, flash, aimGun });
   }
 
   function nextWave() {
@@ -1091,13 +1093,27 @@ export function createRoom(ui: RoomUI): Room {
   }
 
   const RIFLE_AIM = { clip: 'U_Sword_Combo_01', hit: 0.69 };
+  /** a Brown Bess built along +Z (so lookAt aims it), held at the wrist of the stock */
+  function aimMusket() {
+    const g = new THREE.Group();
+    const iron = new THREE.MeshStandardMaterial({ color: 0x4a4b4e, metalness: 0.8, roughness: 0.42, envMapIntensity: 0.6 });
+    const walnut = new THREE.MeshStandardMaterial({ color: 0x4a2c18, metalness: 0, roughness: 0.62 });
+    const brass = new THREE.MeshStandardMaterial({ color: 0xa98444, metalness: 0.85, roughness: 0.42 });
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.014, 1.0, 10), iron); barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.03, 0.55); g.add(barrel);
+    const fore = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.035, 0.78), walnut); fore.position.set(0, 0.008, 0.42); g.add(fore);
+    const butt = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.11, 0.34), walnut); butt.position.set(0, -0.03, -0.14); butt.rotation.x = -0.18; g.add(butt);
+    const lock = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.03, 0.09), brass); lock.position.set(0, 0.02, 0.06); g.add(lock);
+    const m = new THREE.Object3D(); m.name = 'Muzzle'; m.position.set(0, 0.03, 1.05); g.add(m);
+    g.traverse((o: any) => { if (o.isMesh) o.castShadow = true; });
+    return g;
+  }
   /** a musketman keeps his distance, aims with a red flash at the muzzle, and fires: dodge the shot */
   function rifleman(s: Soldier, dt: number, d: number, dx: number, dz: number) {
     const g = s.a.group.position;
     // caught up close he drops the musket and draws
     const lastOne = !soldiers.some((o) => o !== s && o.st !== 'dead' && o.hp > 0);
     if ((d < 3.0 || (lastOne && s.rState === 'move')) && s.rState !== 'aim') {
-      s.role = 'sabre'; s.rState = undefined; if (s.rifle) s.rifle.visible = false; if (s.sabre) s.sabre.visible = true; if (s.flash) s.flash.visible = false;
+      s.role = 'sabre'; s.rState = undefined; if (s.rifle) s.rifle.visible = false; if (s.aimGun) s.aimGun.visible = false; if (s.sabre) s.sabre.visible = true; if (s.flash) s.flash.visible = false;
       if (s.a.move) s.a.endMove(); dlog('rifleman draws sabre'); return;
     }
     s.a.yaw += angDiff(look(dx, dz), s.a.yaw) * (1 - Math.exp(-dt * (s.rState === 'aim' ? 10 : 6)));
@@ -1111,12 +1127,14 @@ export function createRoom(ui: RoomUI): Room {
     if (s.rState === 'move' && s.rT <= 0 && d > 4 && d < 13 && !dead) {
       // aim: the arm comes up over 1.2 s (the sword thrust played slowly up to its reach)
       s.rState = 'aim'; s.rT = 1.2; s.a.play(RIFLE_AIM.clip, { snap: true, at: RIFLE_AIM.hit - 0.4, speed: 0.4 / 1.2 }); sfx.cock();
-      if (s.flash) s.flash.visible = true; dlog('rifle AIM ' + s.slot, -1, d.toFixed(1) + 'm');
+      if (s.flash) s.flash.visible = true; if (s.rifle) s.rifle.visible = false; if (s.aimGun) s.aimGun.visible = true; dlog('rifle AIM ' + s.slot, -1, d.toFixed(1) + 'm');
     } else if (s.rState === 'aim') {
       if (s.a.move && s.a.moveTime() >= RIFLE_AIM.hit) s.a.move.timeScale = 0;
+      const hand = s.a.model.getObjectByName(RHAND);
+      if (s.aimGun && hand && jas) { hand.getWorldPosition(s.aimGun.position); s.aimGun.lookAt(jas.worldHips(v2).add(v1.set(0, 0.45, 0))); }
       if (s.flash && s.muzzle) { s.muzzle.getWorldPosition(s.flash.position); const k = s.rT < 0.35 ? 1 : 0.35 + 0.3 * Math.abs(Math.sin(s.rT * 14)); s.flash.material.opacity = k; s.flash.scale.setScalar(s.rT < 0.35 ? 0.9 : 0.55); }
       if (s.rT <= 0) {
-        if (jMove === 'kill' || jMove === 'counter') { s.rT = 0.25; return; } // he waits for a clean shot
+        if (jMove === 'kill' || jMove === 'counter') { s.rT = 0.5; return; } // he waits for a clean shot
         if (s.flash) s.flash.visible = false;
         sfx.shot(); shake = Math.max(shake, 0.12);
         if (s.muzzle) steel(s.muzzle.getWorldPosition(new THREE.Vector3()));
@@ -1126,6 +1144,7 @@ export function createRoom(ui: RoomUI): Room {
         else if (ang < 0.35 && !dead) { hurtJaspreet(s, 2); dlog('SHOT hit Jaspreet'); }
         else dlog('shot missed');
         s.rState = 'reload'; s.rT = rnd(3.6, 4.6);
+        if (s.aimGun) s.aimGun.visible = false; if (s.rifle) s.rifle.visible = true;
       }
     } else if (s.rState === 'reload') {
       if (s.a.move && s.a.moveLeft() <= 0.02) s.a.endMove();
@@ -1170,6 +1189,7 @@ export function createRoom(ui: RoomUI): Room {
     if (!jas) return;
     // a strike or parry out of a dodge ends the dodge: otherwise its i-frames would stay on for good
     if ((jMove || closing) && dodgeT > 0) dodgeT = 0;
+    dodgeCool -= dt; // cools during combos too, or a dodge taken once stays locked out while he keeps striking
     if (hurtT > 0) { hurtT -= dt; if (hurtT <= 0 && !dead) jas.endMove(); }
     if (closing) {
       // run or step into reach, turning onto the strike's line, then strike
@@ -1276,7 +1296,6 @@ export function createRoom(ui: RoomUI): Room {
       }
       return;
     }
-    dodgeCool -= dt;
     if (dodgeT > 0) {
       const k = dodgeT / 0.42; dodgeT -= dt;
       jas.group.position.addScaledVector(dodgeDir, 9.5 * k * dt);
@@ -1326,7 +1345,7 @@ export function createRoom(ui: RoomUI): Room {
         }
         case 'approach':
         case 'hold': {
-          if (dead) { s.a.setGait(0); faceJ(); if (s.flash) s.flash.visible = false; break; }
+          if (dead) { s.a.setGait(0); faceJ(); if (s.flash) s.flash.visible = false; if (s.aimGun) s.aimGun.visible = false; if (s.rifle && s.role === 'rifle') s.rifle.visible = true; break; }
           if (s.role === 'rifle') { rifleman(s, dt, d, dx, dz); break; }
           const mine = isAtk(s);
           // two nearest waiting guards stand on the inner ring, the rest further out
@@ -1420,7 +1439,7 @@ export function createRoom(ui: RoomUI): Room {
           // a late reaction hasn't started yet: he stands his ground until the blow lands
           if (!s.a.move && jTarget === s && jMove) { faceJ(); s.a.setGait(0); break; }
           if (s.a.moveLeft() <= 0.02) {
-            if (s.hp <= 0) { s.st = 'dead'; s.t = 0; s.a.freeze(); s.glint.visible = false; }
+            if (s.hp <= 0) { s.st = 'dead'; s.t = 0; s.a.freeze(); s.glint.visible = false; if (s.flash) s.flash.visible = false; if (s.aimGun) s.aimGun.visible = false; }
             else { s.a.endMove(); s.st = 'hold'; }
           }
           break;

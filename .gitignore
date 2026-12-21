@@ -26,3 +26,4 @@ pnpm-debug.log*
 # local Gemini helper (key via env only)
 scripts/ask-gemini.mjs
 .env
+scripts/ask-groq.mjs
