@@ -386,7 +386,9 @@ export interface Room { start(): void; restart(): void; dispose(): void; key(k: 
 
 export function createRoom(ui: RoomUI): Room {
   const { canvas, stage } = ui;
-  const sfx = createSfx();
+  const sfxRaw = createSfx();
+  // a sound that fails (blocked or suspended audio) must never stop a move
+  const sfx = new Proxy(sfxRaw, { get: (t, k) => { const f = (t as any)[k]; return typeof f === 'function' ? (...a: unknown[]) => { try { return f.apply(t, a); } catch (e) { console.warn('sfx', e); } } : f; } }) as typeof sfxRaw;
   const renderer = ui.renderer ?? new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1037,14 +1039,16 @@ export function createRoom(ui: RoomUI): Room {
   // ---------- input ----------
   const ctrl = new AbortController(); const sig = { signal: ctrl.signal };
   const keyMap: Record<string, string> = {};
+  // read letters and digits by physical key so caps lock or a non-US layout can't break them
+  const keyOf = (e: KeyboardEvent) => keyMap[e.key] ?? (/^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : /^Digit\d$/.test(e.code) ? e.code.slice(5) : e.key.toLowerCase());
   window.addEventListener('keydown', (e) => {
     if (!running) return;
-    const k = keyMap[e.key] ?? e.key.toLowerCase();
+    const k = keyOf(e);
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'j', 'k', 'l', 'shift'].includes(k) || e.key === ' ') e.preventDefault();
     if (e.repeat) return;
     room.key(k, true);
   }, sig);
-  window.addEventListener('keyup', (e) => room.key(keyMap[e.key] ?? e.key.toLowerCase(), false), sig);
+  window.addEventListener('keyup', (e) => room.key(keyOf(e), false), sig);
   window.addEventListener('blur', () => keys.clear(), sig);
   canvas.addEventListener('contextmenu', (e) => e.preventDefault(), sig);
   canvas.addEventListener('dragstart', (e) => e.preventDefault(), sig);
@@ -1078,7 +1082,7 @@ export function createRoom(ui: RoomUI): Room {
 
   if (ui.renderer || /[?&]tbtest/.test(location.search)) (globalThis as any).__room = { get jas() { return jas; }, soldiers, get st() { return { hp, kills, wave, jMove, combo, dead, wi, closing: !!closing }; }, setWeapon, scene, camera, renderer, cam(p?: number[], t?: number[]) { camOverride = p && t ? { p: new THREE.Vector3(...p), t: new THREE.Vector3(...t) } : null; } };
   const room: Room = {
-    start() { if (!ready) return; sfx.unlock(); running = true; document.documentElement.dataset.game = 'on'; reset(); canvas.requestPointerLock?.(); },
+    start() { if (!ready) return; running = true; document.documentElement.dataset.game = 'on'; sfx.unlock(); reset(); canvas.requestPointerLock?.(); },
     setMuted(m) { sfx.setMuted(m); },
     restart() { running = true; reset(); canvas.requestPointerLock?.(); },
     key(k, down) {
