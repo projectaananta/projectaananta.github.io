@@ -11,6 +11,10 @@ export interface Sfx {
   step(run: boolean): void;
   wheel(): void;
   desync(): void;
+  /** a musket shot: flat crack and a long low boom */
+  shot(): void;
+  /** the musket's hammer cocks: the cue that a shot is coming */
+  cock(): void;
   muted: boolean;
   setMuted(m: boolean): void;
   /** the game's own recordings (an unpacked a.pak): steel clashes, blade hits, footsteps */
@@ -158,6 +162,15 @@ export function createSfx(): Sfx {
       const o = ctx!.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(700, t + 0.05);
       const g = ctx!.createGain(); g.gain.setValueAtTime(0.04, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
       o.connect(g); g.connect(dest(0.2)); o.start(t); o.stop(t + 0.14);
+    },
+    shot() {
+      if (!ok()) return; const t = now();
+      noiseHit(t, 0.05, 5200, 1800, 0.7, 0.9, 'highpass', 0.3);
+      thud(t, 58, 0.55, 0.85); noiseHit(t, 0.6, 900, 90, 0.5, 0.45, 'lowpass', 0.6);
+    },
+    cock() {
+      if (!ok()) return; const t = now();
+      noiseHit(t, 0.03, 3200, 2600, 3, 0.25, 'bandpass', 0.05); noiseHit(t + 0.09, 0.025, 2600, 2200, 3, 0.3, 'bandpass', 0.05);
     },
     desync() {
       if (!ok()) return; const t = now();
