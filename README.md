@@ -429,6 +429,7 @@ The engine makes no visual decisions; the demo does, and they're all meant to be
 - **`channel`'s static**: black and white, in bands that flicker in and out about fourteen times a second, with scanlines and a rolling bar over the page, and the page jumping sideways under it; the grain, the speeds and the jumps are settings at the top of the file. It replaces the loader for this transition: the static moving is the wait.
 - **`particles`' word**: "Interlude", in light and accent dots on the dark cover. The word, the dots' number and size, the timing and the pointer's push are settings at the top of the file.
 - **`typewriter`'s phrase**: the tagline, in white on a black sheet. The phrase, the speeds and the grid are settings at the top of the file.
+- **Share images**: every page has its own 1200×630 JPEG in `public/og/`: a case study's is its cover (framed on a blurred copy of itself when the cover is small or carries its own lettering), with the title, discipline and year under a red marker, in Archivo and Inter on the night ground. Case studies use `/og/<slug>.jpg`; the other pages are listed in `pageImages` in `src/config/site.ts`.
 - **Each page's ground**: white on every page for now (`ground` on the layout, or `ground` in a transition's Markdown for its page; `data-ground` on `<body>`). Grey and night grounds are ready: with a page on another ground, a transition goes from one colour to the other.
 - **The colours**: the grounds' (`[data-ground]`), `--interlude-color` (the cover), `--color-accent` (also `dissolve`'s rim) and `--red` (also the colour of `ink`, `frame`, `corner` and `velvet`, the light of `spiral`, and the first page's cover when `ink` or `velvet` reveals it), in `src/styles/global.css`. On the home page the names are black, and the others dim while one is pointed at or focused; in the list that ends the other pages, they're dimmed with the current one lit. The dim colour keeps a 3:1 contrast on its ground, the minimum for large text.
 
@@ -526,7 +527,7 @@ src/
 │   └── index.ts             what transitions and page scripts import
 ├── lib/transitions.ts       getTransitions(): the demo's transitions, grouped and in order
 ├── lib/structured-data.ts   JSON-LD for search engines
-├── config/site.ts           the site's name, description, author, links and share image
+├── config/site.ts           the site's name, description, author, links and share images (pageImages)
 ├── scripts/pages/           page scripts (onPage): entrance.ts brings each page's content in, back-link.ts makes the Back link a history step, chosen.ts keeps the clicked link looking hovered during a transition
 ├── scripts/smooth-scroll.ts the demo's smooth scrolling (Lenis)
 ├── components/              Interlude (the layer), Loader, Seo, header, footer, TransitionIndex (the list as a sentence)

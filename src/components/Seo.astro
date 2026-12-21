@@ -9,7 +9,7 @@ interface Props {
   /** Page title. The site name is appended; leave it out on the home page. */
   title?: string;
   description?: string;
-  /** Image shown when the page is shared. Defaults to `site.image`. */
+  /** Image shown when the page is shared. Defaults to the page's entry in `site.pageImages`, then `site.image`. */
   image?: { src: string; alt: string };
   /** Keep the page out of search results (the 404 page). */
   noindex?: boolean;
@@ -20,7 +20,7 @@ interface Props {
 const {
   title,
   description = site.description,
-  image = site.image,
+  image = site.pageImages[Astro.url.pathname] ?? site.image,
   noindex = false,
   schema,
 } = Astro.props;

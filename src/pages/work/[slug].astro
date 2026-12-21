@@ -6,7 +6,6 @@
 import { render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getProjects, projectPath } from '../../lib/projects';
-import { inPublic } from '../../lib/files';
 import ChapterStudy from '../../components/ChapterStudy.astro';
 import ProgressRail from '../../components/ProgressRail.astro';
 import ImmersiveGallery from '../../components/ImmersiveGallery.astro';
@@ -29,7 +28,8 @@ const { project, prev, next, total, position } = Astro.props;
 const { data } = project;
 const { Content, headings } = await render(project);
 const [cover, ...gallery] = data.images;
-const shareImage = inPublic(cover.src) && /\.(jpe?g|png)$/i.test(cover.src) ? cover : undefined;
+// Its own 1200×630 card in public/og/, made from the cover (social networks don't all read WebP).
+const shareImage = { src: `/og/${project.id}.jpg`, alt: cover.alt };
 const sections = headings.filter((h) => h.depth === 2);
 const chaptered = Boolean(data.chapters?.length);
 const railItems = [
@@ -47,116 +47,146 @@ const railItems = [
   image={shareImage}
 >
   {chaptered ? (
-  <article class="entry entry--chapters">
-    <ChapterStudy data={data} position={position} total={total} />
-    <div class="wrap">
+    <article class="entry entry--chapters">
+      <ChapterStudy data={data} position={position} total={total} />
+      <div class="wrap">
+        <nav class="entry__pager" aria-label="More entries">
+          <a href={projectPath(prev.id)} data-transition="columns">
+            <span>◀ Previous</span>
+            <strong>{prev.data.title}</strong>
+          </a>
+          <a class="entry__back" href="/work/" data-transition="columns">
+            <kbd>Esc</kbd> Back to archive
+          </a>
+          <a class="next" href={projectPath(next.id)} data-transition="columns">
+            <span>Next ▶</span>
+            <strong>{next.data.title}</strong>
+          </a>
+        </nav>
+      </div>
+    </article>
+  ) : (
+    <article class="entry wrap">
+      <p class="entry__crumb">
+        <a href="/work/" data-transition="columns">
+          Archive / Work
+        </a>
+        <span>
+          Entry {String(position).padStart(2, '0')} of {String(total).padStart(2, '0')}
+        </span>
+      </p>
+
+      <header class="entry__head" id="overview">
+        <figure class="entry__cover">
+          <img src={cover.src} alt={cover.alt} decoding="async" fetchpriority="high" />
+        </figure>
+        <div class="entry__bar">
+          <p class="entry__kind">
+            {data.discipline} · {data.year}
+          </p>
+          <h1 class="entry__title">{data.title}</h1>
+        </div>
+        <p class="entry__summary">{data.summary}</p>
+      </header>
+
+      <div class="entry__body">
+        <aside class="entry__side">
+          <dl class="entry__facts">
+            <div>
+              <dt>Discipline</dt>
+              <dd>{data.discipline}</dd>
+            </div>
+            <div>
+              <dt>Year</dt>
+              <dd>{data.year}</dd>
+            </div>
+            {data.role && (
+              <div>
+                <dt>Role</dt>
+                <dd>{data.role}</dd>
+              </div>
+            )}
+            {data.collaborators && (
+              <div>
+                <dt>With</dt>
+                <dd>{data.collaborators}</dd>
+              </div>
+            )}
+          </dl>
+          {sections.length > 1 && (
+            <nav class="entry__toc" aria-label="On this page">
+              <p>Contents</p>
+              <ol role="list">
+                {sections.map((h) => (
+                  <li>
+                    <a href={`#${h.slug}`}>{h.text}</a>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          )}
+        </aside>
+        <div class="entry__text prose">
+          <Content />
+        </div>
+      </div>
+
+      {data.gallery === 'immersive' ? (
+        <ImmersiveGallery images={data.images} />
+      ) : (
+        gallery.length > 0 && (
+          <section class="entry__gallery" id="records" aria-label="Gallery">
+            <p class="entry__label">Records</p>
+            <ul role="list">
+              {gallery.map((image, i) => (
+                <li class:list={{ wide: image.wide }}>
+                  <figure>
+                    <div class="entry__frame">
+                      {image.src.endsWith('.mp4') ? (
+                        <video
+                          data-inview-video
+                          src={image.src}
+                          poster={image.poster}
+                          width={image.width}
+                          height={image.height}
+                          muted
+                          loop
+                          playsinline
+                          preload="none"
+                          aria-label={image.alt}
+                          style={image.width ? `max-width:${image.width}px` : undefined}
+                        />
+                      ) : (
+                        <img src={image.src} alt={image.alt} loading="lazy" decoding="async" />
+                      )}
+                    </div>
+                    <figcaption>
+                      <span>{String(i + 1).padStart(2, '0')}</span>
+                      {image.alt}
+                    </figcaption>
+                  </figure>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      )}
+
       <nav class="entry__pager" aria-label="More entries">
         <a href={projectPath(prev.id)} data-transition="columns">
           <span>◀ Previous</span>
           <strong>{prev.data.title}</strong>
         </a>
-        <a class="entry__back" href="/work/" data-transition="columns"><kbd>Esc</kbd> Back to archive</a>
+        <a class="entry__back" href="/work/" data-transition="columns">
+          <kbd>Esc</kbd> Back to archive
+        </a>
         <a class="next" href={projectPath(next.id)} data-transition="columns">
           <span>Next ▶</span>
           <strong>{next.data.title}</strong>
         </a>
       </nav>
-    </div>
-  </article>
-  ) : (
-  <article class="entry wrap">
-    <p class="entry__crumb">
-      <a href="/work/" data-transition="columns">Archive / Work</a>
-      <span>Entry {String(position).padStart(2, '0')} of {String(total).padStart(2, '0')}</span>
-    </p>
-
-    <header class="entry__head" id="overview">
-      <figure class="entry__cover">
-        <img src={cover.src} alt={cover.alt} decoding="async" fetchpriority="high" />
-      </figure>
-      <div class="entry__bar">
-        <p class="entry__kind">{data.discipline} · {data.year}</p>
-        <h1 class="entry__title">{data.title}</h1>
-      </div>
-      <p class="entry__summary">{data.summary}</p>
-    </header>
-
-    <div class="entry__body">
-      <aside class="entry__side">
-        <dl class="entry__facts">
-          <div><dt>Discipline</dt><dd>{data.discipline}</dd></div>
-          <div><dt>Year</dt><dd>{data.year}</dd></div>
-          {data.role && <div><dt>Role</dt><dd>{data.role}</dd></div>}
-          {data.collaborators && <div><dt>With</dt><dd>{data.collaborators}</dd></div>}
-        </dl>
-        {sections.length > 1 && (
-          <nav class="entry__toc" aria-label="On this page">
-            <p>Contents</p>
-            <ol role="list">
-              {sections.map((h) => (
-                <li><a href={`#${h.slug}`}>{h.text}</a></li>
-              ))}
-            </ol>
-          </nav>
-        )}
-      </aside>
-      <div class="entry__text prose">
-        <Content />
-      </div>
-    </div>
-
-    {data.gallery === 'immersive' ? (
-      <ImmersiveGallery images={data.images} />
-    ) : gallery.length > 0 && (
-      <section class="entry__gallery" id="records" aria-label="Gallery">
-        <p class="entry__label">Records</p>
-        <ul role="list">
-          {gallery.map((image, i) => (
-            <li class:list={{ wide: image.wide }}>
-              <figure>
-                <div class="entry__frame">
-                  {image.src.endsWith('.mp4') ? (
-                    <video
-                      data-inview-video
-                      src={image.src}
-                      poster={image.poster}
-                      width={image.width}
-                      height={image.height}
-                      muted
-                      loop
-                      playsinline
-                      preload="none"
-                      aria-label={image.alt}
-                      style={image.width ? `max-width:${image.width}px` : undefined}
-                    />
-                  ) : (
-                    <img src={image.src} alt={image.alt} loading="lazy" decoding="async" />
-                  )}
-                </div>
-                <figcaption>
-                  <span>{String(i + 1).padStart(2, '0')}</span>
-                  {image.alt}
-                </figcaption>
-              </figure>
-            </li>
-          ))}
-        </ul>
-      </section>
-    )}
-
-    <nav class="entry__pager" aria-label="More entries">
-      <a href={projectPath(prev.id)} data-transition="columns">
-        <span>◀ Previous</span>
-        <strong>{prev.data.title}</strong>
-      </a>
-      <a class="entry__back" href="/work/" data-transition="columns"><kbd>Esc</kbd> Back to archive</a>
-      <a class="next" href={projectPath(next.id)} data-transition="columns">
-        <span>Next ▶</span>
-        <strong>{next.data.title}</strong>
-      </a>
-    </nav>
-    <ProgressRail items={railItems} />
-  </article>
+      <ProgressRail items={railItems} />
+    </article>
   )}
 </BaseLayout>
 
@@ -209,7 +239,11 @@ const railItems = [
 
   .entry__head {
     position: relative;
-    background: linear-gradient(180deg, color-mix(in srgb, var(--deep) 92%, transparent), color-mix(in srgb, var(--deep) 92%, transparent));
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--deep) 92%, transparent),
+      color-mix(in srgb, var(--deep) 92%, transparent)
+    );
     border: 1px solid color-mix(in srgb, var(--hi) 16%, transparent);
     padding-bottom: 1.3rem;
   }
@@ -228,7 +262,13 @@ const railItems = [
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: linear-gradient(180deg, var(--deep) 0, transparent 9%, transparent 84%, var(--deep) 100%);
+    background: linear-gradient(
+      180deg,
+      var(--deep) 0,
+      transparent 9%,
+      transparent 84%,
+      var(--deep) 100%
+    );
   }
 
   .entry__cover img {
@@ -243,7 +283,11 @@ const railItems = [
     margin-top: -2.4rem;
     width: min(42rem, 88%);
     padding: 0.9rem 1.4rem 0.8rem;
-    background: linear-gradient(90deg, color-mix(in srgb, var(--deep) 92%, transparent), color-mix(in srgb, var(--deep) 40%, transparent));
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--deep) 92%, transparent),
+      color-mix(in srgb, var(--deep) 40%, transparent)
+    );
     border-top: 1px solid color-mix(in srgb, var(--hi) 14%, transparent);
     border-bottom: 1px solid color-mix(in srgb, var(--hi) 14%, transparent);
   }
