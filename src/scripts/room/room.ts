@@ -97,8 +97,9 @@ const WEAPONS: Weapon[] = [
     parry: true,
     id: 'gada', label: 'Gada', mesh: 'Jaspreet_gada',
     front: [mvLate('U_Heavy_Combo_Finisher_01', 0.33, 1.3, 'S_U_Heavy_Combo_01')],
-    left: [mvLate('U_Heavy_Combo_Finisher_02', 0.95, 1.8, 'S_U_Heavy_Combo_02')], right: [mvLate('U_Heavy_Combo_Finisher_02', 0.95, 1.8, 'S_U_Heavy_Combo_02')], backLeft: [mvLate('U_Heavy_Combo_Finisher_03', 0.17, 1.6, 'S_U_Heavy_Combo_03')], backRight: [mvLate('U_Heavy_Combo_Finisher_03', 0.17, 1.6, 'S_U_Heavy_Combo_03')],
-    a2: [mvLate('U_Heavy_Combo_Finisher_02', 0.95, 1.8, 'S_U_Heavy_Combo_02')],
+    // Unity's heavy set: Finisher_02 has no swing in it (measured weapon speed never passes 7 m/s), so only 01 and 03 strike
+    left: [mvLate('U_Heavy_Combo_Finisher_03', 0.17, 1.6, 'S_U_Heavy_Combo_03')], right: [mvLate('U_Heavy_Combo_Finisher_01', 0.33, 1.3, 'S_U_Heavy_Combo_01')], backLeft: [mvLate('U_Heavy_Combo_Finisher_03', 0.17, 1.6, 'S_U_Heavy_Combo_03')], backRight: [mvLate('U_Heavy_Combo_Finisher_03', 0.17, 1.6, 'S_U_Heavy_Combo_03')],
+    a2: [mvLate('U_Heavy_Combo_Finisher_01', 0.33, 1.3, 'S_U_Heavy_Combo_02')],
     a3: [mvLate('U_Heavy_Combo_Finisher_03', 0.17, 1.6, 'S_U_Heavy_Combo_03')],
     kill: [mv('U_Heavy_Kill_Front_01', 0.97, 0, 1.5, 180), mv('U_Heavy_Kill_Front_02', 2.77, 0, 1.05, 180)],
     counter: [mv('U_HeavyVsSword_Perfect_Parry_Front_UR', 0.65, 0.568, 1.068, 152)],
@@ -373,6 +374,7 @@ class Actor {
         if (m.name === 'F_fur') { m.map = null; m.normalMap = null; m.alphaTest = 0; m.roughness = 0.95; m.color.setHex(0x161414); m.needsUpdate = true; } // the hair atlas decodes pale in the browser: the cards read as a solid black bearskin // bearskin: no glossy speckle
       }
     });
+    model.traverse((o: any) => { if (o.isBone) this.bones.push(o); });
     this.hips = model.getObjectByName(HIPS)!;
     this.root = this.hips.parent!; this.rootRest = this.root.position.clone();
     this.inner.add(model); this.group.add(this.inner);
@@ -388,6 +390,25 @@ class Actor {
     const h = this.hipsLocal();
     this.rest.set(h.x, h.z); this.anchor.copy(this.rest);
     this.refQ.copy(this.hipsQ());
+  }
+
+  // inertialization (Bollo, GDC 2016): a hard cut keeps the old pose as a per-bone offset that decays
+  // with a 0.1 s halflife, so snapped moves never pop
+  bones: THREE.Object3D[] = [];
+  inertQ: THREE.Quaternion[] | null = null;
+  inertT = 0;
+  grabPose() { return this.bones.map((b) => b.quaternion.clone()); }
+  startInertia(pre: THREE.Quaternion[]) {
+    this.inertQ = this.bones.map((b, i) => pre[i].clone().multiply(b.quaternion.clone().invert()));
+    this.inertT = 0;
+    this.applyInertia(0);
+  }
+  applyInertia(dt: number) {
+    if (!this.inertQ) return;
+    this.inertT += dt;
+    const k = Math.exp((-0.6931 * this.inertT) / 0.1);
+    if (k < 0.01) { this.inertQ = null; return; }
+    for (let i = 0; i < this.bones.length; i++) this.bones[i].quaternion.premultiply(q1.identity().slerp(this.inertQ[i], k));
   }
 
   action(name: string) { return this.acts.get(name) ?? null; }
@@ -440,9 +461,10 @@ class Actor {
     a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = speed; a.time = at; a.play();
     this.move = a; this.moveName = name;
     if (snap) {
+      const pre = this.grabPose();
       this.fading?.stop(); this.fading = null;
       a.setEffectiveWeight(1); this.loco.forEach((l) => l.setEffectiveWeight(0));
-      this.root.position.copy(this.rootRest); this.mixer.update(0); this.group.updateMatrixWorld(true);
+      this.root.position.copy(this.rootRest); this.mixer.update(0); this.startInertia(pre); this.group.updateMatrixWorld(true);
       const h = this.hipsLocal(); this.anchor.set(h.x, h.z); this.prev = new THREE.Vector2(h.x, h.z);
       const after = this.worldHips(new THREE.Vector3());
       this.offset.add(before.sub(after).setY(0));
@@ -458,12 +480,12 @@ class Actor {
     this.ease = 7;
     if (!this.move) return;
     this.absorb();
-    const before = this.worldHips(new THREE.Vector3());
+    const before = this.worldHips(new THREE.Vector3()), pre = this.grabPose();
     this.move.stop(); this.move = null; this.moveName = '';
     this.fading?.stop(); this.fading = null;
     this.locoT = [1, 0, 0];
     this.loco.forEach((l, i) => l.setEffectiveWeight(i === 0 ? 1 : 0));
-    this.root.position.copy(this.rootRest); this.mixer.update(0); this.group.updateMatrixWorld(true);
+    this.root.position.copy(this.rootRest); this.mixer.update(0); this.startInertia(pre); this.group.updateMatrixWorld(true);
     this.offset.add(before.sub(this.worldHips(new THREE.Vector3())).setY(0));
     this.syncInner();
   }
@@ -486,6 +508,7 @@ class Actor {
     }
     this.root.position.copy(this.rootRest); // the mixer rewrites it when a clip animates it
     this.mixer.update(dt);
+    this.applyInertia(dt);
     // root motion: hips travel in the clip moves the group; the hips stay pinned at the anchor
     this.group.updateMatrixWorld(true);
     const h = this.hipsLocal();
@@ -1019,10 +1042,12 @@ export function createRoom(ui: RoomUI): Room {
       const p = s.a.worldHips(v1);
       const d = Math.hypot(p.x - jp.x, p.z - jp.z);
       const ang = Math.abs(angDiff(look(p.x - jp.x, p.z - jp.z), face));
-      // no stick: only a guard in front within sword reach, or right beside him. Stick toward one: lunge up to 3.4 m
-      if (dir) { if (d > 3.4 || ang > 1.15) continue; }
-      else if (!((d < 2.3 && ang < 1.3) || d < 1.7)) continue;
-      const score = d + ang * 1.4;
+      // freeflow (Arkham): the stick points at a guard and Jaspreet flies to him, up to 7 m.
+      // No stick: the nearest guard he's facing within 4.5 m, or anyone right beside him
+      if (dir) { if (d > 7 || ang > 0.85) continue; }
+      else if (!((d < 4.5 && ang < 1.05) || d < 1.8)) continue;
+      // the stick's direction outweighs distance, so a far guard straight ahead beats a near one off to the side
+      const score = dir ? d * 0.35 + ang * 4 : d + ang * 1.4;
       if (score < bs) { bs = score; best = s; }
     }
     return best;
@@ -1059,7 +1084,9 @@ export function createRoom(ui: RoomUI): Room {
       const id: MoveId = t.hp <= 1 || streakT > 0 ? 'kill' : CHAIN[combo % CHAIN.length];
       // a guard on his feet reads a plain strike and turns it aside; the more you hammer him, the surer he is
       // streak strikes too: only a guard already weakened (hp 1) or stunned can't turn the blow
-      if (id !== 'kill' || (t.hp > 1 && t.stun <= 0)) { if (guardDefends(t)) { defend(t); combo++; return; } } else t.heat += 1;
+      // Unity heavy weapons break a guard's block: the gada can't be parried or slipped, it lands slow and hard
+      const heavy = WEAPONS[wi].id === 'gada';
+      if (!heavy && (id !== 'kill' || (t.hp > 1 && t.stun <= 0))) { if (guardDefends(t)) { defend(t); combo++; return; } } else t.heat += 1;
       if (id === 'kill') streakT = 0;
       const m = id === 'a1' ? opener(t) : pickFresh(W()[id as 'a2' | 'a3' | 'kill']);
       engage(id, m, t);
@@ -1124,7 +1151,9 @@ export function createRoom(ui: RoomUI): Room {
     s.st = 'held'; s.t = 0; s.glint.visible = false; s.a.setGait(0);
     const spot = pairSpot(m, s);
     const d = Math.hypot(spot.x - jas!.group.position.x, spot.z - jas!.group.position.z);
-    if (d > 0.75 && id !== 'counter') { if (jas!.move) jas!.endMove(); closing = { id, m, s, t: 0 }; queued = false; return; }
+    // within a lunge (3.4 m) the strike starts at once and his body glides onto the spot during the wind-up;
+    // beyond that he dashes in first, Arkham's freeflow leap
+    if (d > 3.4 && id !== 'counter') { if (jas!.move) jas!.endMove(); closing = { id, m, s, t: 0 }; queued = false; return; }
     startPaired(id, m, s);
   }
 
@@ -1148,7 +1177,9 @@ export function createRoom(ui: RoomUI): Room {
     s.st = 'react'; s.t = 0;
     jTarget = s; jMove = id; jMv = m; jHitDone = false; jMoveT = 0; queued = false;
     closing = null; swung = false; prevTip = null; beatI = 0;
-    const er = Math.min(25, Math.max(8, 4 / Math.max(0.12, m.hit / SPEED)));
+    // the glide must land the bodies by the contact frame: a long lunge gets a faster close
+    const gap = Math.hypot(jas!.offset.x, jas!.offset.z);
+    const er = Math.min(30, Math.max(8, (4 + gap * 1.5) / Math.max(0.12, m.hit / SPEED)));
     jas!.ease = er; s.a.ease = er;
   }
 
@@ -1397,11 +1428,11 @@ export function createRoom(ui: RoomUI): Room {
     if (closing) {
       // run or step into reach, turning onto the strike's line, then strike
       const c = closing; c.t += dt;
-      if (c.s.hp <= 0 && c.id !== 'counter' || c.s.st === 'dead' || c.t > 1.2) { closing = null; c.s.st = c.s.hp > 0 ? 'hold' : c.s.st; jas.setGait(0); return; }
+      if (c.s.hp <= 0 && c.id !== 'counter' || c.s.st === 'dead' || c.t > 0.9) { closing = null; c.s.st = c.s.hp > 0 ? 'hold' : c.s.st; jas.setGait(0); return; }
       const spot = pairSpot(c.m, c.s), g = jas.group.position;
       const dx = spot.x - g.x, dz = spot.z - g.z, d = Math.hypot(dx, dz);
-      if (d <= 0.75) { startPaired(c.id, c.m, c.s); return; }
-      const sp = Math.min(d / dt, d > 1.8 ? 4.2 : 3.0);
+      if (d <= 3.0) { startPaired(c.id, c.m, c.s); return; }
+      const sp = Math.min(d / dt, 9.5); // a dash, not a jog: freeflow covers ground in a blink
       g.x += (dx / d) * sp * dt; g.z += (dz / d) * sp * dt;
       const want = d > 1.2 ? look(dx, dz) : spot.yaw;
       jas.yaw += angDiff(want, jas.yaw) * (1 - Math.exp(-dt * 14));
@@ -1474,7 +1505,9 @@ export function createRoom(ui: RoomUI): Room {
         jHitDone = true;
         if (jTarget) {
           const s = jTarget;
-          s.hp -= jMove === 'kill' || (jMove === 'counter' && !W().parry) ? 99 : jMove === 'counter' ? 0 : pdT > 0 ? 3 : 1;
+          s.hp -= jMove === 'kill' || (jMove === 'counter' && !W().parry) ? 99 : jMove === 'counter' ? 0 : pdT > 0 ? 3 : WEAPONS[wi].id === 'gada' ? 2 : 1;
+          // a gada blow leaves him reeling: no block, no sidestep, no swing until he recovers
+          if (WEAPONS[wi].id === 'gada' && s.hp > 0 && jMove !== 'kill') { s.stun = Math.max(s.stun, 1.0); s.heat = 0; }
           if (pdT > 0 && jMove !== 'counter') pdT = 0;
           const p = s.a.worldHips(new THREE.Vector3()).add(new THREE.Vector3(0, 0.4, 0));
           const away = p.clone().sub(jas.group.position).setY(0).normalize();
@@ -1644,7 +1677,10 @@ export function createRoom(ui: RoomUI): Room {
           // a late reaction hasn't started yet: he stands his ground until the blow lands
           if (!s.a.move && jTarget === s && jMove) { faceJ(); s.a.setGait(0); break; }
           if (s.a.moveLeft() <= 0.02) {
-            if (s.hp <= 0) { s.st = 'dead'; s.t = 0; s.a.freeze(); s.glint.visible = false; if (s.flash) s.flash.visible = false; if (s.aimGun) s.aimGun.visible = false; }
+            // a blow that killed him through a plain hit reaction leaves him on his feet: finish the fall
+            // with the game's knife-kill collapse so no body ever stays standing
+            if (s.hp <= 0 && !(s as any).fell && s.a.worldHips(v1).y > 0.6 && s.a.play('S_Knife_Kill_V02', { snap: true, at: 1.8 })) { (s as any).fell = true; }
+            else if (s.hp <= 0) { s.st = 'dead'; s.t = 0; s.a.freeze(); s.glint.visible = false; if (s.flash) s.flash.visible = false; if (s.aimGun) s.aimGun.visible = false; }
             else { s.a.endMove(); s.st = 'hold'; }
           }
           break;
