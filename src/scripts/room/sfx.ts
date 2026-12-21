@@ -13,6 +13,8 @@ export interface Sfx {
   desync(): void;
   muted: boolean;
   setMuted(m: boolean): void;
+  /** the game's own recordings (an unpacked a.pak): steel clashes, blade hits, footsteps */
+  load(data: ArrayBuffer): Promise<void>;
 }
 
 export function createSfx(): Sfx {
@@ -20,6 +22,15 @@ export function createSfx(): Sfx {
   let out: GainNode | null = null;
   let noise: AudioBuffer | null = null;
   let muted = false;
+  const samples: Record<string, AudioBuffer[]> = {};
+  /** play one of the game's recordings in this category, if any loaded; true when it played */
+  function sample(cat: string, gain: number, rate = 1, wet = 0.12) {
+    const list = samples[cat]; if (!list || !list.length || !ctx) return false;
+    const src = ctx.createBufferSource(); src.buffer = list[Math.floor(Math.random() * list.length)];
+    src.playbackRate.value = rate * (0.96 + Math.random() * 0.08);
+    const g = ctx.createGain(); g.gain.value = gain; src.connect(g); g.connect(dest(wet)); src.start(now());
+    return true;
+  }
 
   function init() {
     if (ctx) return;
@@ -93,6 +104,15 @@ export function createSfx(): Sfx {
     get muted() { return muted; },
     setMuted(m: boolean) { muted = m; if (out && ctx) out.gain.setTargetAtTime(m ? 0 : 0.65, ctx.currentTime, 0.05); },
     unlock() { init(); ctx?.resume(); },
+    async load(data: ArrayBuffer) {
+      init(); if (!ctx) return;
+      const n = new DataView(data).getUint32(0, true);
+      const head = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, n))) as { c: string; o: number; n: number }[];
+      const base = 4 + n;
+      await Promise.all(head.map(async (h) => {
+        try { const b = await ctx!.decodeAudioData(data.slice(base + h.o, base + h.o + h.n)); (samples[h.c] ??= []).push(b); } catch { /* skip one that won't decode */ }
+      }));
+    },
     swing() {
       if (!ok()) return; const t = now();
       // a blade cutting air: a low, fast whoosh, not a hiss
@@ -100,6 +120,7 @@ export function createSfx(): Sfx {
     },
     hit(kill: boolean) {
       if (!ok()) return; const t = now();
+      if (sample('hit', kill ? 1.0 : 0.8, kill ? 0.88 : 1)) { if (kill) thud(t, 80, 0.3, 0.45); return; }
       // steel into a body: a dull blow and a short cloth tear, no bell
       thud(t, kill ? 95 : 115, kill ? 0.32 : 0.18, kill ? 0.7 : 0.5);
       noiseHit(t, kill ? 0.16 : 0.1, 1600, 380, 0.7, kill ? 0.5 : 0.38, 'lowpass', 0.08);
@@ -107,6 +128,7 @@ export function createSfx(): Sfx {
     },
     parry() {
       if (!ok()) return; const t = now();
+      if (sample('clash', 0.9, 1, 0.25)) return;
       // blade on blade: a hard scrape and a short ring that dies quickly
       noiseHit(t, 0.07, 4200, 2400, 1.2, 0.5, 'bandpass', 0.2);
       ring(t, 1180 + Math.random() * 120, 0.45, 0.07);
@@ -122,6 +144,7 @@ export function createSfx(): Sfx {
     },
     step(run: boolean) {
       if (!ok()) return; const t = now();
+      if (sample('step', run ? 0.45 : 0.28, 1, 0.04)) return;
       noiseHit(t, 0.06, run ? 520 : 420, 160, 0.9, run ? 0.07 : 0.04, 'lowpass', 0.05);
     },
     wheel() {

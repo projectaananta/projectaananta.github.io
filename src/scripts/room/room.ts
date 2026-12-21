@@ -557,6 +557,7 @@ export function createRoom(ui: RoomUI): Room {
     const [jb, sb] = await Promise.all([
       unpack(`/play/j.pak?v=${PAKV.j}`, (f) => { fj = f; prog(); }),
       unpack(`/play/s.pak?v=${PAKV.s}`, (f) => { fs = f; prog(); }),
+      PAKV.a ? unpack(`/play/a.pak?v=${PAKV.a}`, () => {}).then((d) => sfx.load(d)).catch(() => {}) : Promise.resolve(),
     ]);
     ui.onProgress(0.96, 'Building memory');
     const [jg, sg] = await Promise.all([parse(jb), parse(sb)]);
