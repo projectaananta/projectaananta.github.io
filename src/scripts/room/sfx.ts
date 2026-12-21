@@ -22,13 +22,16 @@ export function createSfx(): Sfx {
   let out: GainNode | null = null;
   let noise: AudioBuffer | null = null;
   let muted = false;
-  const samples: Record<string, AudioBuffer[]> = {};
+  const samples: Record<string, { buf: AudioBuffer; trim: number }[]> = {};
+  // AAC carries encoder priming silence at the start: skip to the first real sound
+  const findTrim = (b: AudioBuffer) => { const d = b.getChannelData(0); const n = Math.min(d.length, Math.floor(b.sampleRate * 0.08)); for (let i = 0; i < n; i++) if (Math.abs(d[i]) > 0.004) return Math.max(0, (i - 32) / b.sampleRate); return 0; };
   /** play one of the game's recordings in this category, if any loaded; true when it played */
   function sample(cat: string, gain: number, rate = 1, wet = 0.12) {
-    const list = samples[cat]; if (!list || !list.length || !ctx) return false;
-    const src = ctx.createBufferSource(); src.buffer = list[Math.floor(Math.random() * list.length)];
+    const list = samples[cat]; if (!list || !list.length || !ctx || ctx.state !== 'running') return false;
+    const pickd = list[Math.floor(Math.random() * list.length)];
+    const src = ctx.createBufferSource(); src.buffer = pickd.buf;
     src.playbackRate.value = rate * (0.96 + Math.random() * 0.08);
-    const g = ctx.createGain(); g.gain.value = gain; src.connect(g); g.connect(dest(wet)); src.start(now());
+    const g = ctx.createGain(); g.gain.value = gain; src.connect(g); g.connect(dest(wet)); src.start(now(), pickd.trim);
     return true;
   }
 
@@ -63,7 +66,7 @@ export function createSfx(): Sfx {
     const src = ctx!.createBufferSource(); src.buffer = noise; src.loop = true;
     const f = ctx!.createBiquadFilter(); f.type = type; f.Q.value = q;
     f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur);
-    const g = ctx!.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + dur * 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const g = ctx!.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + Math.min(0.012, dur * 0.12)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(f); f.connect(g); g.connect(dest(wet));
     src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.05);
   }
@@ -98,20 +101,23 @@ export function createSfx(): Sfx {
   }
 
   const now = () => (ctx ? ctx.currentTime + 0.005 : 0);
-  const ok = () => { init(); return !!ctx && ctx.state !== 'closed'; };
+  // Safari keeps the context suspended (or 'interrupted' after a tab switch): wake it and skip this one
+  const ok = () => { init(); if (!ctx || ctx.state === 'closed') return false; if (ctx.state !== 'running') { ctx.resume().catch(() => {}); return false; } return true; };
 
   return {
     get muted() { return muted; },
     setMuted(m: boolean) { muted = m; if (out && ctx) out.gain.setTargetAtTime(m ? 0 : 0.65, ctx.currentTime, 0.05); },
-    unlock() { init(); ctx?.resume(); },
+    unlock() { init(); ctx?.resume().catch(() => {}); },
     async load(data: ArrayBuffer) {
       init(); if (!ctx) return;
       const n = new DataView(data).getUint32(0, true);
       const head = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, n))) as { c: string; o: number; n: number }[];
       const base = 4 + n;
-      await Promise.all(head.map(async (h) => {
-        try { const b = await ctx!.decodeAudioData(data.slice(base + h.o, base + h.o + h.n)); (samples[h.c] ??= []).push(b); } catch { /* skip one that won't decode */ }
-      }));
+      // one at a time: WebKit's decoder drops some when many AAC clips decode at once
+      for (const h of head) {
+        try { const b = await ctx.decodeAudioData(data.slice(base + h.o, base + h.o + h.n)); (samples[h.c] ??= []).push({ buf: b, trim: findTrim(b) }); }
+        catch (e) { console.warn('sfx decode failed', h.c, e); }
+      }
     },
     swing() {
       if (!ok()) return; const t = now();

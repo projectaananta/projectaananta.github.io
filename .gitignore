@@ -22,3 +22,7 @@ pnpm-debug.log*
 # jetbrains setting folder
 .idea/
 
+
+# local Gemini helper (key via env only)
+scripts/ask-gemini.mjs
+.env

@@ -110,7 +110,7 @@ const WEAPONS: Weapon[] = [
 // and in a counter the first one is the steel-on-steel clash
 const BEATS: Record<string, number[]> = {"U_Sword_Kill_Front_02": [0.82], "U_Sword_Kill_Front_03": [1.0], "U_Sword_Kill_Front_01": [0.65, 1.0, 1.26, 1.52], "U_Sword_Parry_Front_UR": [0.37], "Kill_V01": [1.24, 1.58], "Knife_Kill_V02": [1.91], "Knife_Kill_V05": [0.67], "CounterKill_V01": [0.63, 1.15, 1.43], "Knuckle_Kill_V01": [1.41], "Knuckle_CounterKill_V01": [4.03, 4.46], "U_Long_Kill_Front_01": [1.62], "U_Long_Kill_Front_03": [0.82, 1.84], "U_Long_PerfectParry_VsSword_Front_UR": [0.56], "U_Heavy_Kill_Front_01": [1.0, 1.67, 2.58, 2.86], "U_Heavy_Kill_Front_02": [2.82], "U_HeavyVsSword_Perfect_Parry_Front_UR": []};
 for (const w of WEAPONS) for (const m of [...w.kill, ...w.counter]) {
-  const b = (BEATS[m.clip] ?? []).filter((t) => Math.abs(t - m.hit) > 0.1 && t < m.hit);
+  const b = (BEATS[m.clip] ?? []).filter((t) => Math.abs(t - m.hit) > 0.1);
   m.beats = b;
 }
 /** guards' own sword attacks (Unity sword set), hit = clip time of the blow */
@@ -256,6 +256,16 @@ class Actor {
         if (m.transparent) { m.transparent = false; m.alphaTest = m.name === 'F_fur' ? 0.22 : 0.45; m.depthWrite = true; m.userData.cut = true; }
         // the bearskin shell uses the uniform atlas, which reads pale grey under the room's light
         if (o.name === 'Soldier_hat') { o.material = m.clone(); o.material.color.setHex(0x2a2828); }
+        // beard and moustache baked with a flat tan placeholder map: drop it and shade them as dark, soft hair
+        if (o.name === 'Jaspreet_beard' || o.name === 'Jaspreet_mous') {
+          const h = m.clone(); h.map = null; h.color.setHex(0x120e0b); h.roughness = 0.92; h.metalness = 0;
+          h.envMapIntensity = 0.12; h.needsUpdate = true; o.material = h;
+        }
+        // eye cover baked with a blue-violet atlas: render it as a clear wet film over the iris
+        if (m.name === 'J_68400282847') {
+          const c = m.clone(); c.map = null; c.color.setHex(0xffffff); c.transparent = true; c.opacity = 0.0; c.visible = false;
+          c.depthWrite = false; c.roughness = 0.04; c.metalness = 0; c.alphaTest = 0; c.needsUpdate = true; o.material = c;
+        }
         if (m.name === 'F_fur') { m.map = null; m.normalMap = null; m.alphaTest = 0; m.roughness = 0.95; m.color.setHex(0x161414); m.needsUpdate = true; } // the hair atlas decodes pale in the browser: the cards read as a solid black bearskin // bearskin: no glossy speckle
       }
     });
@@ -398,7 +408,7 @@ class Actor {
 }
 
 type SState = 'enter' | 'approach' | 'hold' | 'held' | 'tell' | 'attack' | 'react' | 'dead';
-interface Soldier { a: Actor; st: SState; t: number; hp: number; hitDone: boolean; glint: THREE.Sprite; fade: number; slot: number; feintT: number; lunge: number; orbit: number; orbitT: number; wait: number; atk: { clip: string; hit: number }; stun: number }
+interface Soldier { a: Actor; st: SState; t: number; hp: number; hitDone: boolean; glint: THREE.Sprite; fade: number; slot: number; feintT: number; lunge: number; orbit: number; orbitT: number; wait: number; atk: { clip: string; hit: number }; stun: number; swingSnd?: boolean }
 
 export interface RoomUI {
   stage: HTMLElement;
@@ -423,6 +433,9 @@ export function createRoom(ui: RoomUI): Room {
   const { canvas, stage } = ui;
   const sfxRaw = createSfx();
   // a sound that fails (blocked or suspended audio) must never stop a move
+  // unlock audio on the first real gesture anywhere (WebKit ignores a resume from a gamepad poll)
+  const unlockOnce = () => { sfxRaw.unlock(); };
+  for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, unlockOnce, { passive: true });
   const sfx = new Proxy(sfxRaw, { get: (t, k) => { const f = (t as any)[k]; return typeof f === 'function' ? (...a: unknown[]) => { try { return f.apply(t, a); } catch (e) { console.warn('sfx', e); } } : f; } }) as typeof sfxRaw;
   const renderer = ui.renderer ?? new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -633,7 +646,7 @@ export function createRoom(ui: RoomUI): Room {
   let hitstop = 0, shake = 0, slowmo = 0, streakT = 0, killCam = 0, pdT = 0, dodgeAt = -9;
   /** the attacker's swing is inside the perfect-parry window (Unity: his bar flashes yellow) */
   // counter window: from shortly after the glint appears until the blow lands (AC: counter on the prompt)
-  const inWindow = (x: Soldier) => (x.st === 'tell' && x.t >= 0.12) || (x.st === 'attack' && x.a.moveTime() < x.atk.hit + 0.04);
+  const inWindow = (x: Soldier) => x.st === 'tell' || (x.st === 'attack' && x.a.moveTime() < x.atk.hit + 0.04);
   let dodgeT = 0, dodgeCool = 0; const dodgeDir = new THREE.Vector3();
   const pad = { x: 0, y: 0, cx: 0, cy: 0, run: false, prev: [] as boolean[] };
   const keys = new Set<string>();
@@ -914,7 +927,7 @@ export function createRoom(ui: RoomUI): Room {
     live.sort((a, b) => (inWindow(b) ? 1 : 0) - (inWindow(a) ? 1 : 0) || eta(a) - eta(b));
     const s = live[0];
     if (jMove && jMove !== 'a1' && jMove !== 'a2' && jMove !== 'a3' && jMove !== 'ender') return;
-    if (!s || Math.hypot(s.a.group.position.x - jas.group.position.x, s.a.group.position.z - jas.group.position.z) > 4.5) {
+    if (!s || Math.hypot(s.a.group.position.x - jas.group.position.x, s.a.group.position.z - jas.group.position.z) > 2.8) {
       // nobody swinging: he still raises his guard, so the button always answers
       if (!jMove && !closing && dodgeT <= 0) { const pc = W().counter[0].clip; if (jas.play(pc, { speed: 1.5 })) { hurtT = 0.32; staggered = false; } dlog('guard up (no attack)'); }
       return;
@@ -923,7 +936,7 @@ export function createRoom(ui: RoomUI): Room {
     closing = null;
     if (!inWindow(s)) {
       // early parry: a plain block. His swing is stopped and his guard drops a step, nothing more
-      if (s.st === 'attack') s.a.endMove();
+      s.a.endMove(); // stop him whether he is still winding up or already swinging
       s.st = 'hold'; s.glint.visible = false; s.hp = Math.max(1, s.hp - 1);
       dropAtk(s); tokenCool = Math.max(tokenCool, 0.6); hitstop = 0.05; shake = 0.1; sfx.parry();
       faceToward(jas, s.a.worldHips(v2));
@@ -1194,12 +1207,14 @@ export function createRoom(ui: RoomUI): Room {
           // the glint comes with a slow windup, so a parry always meets a real swing
           if (!s.a.move) { s.a.yaw = look(dx, dz); s.atk = pick(GUARD_ATK); s.a.play(s.atk.clip, { snap: true, speed: 0.45 }); s.hitDone = false; }
           s.a.setGait(0);
-          if (s.t > 0.4 && s.a.move) { s.a.move.timeScale = 1.05; s.st = 'attack'; s.t = 0; }
+          if (s.t > 0.4 && s.a.move) { s.a.move.timeScale = 1.05; s.st = 'attack'; s.t = 0; s.swingSnd = false; }
           break;
         }
         case 'attack': {
           const t = s.a.moveTime();
           s.glint.visible = t < s.atk.hit - 0.05;
+          // his blade is audible as it comes down, so the parry has a cue by ear too
+          if (!s.swingSnd && t >= s.atk.hit - 0.16) { s.swingSnd = true; sfx.swing(); }
           if (!s.hitDone && t >= s.atk.hit) {
             s.hitDone = true;
             const p = s.a.worldHips(v1);
