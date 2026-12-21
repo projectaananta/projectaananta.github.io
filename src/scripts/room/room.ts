@@ -80,7 +80,13 @@ class Actor {
 
   constructor(public model: THREE.Object3D, clips: THREE.AnimationClip[], prefix: string) {
     model.traverse((o: any) => {
-      if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; }
+      if (o.isMesh) {
+        o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+        // fur, beard and lash cards: cut the alpha instead of blending it, or their white
+        // transparent pixels show as a halo against the room
+        const m = o.material;
+        if (m.transparent) { m.transparent = false; m.alphaTest = 0.45; m.depthWrite = true; m.userData.cut = true; }
+      }
     });
     this.hips = model.getObjectByName(HIPS)!;
     this.inner.add(model); this.group.add(this.inner);
