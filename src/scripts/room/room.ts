@@ -126,6 +126,8 @@ for (const w of WEAPONS) for (const m of [...w.kill, ...w.counter]) {
   m.beats = b;
 }
 /** guards' own sword attacks (Unity sword set), hit = clip time of the blow */
+/** death clips whose hips snap back up near the end: hold the body at this clip time */
+const DEATH_END: Record<string, number> = { S_U_Heavy_Kill_Front_01: 2.4 };
 const GUARD_ATK = [{ clip: 'U_Sword_Combo_01', hit: 0.69 }, { clip: 'U_Sword_Combo_02', hit: 0.65 }, { clip: 'U_Sword_Combo_04', hit: 0.63 }];
 type MoveId = 'a1' | 'a2' | 'a3' | 'kill' | 'counter' | 'ender';
 const CHAIN: MoveId[] = ['a1', 'a2', 'a3'];
@@ -1855,16 +1857,10 @@ export function createRoom(ui: RoomUI): Room {
       }
       s.a.update(dt);
       // some game death clips snap the hips back to standing height near their end while the body still lies flat,
-      // which leaves him floating: the moment the hips jump up off the floor, hold the last grounded frame for good
-      if (s.hp <= 0 && s.st !== 'dead' && s.a.move) {
-        const x = s as any, hy = s.a.worldHips(v1).y;
-        if (x._loM !== s.a.move) { x._loM = s.a.move; x._lo = hy; x._loT = s.a.moveTime(); }
-        else if (hy < x._lo) { x._lo = hy; x._loT = s.a.moveTime(); }
-        else if (x._lo < 0.45 && hy > x._lo + 0.3) {
-          s.a.move.time = x._loT; s.a.update(0); s.a.freeze();
-          s.st = 'dead'; s.t = 0; s.glint.visible = false; if (s.flash) s.flash.visible = false; if (s.aimGun) s.aimGun.visible = false;
-          dlog('death clip snapped up: held grounded frame ' + s.slot + ' ' + s.a.moveName + ' @' + x._loT.toFixed(2));
-        }
+      // which leaves him floating: those clips stop at their last grounded frame
+      if (s.hp <= 0 && s.st !== 'dead' && s.a.move && DEATH_END[s.a.moveName] !== undefined && s.a.moveTime() >= DEATH_END[s.a.moveName]) {
+        s.a.freeze(); s.st = 'dead'; s.t = 0; s.glint.visible = false; if (s.flash) s.flash.visible = false; if (s.aimGun) s.aimGun.visible = false;
+        dlog('death clip held at its last grounded frame ' + s.slot + ' ' + s.a.moveName);
       }
     });
     for (const s of gone) soldiers.splice(soldiers.indexOf(s), 1);
