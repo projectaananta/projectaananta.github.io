@@ -985,6 +985,7 @@ export function createRoom(ui: RoomUI): Room {
     let warnIcon: THREE.Sprite | undefined;
     if (role === 'rifle') { warnIcon = new THREE.Sprite(new THREE.SpriteMaterial({ map: gunTex, transparent: true, depthTest: false, depthWrite: false })); warnIcon.scale.setScalar(0.42); warnIcon.visible = false; warnIcon.renderOrder = 11; scene.add(warnIcon); }
     soldiers.push({ warnIcon, a, st: 'enter', t: 0, hp: 2 + (Math.random() < 0.5 ? 1 : 0), hitDone: false, glint, fade: 0, slot: i, feintT: rnd(1.5, 4), lunge: 0, orbit: Math.random() < 0.5 ? 1 : -1, orbitT: rnd(2.5, 5), wait: 0, atk: GUARD_ATK[0], stun: 0, heat: 0, defT: 0, dodgeT: 0, dodgeX: 0, dodgeZ: 0, role, rState: role === 'rifle' ? 'move' : undefined, rT: rnd(0.8, 1.8), rifle, sabre: sab, muzzle, flash, aimGun });
+    headOf(a); feetOf(a); // read head and feet from the standing pose, before any fall can fool them
   }
 
   function nextWave() {
@@ -1711,7 +1712,7 @@ export function createRoom(ui: RoomUI): Room {
         (s as any).deadT = paired ? 0 : ((s as any).deadT ?? 0) + dt;
         const outside = s.st !== 'react' && s.st !== 'enter' && !paired;
         // one death path: any guard at 0 hp who isn't on his way down within 1.6 s collapses now, whatever holds him
-        const late = (s as any).deadT > 1.6 && !(s as any).fell && s.a.worldHips(v1).y > 0.6;
+        const late = (s as any).deadT > 1.6 && !(s as any).fell && headPos(s.a, v1).y > 1.2;
         if (outside || late) { s.st = 'react'; s.t = 0; s.glint.visible = false; if (isAtk(s)) dropAtk(s); fallDown(s); dlog('fall ' + (late ? '(forced) ' : '') + s.slot); }
       }
       s.heat = Math.max(0, s.heat - dt * 0.5);
@@ -1828,7 +1829,8 @@ export function createRoom(ui: RoomUI): Room {
           if (s.a.moveLeft() <= 0.02) {
             // a blow that killed him through a plain hit reaction leaves him on his feet: finish the fall
             // with the game's knife-kill collapse so no body ever stays standing
-            const hy = s.a.worldHips(v1).y;
+            // judged by the head: in some kill clips the hips track stops early and reads standing while he lies flat
+            const hy = headPos(s.a, v1).y - 0.6;
             if (s.hp <= 0 && !(s as any).fell && hy > 0.6) fallDown(s);
             // the fall itself ended off the floor (cut short or started from a crouch): play it again from its stagger
             else if (s.hp <= 0 && hy > 0.7 && !(s as any).fell2) { (s as any).fell2 = true; s.a.play('S_Knife_Kill_V02', { snap: true, at: 1.4 }); keepPlace(s.a); dlog('fall again ' + s.slot + ' hips ' + hy.toFixed(2)); }
