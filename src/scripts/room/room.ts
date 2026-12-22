@@ -135,7 +135,7 @@ for (const w of WEAPONS) for (const m of [...w.kill, ...w.counter]) {
 /** guards' own sword attacks (Unity sword set), hit = clip time of the blow */
 /** death clips whose hips snap back up near the end: hold the body at this clip time */
 // measured by fight/br/deathsnap.mjs: the clip time where each guard death snaps his hips back up, less a frame or two
-const DEATH_END: Record<string, number> = { S_Knife_Kill_V02: 3.4, S_U_Sword_Kill_Front_02: 3.28, S_U_Sword_Kill_Front_03: 3.28, S_Kill_V01: 3.17, S_Knife_Kill_V05: 2.42, S_CounterKill_V01: 3.12, S_Knuckle_Kill_V01: 2.1, S_Knuckle_CounterKill_V01: 4.9, S_U_Long_Kill_Front_01: 3.28, S_U_Heavy_Kill_Front_01: 2.4 };
+const DEATH_END: Record<string, number> = { S_Knife_Kill_V02: 3.4, S_U_Sword_Kill_Front_02: 3.28, S_U_Sword_Kill_Front_03: 3.28, S_Kill_V01: 3.17, S_Knife_Kill_V05: 2.42, S_CounterKill_V01: 3.12, S_Knuckle_Kill_V01: 2.1, S_Knuckle_CounterKill_V01: 4.25, S_U_Long_Kill_Front_01: 3.28, S_U_Heavy_Kill_Front_01: 2.4 };
 // a mix of cuts, a heavy overhead and a pommel punch, so the fights don't settle into one rhythm
 const GUARD_ATK = [{ clip: 'U_Sword_Combo_01', hit: 0.69 }, { clip: 'U_Sword_Combo_02', hit: 0.65 }, { clip: 'U_Sword_Combo_04', hit: 0.63 },
   { clip: 'U_Sword_Combo_03', hit: 0.65 }, { clip: 'U_Sword_Combo_05', hit: 1.13, dmg: 2 }, { clip: 'Knuckle_Attack01_V01', hit: 0.65 }, { clip: 'Attack01_V01', hit: 0.65 }];
@@ -1982,7 +1982,7 @@ export function createRoom(ui: RoomUI): Room {
       // if the clip then lifts his hips off the floor, put that pose back and hold it
       if (s.hp <= 0 && s.st !== 'dead' && !s.a.frozen) {
         const x = s as any, hy = s.a.worldHips(v1).y;
-        if (hy < 0.35) {
+        if (hy < 0.45) {
           if (!x._grounded) { dust(s.a.worldHips(new THREE.Vector3()), 30); shake = Math.max(shake, 0.06); }
           if (!x._bones) { x._bones = []; s.a.model.traverse((o: any) => { if (o.isBone) x._bones.push(o); }); x._pose = x._bones.map((b: THREE.Object3D) => [b.position.clone(), b.quaternion.clone()]); }
           x._bones.forEach((b: THREE.Object3D, i: number) => { x._pose[i][0].copy(b.position); x._pose[i][1].copy(b.quaternion); });
