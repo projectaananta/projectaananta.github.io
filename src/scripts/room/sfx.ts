@@ -8,7 +8,7 @@ export interface Sfx {
   parry(): void;
   dodge(): void;
   hurt(): void;
-  step(run: boolean): void;
+  step(run: boolean, vol?: number): void;
   wheel(): void;
   desync(): void;
   /** a musket shot: flat crack and a long low boom */
@@ -156,10 +156,10 @@ export function createSfx(): Sfx {
       if (sample('hit', 0.95, 0.82, 0.1)) { thud(t, 95, 0.22, 0.4); return; }
       thud(t, 105, 0.24, 0.6); noiseHit(t, 0.16, 1400, 300, 0.7, 0.32, 'lowpass', 0.1);
     },
-    step(run: boolean) {
+    step(run: boolean, vol = 1) {
       if (!ok()) return; const t = now();
-      if (sample('step', run ? 0.45 : 0.28, 1, 0.04)) return;
-      noiseHit(t, 0.06, run ? 520 : 420, 160, 0.9, run ? 0.07 : 0.04, 'lowpass', 0.05);
+      if (sample('step', (run ? 0.45 : 0.28) * vol, 1, 0.04)) return;
+      noiseHit(t, 0.06, run ? 520 : 420, 160, 0.9, (run ? 0.07 : 0.04) * vol, 'lowpass', 0.05);
     },
     wheel() {
       if (!ok()) return; const t = now();

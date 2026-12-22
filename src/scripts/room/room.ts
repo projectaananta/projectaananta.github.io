@@ -1139,7 +1139,7 @@ export function createRoom(ui: RoomUI): Room {
       if (jas.move) jas.endMove();
       if (!jas.play(m.clip, { at: m.from ?? 0, to: m.to ?? 0 })) { console.warn('room: missing clip', m.clip); return; }
       jTarget = null;
-      jMove = id; jMv = m; jHitDone = false; jMoveT = 0; queued = false; bufKind = null; bufT = 0; swung = false; prevTip = null; beatI = 0;
+      jMove = id; jMv = m; jHitDone = false; jMoveT = 0; queued = false; bufKind = null; bufT = 0; swung = false; prevTip = null; lastTipW = null; beatI = 0;
     }
     combo++;
   }
@@ -1177,7 +1177,7 @@ export function createRoom(ui: RoomUI): Room {
     if (jas!.move) jas!.endMove();
     const m = W().chain ? W().chain![0] : pick(W().front);
     if (!jas!.play(m.clip, { at: m.from ?? 0, to: m.to ?? 0 })) return;
-    jTarget = null; jMove = 'a1'; jMv = m; jHitDone = false; jMoveT = 0; queued = false; swung = false; prevTip = null; beatI = 0;
+    jTarget = null; jMove = 'a1'; jMv = m; jHitDone = false; jMoveT = 0; queued = false; swung = false; prevTip = null; lastTipW = null; beatI = 0;
     dlog(dodge ? 'guard DODGE' : 'guard BLOCK', s.heat);
   }
 
@@ -1225,7 +1225,7 @@ export function createRoom(ui: RoomUI): Room {
     else if (!s.a.play(m.pair, skip > 0 ? { snap: true, at: skip } : { snap: true })) console.warn('room: missing guard clip', m.pair);
     s.st = 'react'; s.t = 0;
     jTarget = s; jMove = id; jMv = m; jHitDone = false; jMoveT = 0; queued = false; bufKind = null; bufT = 0;
-    closing = null; swung = false; prevTip = null; beatI = 0;
+    closing = null; swung = false; prevTip = null; lastTipW = null; beatI = 0;
     // the glide must land the bodies by the contact frame: a long lunge gets a faster close
     const gap = Math.hypot(jas!.offset.x, jas!.offset.z);
     const er = Math.min(20, Math.max(8, (4 + gap * 1.5) / Math.max(0.08, (m.hit - f0 - skip) / SPEED)));
@@ -1453,7 +1453,7 @@ export function createRoom(ui: RoomUI): Room {
             burst(tgt, 34, away, false); hitstop = 0.06; dlog('chakram FACE guard ' + s.slot);
           }
           const left = soldiers.filter((o) => o.hp > 0 && o.st !== 'dead').length;
-          if (left === 0) { slowmo = 1.3; killCam = 1.6; }
+          if (left === 0) finalBlow(s);
         }
       } else c.o.position.addScaledVector(to, step / L);
     } else {
@@ -1496,6 +1496,7 @@ export function createRoom(ui: RoomUI): Room {
     padMag = Math.min(1, v.length()); return v.normalize();
   }
 
+  let lastTipW: THREE.Vector3 | null = null;
   function updateJaspreet(dt: number) {
     if (!jas) return;
     if (bufT > 0) { bufT -= dt; if (bufT <= 0) { queued = false; bufKind = null; } }
@@ -1523,7 +1524,11 @@ export function createRoom(ui: RoomUI): Room {
       jMoveT += dt;
       const m = jMv!;
       const t = jas.moveTime();
-      if (!swung && t >= m.hit - 0.16) { swung = true; sfx.swing(); dlog('whoosh', t); }
+      { const wm = weaponMeshes.get(W().mesh), tl = tips.get(W().mesh);
+        if (wm && tl && dt > 0) { wm.updateMatrixWorld(true); const tp = wm.localToWorld(tl.clone()); const sp = lastTipW ? tp.distanceTo(lastTipW) / dt : 0; lastTipW = tp;
+          // the whoosh rides the blade: it plays when the tip passes 6.5 m/s, once per swing
+          if (!swung && sp > 6.5 && t > (m.from ?? 0) + 0.05 && t < m.hit + 0.1) { swung = true; sfx.swing(); dlog('whoosh', t, (sp).toFixed(1) + 'm/s'); } }
+        if (!swung && t >= m.hit - 0.04) { swung = true; sfx.swing(); dlog('whoosh (late)', t); } }
       // clash and in-between blows
       const bts = m.beats ?? [];
       const clashT = jMove === 'counter' ? (bts.find((b) => b < m.hit) ?? Math.min(0.45, m.hit * 0.5)) : -1;
@@ -1595,7 +1600,7 @@ export function createRoom(ui: RoomUI): Room {
           if (s.hp <= 0) {
             kills++; hud(); streakT = 2.2;
             const left = soldiers.filter((o) => o !== s && o.hp > 0 && o.st !== 'dead').length;
-            if (left === 0) { slowmo = 1.3; killCam = 1.6; }
+            if (left === 0) finalBlow(s);
           }
           if (m.late && s.hp > 0) s.a.play(m.pair, { snap: true, speed: 1.2 });
           else if (m.late) fallDown(s);
@@ -1648,6 +1653,27 @@ export function createRoom(ui: RoomUI): Room {
     (s as any).fell = true;
     if (jTarget === s && jMove) { /* Jaspreet's move plays on; only the guard drops */ }
     s.a.play('S_Knife_Kill_V02', { snap: true, at: 1.8 });
+  }
+  /** the two feet: the lowest bone on each side of the body, read once from a standing pose */
+  function feetOf(a: Actor): THREE.Object3D[] {
+    const c = (a as any)._feet; if (c) return c;
+    a.group.updateMatrixWorld(true);
+    const w = new THREE.Vector3(); let L: THREE.Object3D | null = null, R: THREE.Object3D | null = null, ly = 9, ry = 9;
+    a.model.traverse((o: any) => { if (!o.isBone) return; o.getWorldPosition(w); a.group.worldToLocal(w); if (Math.abs(w.x) < 0.04) return; if (w.x < 0 && w.y < ly) { ly = w.y; L = o; } if (w.x > 0 && w.y < ry) { ry = w.y; R = o; } });
+    const f = [L, R].filter(Boolean) as unknown as THREE.Object3D[]; (a as any)._feet = f; (a as any)._fy = f.map(() => 1); (a as any)._fx = f.map(() => new THREE.Vector3()); return f;
+  }
+  /** a footstep plays when a foot comes down onto the floor, on Jaspreet and on the guards near him (quieter) */
+  function footsteps(dt: number) {
+    if (!jas || dt <= 0) return;
+    const w = new THREE.Vector3();
+    const one = (a: Actor, vol: number) => {
+      const f = feetOf(a), fy: number[] = (a as any)._fy, fx: THREE.Vector3[] = (a as any)._fx;
+      f.forEach((b, i) => { b.getWorldPosition(w); const sp = w.distanceTo(fx[i]) / dt; fx[i].copy(w);
+        if (fy[i] > 0.1 && w.y <= 0.07 && sp < 9) { const run = a.locoT[2] > 0.5 || a.move !== null; sfx.step(run, vol); }
+        fy[i] = w.y; });
+    };
+    one(jas, 1);
+    for (const s of soldiers) if (s.st !== 'dead' && s.st !== 'enter' && s.a.group.position.distanceTo(jas.group.position) < 7) one(s.a, 0.5);
   }
   function updateSoldiers(dt: number) {
     if (!jas) return;
@@ -1826,21 +1852,28 @@ export function createRoom(ui: RoomUI): Room {
 
   // ---------- camera ----------
   let camOverride: { p: THREE.Vector3; t: THREE.Vector3 } | null = null;
+  let killVictim: Soldier | null = null, camCut = false;
+  /** the last guard of a wave: a hard cut to the side of the blow, slow motion for two seconds */
+  function finalBlow(s: Soldier) { slowmo = 1.4; killCam = 2.0; killVictim = s; camCut = true; dlog('FINAL BLOW ' + s.slot); }
   function updateCamera(dt: number) {
     if (!jas) return;
     if (camOverride) { camera.position.copy(camOverride.p); camera.lookAt(camOverride.t); return; }
     const h = jas.worldHips(v1);
     const tgt = v2.set(h.x, h.y + 0.55, h.z);
+    // final blow: frame both bodies from the side of their line
+    const kv = killCam > 0 && killVictim ? killVictim.a.worldHips(new THREE.Vector3()) : null;
+    if (kv) tgt.set((h.x + kv.x) / 2, Math.max(h.y, kv.y) + 0.35, (h.z + kv.z) / 2);
+    if (kv && camCut) { const ln = look(kv.x - h.x, kv.z - h.z); const a = ln + Math.PI / 2, b = ln - Math.PI / 2; camYaw = Math.abs(angDiff(a, camYaw)) < Math.abs(angDiff(b, camYaw)) ? a : b; camPitch = 0.12; camTarget.copy(tgt); }
     camTarget.lerp(tgt, 1 - Math.exp(-dt * 8));
     // pull back a little when soldiers crowd in
     let near = 0; for (const s of soldiers) if (s.st !== 'dead' && s.a.group.position.distanceTo(jas.group.position) < 5) near++;
     const want = killCam > 0 ? 2.2 : 3.4 + Math.min(near, 4) * 0.35 + (jMove === 'counter' || jMove === 'kill' ? -0.4 : 0);
-    if (killCam > 0) camYaw += dt * 0.9;
+    if (killCam > 0 && !kv) camYaw += dt * 0.9;
     camDist += (want - camDist) * (1 - Math.exp(-dt * 3));
     const cp = Math.cos(camPitch);
     const ideal = new THREE.Vector3(camTarget.x + Math.sin(camYaw) * cp * camDist, camTarget.y + Math.sin(camPitch) * camDist, camTarget.z + Math.cos(camYaw) * cp * camDist);
     ideal.y = Math.max(0.35, ideal.y);
-    camPos.lerp(ideal, 1 - Math.exp(-dt * 12));
+    if (camCut && kv) { camPos.copy(ideal); camDist = want; camCut = false; } else camPos.lerp(ideal, 1 - Math.exp(-dt * 12));
     camera.position.copy(camPos);
     if (shake > 0) { camera.position.x += rnd(-1, 1) * shake * 0.08; camera.position.y += rnd(-1, 1) * shake * 0.08; shake = Math.max(0, shake - dt); }
     camera.lookAt(camTarget);
@@ -1860,14 +1893,7 @@ export function createRoom(ui: RoomUI): Room {
       if (hitstop > 0) { hitstop -= dt; dt *= 0.06; }
       else if (slowmo > 0) { slowmo -= dt; dt *= 0.32; }
       if (killCam > 0) killCam -= dt;
-      const bx = jas ? jas.group.position.x : 0, bz = jas ? jas.group.position.z : 0;
       updateJaspreet(dt);
-      if (jas) {
-        const moved = Math.hypot(jas.group.position.x - bx, jas.group.position.z - bz);
-        const run = moved / Math.max(dt, 1e-4) > 3;
-        stepAcc += moved;
-        if (stepAcc > (run ? 1.6 : 0.62)) { stepAcc = 0; sfx.step(run); }
-      }
       if (pendingW !== null && !jMove && !closing) { setWeapon(pendingW); pendingW = null; }
       if (wheelT > 0) { wheelT -= dt; if (wheelT <= 0) ui.onWeapon?.(WEAPONS.map((w) => w.label), wi, false); }
       const tg = closing ? closing.s : jTarget ?? attackToken;
@@ -1884,6 +1910,7 @@ export function createRoom(ui: RoomUI): Room {
       jas?.update(dt);
       updateSoldiers(dt);
       updateChakram(dt);
+      footsteps(dt);
       threats();
     } else if (jas) { jas.update(dt); }
     // sparks
