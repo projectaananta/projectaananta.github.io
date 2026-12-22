@@ -21,6 +21,8 @@ export interface Sfx {
   setMuted(m: boolean): void;
   /** the game's own recordings (an unpacked a.pak): steel clashes, blade hits, footsteps */
   load(data: ArrayBuffer): Promise<void>;
+  /** closes the AudioContext when the room goes away (browsers cap how many can be open) */
+  dispose(): void;
 }
 
 export function createSfx(): Sfx {
@@ -114,6 +116,8 @@ export function createSfx(): Sfx {
     get muted() { return muted; },
     setMuted(m: boolean) { muted = m; if (out && ctx) out.gain.setTargetAtTime(m ? 0 : 0.65, ctx.currentTime, 0.05); },
     unlock() { init(); ctx?.resume().catch(() => {}); },
+    // ok() then sees 'closed' and every sound becomes a no-op
+    dispose() { if (ctx && ctx.state !== 'closed') ctx.close().catch(() => {}); },
     async load(data: ArrayBuffer) {
       init(); if (!ctx) return;
       const n = new DataView(data).getUint32(0, true);

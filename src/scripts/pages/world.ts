@@ -6,6 +6,7 @@
 import { gsap } from 'gsap';
 import { onPage, prefersReducedMotion } from '../../lib/interlude';
 import { MAP } from '../../data/places';
+import { shortcutAllowed } from '../shortcuts';
 import type { Place } from '../../data/places';
 import { iconSvg } from '../../data/icons';
 
@@ -854,8 +855,11 @@ onPage('world', {
       if (document.documentElement.dataset.boot === 'on') return;
       const t = e.target as HTMLElement | null;
       // With an entry showing, Enter opens its case study, like confirming a pick in a game menu.
-      if (e.key === 'Enter' && !card!.hidden && card!.dataset.mode !== 'menu' && !cardLink.hidden
-        && !(t?.closest('a, button, input') && t.closest('[data-card]'))) {
+      // Only from the map, a pin, the card itself or the page: any other link or
+      // control (the header's tabs, the skip link, the card's own buttons) keeps
+      // its own Enter.
+      const ownEnter = t?.closest('a, button, input, select, textarea, summary') && !t.closest('[data-pin]');
+      if (e.key === 'Enter' && !card!.hidden && card!.dataset.mode !== 'menu' && !cardLink.hidden && !ownEnter) {
         e.preventDefault();
         cardLink.click();
         return;
@@ -872,6 +876,9 @@ onPage('world', {
         ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
       };
       if (noZoom() && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '_')) return;
+      // + − 0 are character keys: with shortcuts off (footer) they work only
+      // while the map or the card has focus (see scripts/shortcuts.ts).
+      if (['+', '=', '-', '_', '0'].includes(e.key) && !shortcutAllowed(e, map) && !shortcutAllowed(e, card)) return;
       const inMenu = !card!.hidden && card!.dataset.mode === 'menu';
       const rows = inMenu ? menuButtons() : [];
       const cur = Math.max(0, rows.findIndex((r) => r.classList.contains('is-current')));

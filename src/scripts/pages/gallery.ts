@@ -6,6 +6,7 @@
  */
 import { gsap } from 'gsap';
 import { onPage } from '../../lib/interlude';
+import { shortcutAllowed } from '../shortcuts';
 
 onPage('project', {
   init(main) {
@@ -48,6 +49,9 @@ onPage('project', {
       const b = buttons[i];
       if (!b || i === current) return;
       current = i;
+      // A quick second click: stop the first swap's fade so its onComplete
+      // never runs (see the check in swap for an image already decoding).
+      gsap.killTweensOf(img);
       buttons.forEach((x) => x.removeAttribute('aria-current'));
       b.setAttribute('aria-current', 'true');
       b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: still ? 'auto' : 'smooth' });
@@ -61,6 +65,9 @@ onPage('project', {
       next.decoding = 'async';
       next.src = b.dataset.src!;
       const swap = () => {
+        // Decoding takes as long as it takes: if another piece was picked
+        // meanwhile, this image is stale and must not replace that one.
+        if (current !== i) return;
         img.src = next.src;
         img.alt = b.dataset.alt!;
         if (!still) gsap.fromTo(img, { opacity: 0, scale: 1.06, x: 40 * dir }, { opacity: 1, scale: 1, x: 0, duration: 0.7, ease: 'expo.out' });
@@ -227,7 +234,7 @@ onPage('project', {
     on(viewport, 'pointercancel', up);
     on(window, 'resize', () => viewer.open && reset());
 
-    // Keys: arrows move, F opens, Escape closes the viewer before it leaves the page.
+    // Keys: arrows move, F opens (see scripts/shortcuts.ts), Escape closes the viewer before it leaves the page.
     on(
       document,
       'keydown',
@@ -249,7 +256,7 @@ onPage('project', {
         } else if (e.key === 'ArrowLeft') {
           e.preventDefault();
           step(-1);
-        } else if (e.key === 'f' || e.key === 'F') {
+        } else if ((e.key === 'f' || e.key === 'F') && shortcutAllowed(e, root)) {
           open();
         }
       },

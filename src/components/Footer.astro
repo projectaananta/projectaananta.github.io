@@ -50,6 +50,13 @@ const year = new Date().getFullYear();
           Replay intro
         </button>
       </li>
+      <li>
+        <!-- Single-key shortcuts (Q, E, F, + − 0) on or off: scripts/shortcuts.ts. -->
+        <button class="footer__replay" type="button" data-shortcuts-toggle aria-pressed="true">
+          <span class="footer__label">Keys</span>
+          Letter shortcuts: <span data-shortcuts-state>on</span>
+        </button>
+      </li>
     </ul>
 
     <p class="footer__credits">
@@ -72,6 +79,27 @@ const year = new Date().getFullYear();
     </p>
   </div>
 </footer>
+
+<script>
+  import { setShortcuts, shortcutsOn } from '../scripts/shortcuts';
+
+  // The footer comes with every page, so wire its switch after each swap.
+  document.addEventListener('astro:page-load', () => {
+    const button = document.querySelector<HTMLButtonElement>('[data-shortcuts-toggle]');
+    const state = button?.querySelector('[data-shortcuts-state]');
+    if (!button || !state) return;
+    const sync = () => {
+      const on = shortcutsOn();
+      button.setAttribute('aria-pressed', String(on));
+      state.textContent = on ? 'on' : 'off';
+    };
+    button.addEventListener('click', () => {
+      setShortcuts(!shortcutsOn());
+      sync();
+    });
+    sync();
+  });
+</script>
 
 <style>
   .footer__credits {

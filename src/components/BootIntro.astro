@@ -20,7 +20,7 @@ const record = [
 ];
 ---
 
-<div class="title" data-boot role="dialog" aria-label="Project Aananta">
+<div class="title" data-boot role="dialog" aria-modal="true" aria-label="Project Aananta">
   <div class="cli" data-cli aria-hidden="true">
     <pre class="cli__out" data-cli-out></pre>
   </div>
@@ -64,9 +64,11 @@ const record = [
 
 <script>
   import { createWave } from '../scripts/wave';
+  import { holdFocus } from '../scripts/overlay';
 
   const KEY = 'aananta-boot';
   const root = document.documentElement;
+  let releaseFocus: () => void = () => {};
 
   function remember() {
     try {
@@ -80,7 +82,7 @@ const record = [
     }
   }
 
-  type AnantaWindow = Window & { __aanantaBooted?: boolean; __aanantaPlayIntro?: () => void };
+  type AnantaWindow = Window & { __aanantaBooted?: boolean; __aanantaBootReady?: boolean; __aanantaPlayIntro?: () => void };
   const w = window as AnantaWindow;
   w.__aanantaBooted = true;
 
@@ -146,6 +148,7 @@ const record = [
     if (!screen || screen.dataset.running) return;
     screen.dataset.running = '1';
     root.dataset.boot = 'on';
+    releaseFocus = holdFocus(screen);
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     (firstLoad ? runCli(screen, reduced) : Promise.resolve()).then(() => showTitle(screen, reduced));
   }
@@ -178,6 +181,8 @@ const record = [
       window.setTimeout(() => {
         stop();
         delete root.dataset.boot;
+        releaseFocus();
+        releaseFocus = () => {};
         delete screen.dataset.running;
         screen.classList.remove('is-leaving');
         window.dispatchEvent(new CustomEvent('aananta:booted'));
@@ -188,6 +193,8 @@ const record = [
     window.addEventListener('keydown', enter);
   }
 
+  // The inline script in BaseLayout.astro waits for this before it gives up on the intro.
+  w.__aanantaBootReady = true;
   w.__aanantaPlayIntro = play;
   if (root.dataset.boot === 'on') play(true);
 

@@ -5,7 +5,7 @@
  * entry; nothing moves but the panel's contents.
  */
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { getProjects, projectNumber, projectPath } from '../../lib/projects';
+import { getProjects, projectNumber, projectPath, thumbOf } from '../../lib/projects';
 
 const all = await getProjects();
 const projects = all.filter((p) => p.data.tier === 'main');
@@ -16,7 +16,6 @@ const extras = [
   { id: 'earlier', label: 'Branding', prefix: 'B', list: earlier },
 ].filter((x) => x.list.length > 0);
 const first = projects[0];
-const thumbOf = (src: string) => `/thumbs/${src.replace(/^\//, '').replace(/\//g, '__').replace(/\.[^.]+$/, '')}.webp`;
 const groupOf = (d: string) =>
   /design|research|brand/i.test(d) ? 'design' : 'art';
 const filters = [
@@ -108,10 +107,12 @@ const filters = [
 
       <aside class="db__panel" aria-live="polite">
         <figure class="db__media">
+          {/* Lazy so phones, where the panel is display: none, never fetch it. */}
           <img
             data-db-img
             src={first.data.images[0].src}
             alt={first.data.images[0].alt}
+            loading="lazy"
             decoding="async"
             fetchpriority="high"
           />

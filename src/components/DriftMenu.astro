@@ -44,6 +44,7 @@ const data = lanes.map((l) => ({
 
 <script>
   import { navigate } from 'astro:transitions/client';
+  import { holdFocus } from '../scripts/overlay';
   type Item = { title: string; sub: string; href: string };
   type Lane = { label: string; line: string; items: Item[] };
   const w = window as Window & { __aanantaDrift?: boolean };
@@ -52,6 +53,7 @@ const data = lanes.map((l) => ({
   let lane: Lane | null = null;
   let current = 0;
   let opener: HTMLElement | null = null;
+  let releaseFocus: () => void = () => {};
 
   const lanes = (): Lane[] => JSON.parse(q('[data-drift-data]')?.textContent || '[]');
   const rows = () => [...document.querySelectorAll<HTMLButtonElement>('[data-drift-list] button')];
@@ -104,6 +106,7 @@ const data = lanes.map((l) => ({
     opener = from ?? null;
     lane = null;
     el.hidden = false;
+    releaseFocus = holdFocus(el);
     document.documentElement.dataset.drift = 'on';
     render();
   }
@@ -112,6 +115,8 @@ const data = lanes.map((l) => ({
     const el = q<HTMLElement>('div[data-drift]');
     if (!el || el.hidden) return;
     el.hidden = true;
+    releaseFocus();
+    releaseFocus = () => {};
     delete document.documentElement.dataset.drift;
     if (restore) opener?.focus();
   }

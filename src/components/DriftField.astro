@@ -8,7 +8,7 @@
  * Keys: Left/Right browse, Up/Down change category, Enter opens, Esc closes.
  * Phones: categories become a row of chips, swipe the ring to browse.
  */
-import { getProjects } from '../lib/projects';
+import { coverOf, getProjects } from '../lib/projects';
 
 const projects = await getProjects();
 const isVideo = (s: string) => /\.(mp4|webm|mov)$/i.test(s);
@@ -16,7 +16,7 @@ const items = projects.map((p) => {
   const first = p.data.images[0];
   const still = p.data.images.find((i) => !isVideo(i.src));
   const img = first && isVideo(first.src) ? first.poster ?? still?.src : first?.src;
-  return { id: p.id, title: p.data.title, sub: `${p.data.discipline} · ${p.data.year}`, img: img ?? '', alt: (first && !isVideo(first.src) ? first.alt : still?.alt) ?? '' };
+  return { id: p.id, title: p.data.title, sub: `${p.data.discipline} · ${p.data.year}`, img: img ? coverOf(img) : '', alt: (first && !isVideo(first.src) ? first.alt : still?.alt) ?? '' };
 });
 
 const lanes: { label: string; ids: string[] | null }[] = [
@@ -66,7 +66,11 @@ const data = lanes.map((l) => ({ label: l.label, ids: l.ids ?? items.map((i) => 
       {
         items.map((t) => (
           <a class="db__tile" href={`/work/${t.id}/`} data-db-tile={t.id} data-title={t.title} data-sub={t.sub} tabindex="-1">
-            {t.img && <img src={t.img} alt={t.alt} loading="eager" fetchpriority="low" decoding="async" draggable="false" />}
+            {
+              // The 720px copy, and lazy: inside the closed (hidden) overlay it
+              // isn't fetched at all. open() asks for every tile at once.
+              t.img && <img src={t.img} alt={t.alt} loading="lazy" decoding="async" draggable="false" />
+            }
           </a>
         ))
       }
@@ -92,6 +96,7 @@ const data = lanes.map((l) => ({ label: l.label, ids: l.ids ?? items.map((i) => 
 <script>
   import { navigate } from 'astro:transitions/client';
   import { createWave } from '../scripts/wave';
+  import { holdFocus } from '../scripts/overlay';
 
   type Lane = { label: string; ids: string[] };
   const w = window as Window & { __aanantaFloat?: boolean };
@@ -101,6 +106,7 @@ const data = lanes.map((l) => ({ label: l.label, ids: l.ids ?? items.map((i) => 
   let pos = 0;
   let stopWave: () => void = () => {};
   let opener: HTMLElement | null = null;
+  let releaseFocus: () => void = () => {};
 
   const lanes = (): Lane[] => JSON.parse(q('[data-db-data]')?.textContent || '[]');
   const tiles = () => [...document.querySelectorAll<HTMLAnchorElement>('[data-db-tile]')];
@@ -180,6 +186,9 @@ const data = lanes.map((l) => ({ label: l.label, ids: l.ids ?? items.map((i) => 
     if (!el) return;
     opener = from ?? null;
     el.hidden = false;
+    releaseFocus = holdFocus(el);
+    // First open: fetch all the tiles now rather than as the ring turns.
+    el.querySelectorAll<HTMLImageElement>('img[loading="lazy"]').forEach((i) => (i.loading = 'eager'));
     document.documentElement.dataset.float = 'on';
     setCat(0);
     const canvas = q<HTMLCanvasElement>('[data-float-wave]');
@@ -191,6 +200,8 @@ const data = lanes.map((l) => ({ label: l.label, ids: l.ids ?? items.map((i) => 
     const el = q<HTMLElement>('div[data-float]');
     if (!el || el.hidden) return;
     el.hidden = true;
+    releaseFocus();
+    releaseFocus = () => {};
     stopWave();
     stopWave = () => {};
     delete document.documentElement.dataset.float;

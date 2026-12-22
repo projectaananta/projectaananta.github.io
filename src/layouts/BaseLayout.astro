@@ -71,6 +71,12 @@ const { page, ground = 'night', ...seo } = Astro.props;
         if (window.__aanantaBooted) seen = true;
         if (!seen) {
           document.documentElement.setAttribute('data-boot', 'on');
+          // Only BootIntro's module script can dismiss the intro. If it failed
+          // to load, it hasn't run by the load event (module scripts run before
+          // it): drop the intro rather than leave the page covered.
+          window.addEventListener('load', function () {
+            if (!window.__aanantaBootReady) document.documentElement.removeAttribute('data-boot');
+          });
         }
       })();
     </script>

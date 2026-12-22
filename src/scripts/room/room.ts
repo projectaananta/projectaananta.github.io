@@ -594,10 +594,13 @@ export interface Room { start(): void; restart(): void; dispose(): void; key(k: 
 export function createRoom(ui: RoomUI): Room {
   const { canvas, stage } = ui;
   const sfxRaw = createSfx();
+  // every listener the room adds goes through this signal, so dispose() removes them all
+  // (one left on window keeps the whole room, renderer and audio included, in memory)
+  const ctrl = new AbortController(); const sig = { signal: ctrl.signal };
   // a sound that fails (blocked or suspended audio) must never stop a move
   // unlock audio on the first real gesture anywhere (WebKit ignores a resume from a gamepad poll)
   const unlockOnce = () => { sfxRaw.unlock(); };
-  for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, unlockOnce, { passive: true });
+  for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, unlockOnce, { passive: true, signal: ctrl.signal });
   const sfx = new Proxy(sfxRaw, { get: (t, k) => { const f = (t as any)[k]; return typeof f === 'function' ? (...a: unknown[]) => { try { return f.apply(t, a); } catch (e) { console.warn('sfx', e); } } : f; } }) as typeof sfxRaw;
   const renderer = ui.renderer ?? new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -2246,7 +2249,6 @@ export function createRoom(ui: RoomUI): Room {
   raf = requestAnimationFrame(frame);
 
   // ---------- input ----------
-  const ctrl = new AbortController(); const sig = { signal: ctrl.signal };
   const keyMap: Record<string, string> = {};
   // read letters and digits by physical key so caps lock or a non-US layout can't break them
   const keyOf = (e: KeyboardEvent) => keyMap[e.key] ?? (/^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : /^Digit\d$/.test(e.code) ? e.code.slice(5) : e.key.toLowerCase());
@@ -2443,7 +2445,22 @@ export function createRoom(ui: RoomUI): Room {
       dbgEl?.remove(); dbgEl = null;
       cancelAnimationFrame(raf); ctrl.abort(); delete document.documentElement.dataset.game; ro.disconnect();
       if (document.pointerLockElement === canvas) document.exitPointerLock();
+      sfxRaw.dispose();
+      // free the GPU copies of every mesh's geometry, materials and textures; the parsed
+      // .pak data the loader keeps is untouched, so a later visit only uploads it again
+      scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        m.geometry?.dispose();
+        for (const mat of ([] as THREE.Material[]).concat(m.material ?? [])) {
+          for (const v of Object.values(mat)) if (v instanceof THREE.Texture) v.dispose();
+          mat.dispose();
+        }
+      });
+      composer?.dispose();
       renderer.dispose();
+      // a renderer passed in (tests) belongs to the caller; ours also gives back its WebGL
+      // context now instead of when the browser runs out (it allows about 16)
+      if (!ui.renderer) renderer.forceContextLoss();
     },
   };
   return room;
