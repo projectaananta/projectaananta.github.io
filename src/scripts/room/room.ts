@@ -42,6 +42,8 @@ interface Weapon {
   parry?: boolean;
   /** a weapon whose strikes are one long combo clip: each press plays the next blow in order */
   chain?: Mv[];
+  /** counter kills that start from where the attacker stands: to his left, right or behind */
+  counterDir?: { left?: Mv; right?: Mv; backLeft?: Mv; backRight?: Mv };
 }
 const WEAPONS: Weapon[] = [
   {
@@ -67,6 +69,11 @@ const WEAPONS: Weapon[] = [
     a3: [mv('Attack03_V01', 0.35, 0, 1.147, 180)],
     kill: [mv('Kill_V01', 0.87, -0.414, 1.137, -160), mv('Knife_Kill_V02', 0.87, -0.114, 1.626, -176), mv('Knife_Kill_V05', 0.56, 0, 1.5, 180)],
     counter: [mv('CounterKill_V01', 0.92, -0.676, 0.93, -139)],
+    counterDir: {
+      left: mv('Knife_CounterKill_Left_V01', 1.3, -1.434, 0.639, -99),
+      right: mv('Knife_CounterKill_Right_V01', 0.5, 0.777, 0.346, 114),
+      backLeft: mv('Knife_CounterKill_BackLeft_V01', 2.02, -0.632, -0.655, -44),
+    },
     ender: mv('ComboEnder', 0.37, 0, 1.2, 180, ''),
     step: 'Knife_Attack01_InitApp_V01',
   },
@@ -1314,7 +1321,15 @@ export function createRoom(ui: RoomUI): Room {
     s.a.endMove();
     combo = 0; streakT = 3.2; shake = 0.08;
     sfx.swing(); dlog('PERFECT parry', s.a.moveTime());
-    engage('counter', pickFresh(W().counter), s);
+    // an attacker beside or behind him gets the counter kill made for that side, so Jaspreet doesn't spin round first
+    let cm = pickFresh(W().counter);
+    const cd = W().counterDir;
+    if (cd) {
+      const jp = jas.group.position, sp = s.a.group.position, b = angDiff(look(sp.x - jp.x, sp.z - jp.z), jas.yaw), ab = Math.abs(b);
+      const side = ab < 0.9 ? null : ab < 2.2 ? (b > 0 ? cd.left : cd.right) : (b > 0 ? cd.backLeft : cd.backRight);
+      if (side) { cm = side; dlog('directional counter ' + side.clip); }
+    }
+    engage('counter', cm, s);
   }
 
   function dodge() {
@@ -1706,13 +1721,52 @@ export function createRoom(ui: RoomUI): Room {
   }
   /** a collapse starts where the body stands: bake the snap's visual offset into his spot, so he never slides or pops away */
   function keepPlace(a: Actor) { const o = a.offset; a.group.position.x += o.x; a.group.position.z += o.z; o.set(0, 0, 0); a.syncInner(); }
-  /** the two feet: the lowest bone on each side of the body, read once from a standing pose */
+  // leg chains (both rigs share the game's bone names): thigh, calf, ankle, toe
+  const LEGS = [['b_176183f0', 'b_060df401', 'b_58988870', 'b_058b96dd'], ['b_757f1291', 'b_863d09fc', 'b_9b14362c', 'b_e556c9be']];
+  /** the two feet (toe bones) */
   function feetOf(a: Actor): THREE.Object3D[] {
     const c = (a as any)._feet; if (c) return c;
+    const f = LEGS.map((l) => a.model.getObjectByName(l[3])).filter(Boolean) as THREE.Object3D[];
+    (a as any)._feet = f; (a as any)._fy = f.map(() => 1); (a as any)._fx = f.map(() => new THREE.Vector3()); return f;
+  }
+  /**
+   * Foot locking: while a body glides into a paired move, a planted foot stays where it was planted instead of
+   * skating with the glide. Two-bone IK bends the knee to keep the ankle on its spot; the foot lets go when the
+   * animation lifts it, and eases back over a few frames.
+   */
+  const _ik = { t: new THREE.Vector3(), k: new THREE.Vector3(), an: new THREE.Vector3(), g: new THREE.Vector3(), q: new THREE.Quaternion(), pq: new THREE.Quaternion(), wq: new THREE.Quaternion(), ax: new THREE.Vector3(), u: new THREE.Vector3(), v: new THREE.Vector3() };
+  function rotWorld(bone: THREE.Object3D, dq: THREE.Quaternion) {
+    bone.getWorldQuaternion(_ik.wq); bone.parent!.getWorldQuaternion(_ik.pq);
+    bone.quaternion.copy(_ik.pq.invert().multiply(dq).multiply(_ik.wq)); bone.updateMatrixWorld(true);
+  }
+  function footLock(a: Actor, dt: number) {
+    const x = a as any;
+    if (!x._legs) { x._legs = LEGS.map((l) => ({ b: l.map((n) => a.model.getObjectByName(n)), lock: null as THREE.Vector3 | null, w: 0, hold: new THREE.Vector3() })); if (x._legs.some((L: any) => L.b.some((o: any) => !o))) x._legs = []; }
+    if (a.frozen || !x._legs.length) return;
+    const gliding = a.offset.lengthSq() > 0.0004 || Math.abs(a.yawOff) > 0.02;
     a.group.updateMatrixWorld(true);
-    const w = new THREE.Vector3(); let L: THREE.Object3D | null = null, R: THREE.Object3D | null = null, ly = 9, ry = 9;
-    a.model.traverse((o: any) => { if (!o.isBone) return; o.getWorldPosition(w); a.group.worldToLocal(w); if (Math.abs(w.x) < 0.04) return; if (w.x < 0 && w.y < ly) { ly = w.y; L = o; } if (w.x > 0 && w.y < ry) { ry = w.y; R = o; } });
-    const f = [L, R].filter(Boolean) as unknown as THREE.Object3D[]; (a as any)._feet = f; (a as any)._fy = f.map(() => 1); (a as any)._fx = f.map(() => new THREE.Vector3()); return f;
+    for (const L of x._legs) {
+      const [T, K, A] = L.b as THREE.Object3D[];
+      A.getWorldPosition(_ik.an);
+      if (gliding && !L.lock && _ik.an.y < 0.14) { L.lock = _ik.an.clone(); L.w = 1; }
+      if (L.lock && (!gliding || _ik.an.y > 0.17)) { L.hold.copy(L.lock); L.lock = null; }
+      if (!L.lock) { L.w = Math.max(0, L.w - dt * 8); if (L.w <= 0) continue; }
+      const goal = _ik.g.copy(_ik.an).lerp(L.lock ?? L.hold, L.w);
+      T.getWorldPosition(_ik.t); K.getWorldPosition(_ik.k);
+      const la = _ik.t.distanceTo(_ik.k), lb = _ik.k.distanceTo(_ik.an), d = Math.min(_ik.t.distanceTo(goal), (la + lb) * 0.995);
+      if (d < 0.05) continue;
+      if (_ik.t.distanceTo(goal) > (la + lb) * 1.05) { L.lock = null; continue; } // out of reach: let the foot go
+      // 1) bend the knee so hip-to-ankle spans d
+      _ik.u.copy(_ik.t).sub(_ik.k).normalize(); _ik.v.copy(_ik.an).sub(_ik.k).normalize();
+      const cur = Math.acos(Math.min(1, Math.max(-1, _ik.u.dot(_ik.v))));
+      const want = Math.acos(Math.min(1, Math.max(-1, (la * la + lb * lb - d * d) / (2 * la * lb))));
+      _ik.ax.crossVectors(_ik.u, _ik.v); if (_ik.ax.lengthSq() < 1e-8) continue; _ik.ax.normalize();
+      rotWorld(K, _ik.q.setFromAxisAngle(_ik.ax, want - cur));
+      // 2) swing the thigh so the ankle lands on the goal
+      A.getWorldPosition(_ik.an);
+      _ik.u.copy(_ik.an).sub(_ik.t).normalize(); _ik.v.copy(goal).sub(_ik.t).normalize();
+      rotWorld(T, _ik.q.setFromUnitVectors(_ik.u, _ik.v));
+    }
   }
   /** a footstep plays when a foot comes down onto the floor, on Jaspreet and on the guards near him (quieter) */
   function footsteps(dt: number) {
@@ -1917,6 +1971,7 @@ export function createRoom(ui: RoomUI): Room {
         if (d < 1.0 && d > 1e-3) { const k = Math.min(1, dt * 10); g.x -= (dx / d) * (1.0 - d) * k; g.z -= (dz / d) * (1.0 - d) * k; }
       }
       s.a.update(dt);
+      footLock(s.a, dt);
       // some game death clips snap the hips back to standing height near their end while the body still lies flat,
       // which leaves him floating: those clips stop at their last grounded frame
       if (s.hp <= 0 && s.st !== 'dead' && s.a.move && DEATH_END[s.a.moveName] !== undefined && s.a.moveTime() >= DEATH_END[s.a.moveName]) {
@@ -2003,7 +2058,7 @@ export function createRoom(ui: RoomUI): Room {
         if (pk !== lastPrompt) { lastPrompt = pk; ui.onPrompts?.(padOn, cnt, chakCool <= 0); } }
       drawRadar();
       if (pdT > 0) pdT -= dt;
-      jas?.update(dt);
+      jas?.update(dt); if (jas) footLock(jas, dt);
       updateSoldiers(dt);
       updateChakram(dt);
       footsteps(dt);
@@ -2231,8 +2286,8 @@ export function createRoom(ui: RoomUI): Room {
   if (ui.renderer || /[?&]tbtest/.test(location.search)) (globalThis as any).__room = { get jas() { return jas; }, soldiers, get st() { return { hp, kills, wave, jMove, combo, dead, wi, closing: !!closing }; }, setWeapon, scene, camera, renderer, set speed(v: number) { tbScale = v; }, get log() { return fullLog; }, sim(sec: number, real = false) { const h0 = 1 / 60; for (let t = 0; t < sec; t += h0) { let h = h0; simT += h; time += h;
       if (real) { if (hitstop > 0) { hitstop -= h; h *= 0.06; } else if (slowmo > 0) { slowmo -= h; h *= 0.32; } } else { hitstop = 0; slowmo = 0; }
       if (pendingW !== null && !jMove && !closing) { setWeapon(pendingW); pendingW = null; }
-      if (pdT > 0) pdT -= h; updateJaspreet(h); jas?.update(h); updateSoldiers(h); updateChakram(h); } threats(); },
-    press(k: string) { room.key(k, true); room.key(k, false); }, headY(a: Actor) { return headPos(a).y; }, camStep(dt: number) { updateCamera(dt); }, heal() { hp = MAXHP; dead = false; }, get chak() { return chak; }, testMove, solvePair, get calib() { return calib; }, get W() { return W(); }, cam(p?: number[], t?: number[]) { camOverride = p && t ? { p: new THREE.Vector3(...p), t: new THREE.Vector3(...t) } : null; } };
+      if (pdT > 0) pdT -= h; updateJaspreet(h); jas?.update(h); if (jas) footLock(jas, h); updateSoldiers(h); updateChakram(h); } threats(); },
+    press(k: string) { room.key(k, true); room.key(k, false); }, feetChain(a: Actor) { const w = new THREE.Vector3(); return feetOf(a).map((f) => { const out: string[] = []; let b: any = f; for (let i = 0; i < 6 && b; i++) { b.getWorldPosition(w); out.push(b.name + ' ' + w.toArray().map((v: number) => v.toFixed(2)).join(',')); b = b.parent; } return out; }); }, headY(a: Actor) { return headPos(a).y; }, camStep(dt: number) { updateCamera(dt); }, heal() { hp = MAXHP; dead = false; }, get chak() { return chak; }, testMove, solvePair, get calib() { return calib; }, get W() { return W(); }, cam(p?: number[], t?: number[]) { camOverride = p && t ? { p: new THREE.Vector3(...p), t: new THREE.Vector3(...t) } : null; } };
   const room: Room = {
     start() { if (!ready) return; running = true; document.documentElement.dataset.game = 'on'; sfx.unlock(); reset(); canvas.requestPointerLock?.(); },
     setMuted(m) { sfx.setMuted(m); },
