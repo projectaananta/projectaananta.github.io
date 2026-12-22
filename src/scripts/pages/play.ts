@@ -49,6 +49,12 @@ onPage('play', {
         onReady() { go.disabled = false; if (label) label.textContent = 'Synchronized'; },
         onHud(hp, max, kills, wave) {
           if (cells) setCells(cells, Math.max(0, hp), max, hp < lastHp);
+          // desync warning, as in the game: red edges and a glitch on a hit, a steady red pulse once sync runs low
+          const stage = main.querySelector<HTMLElement>('[data-play]');
+          if (stage) {
+            stage.classList.toggle('is-low', hp > 0 && hp / max <= 0.34);
+            if (hp < lastHp && lastHp >= 0) { stage.classList.remove('is-hurt'); void stage.offsetWidth; stage.classList.add('is-hurt'); }
+          }
           lastHp = hp;
           if (hudKills) hudKills.textContent = String(kills);
           if (hudWave) hudWave.textContent = String(wave);
