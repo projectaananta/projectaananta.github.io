@@ -1684,7 +1684,7 @@ export function createRoom(ui: RoomUI): Room {
     dodgeCool -= dt; // cools during combos too, or a dodge taken once stays locked out while he keeps striking
     if (hurtT > 0) {
       hurtT -= dt;
-      if (blockHold > 0 && jas.moveName === 'U_Sword_Parry_Front_UR') { blockHold -= dt; if (jas.move && jas.moveTime() >= 0.36) jas.move.timeScale = 0; }
+      if (blockHold > 0 && jas.moveName === 'U_Sword_Parry_Front_UR' && jas.move && jas.moveTime() >= 0.36) jas.move.timeScale = 0;
       if (hurtT <= 0 && !dead) { blockHold = 0; jas.endMove(true); }
     }
     if (closing) {
