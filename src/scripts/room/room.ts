@@ -127,7 +127,8 @@ for (const w of WEAPONS) for (const m of [...w.kill, ...w.counter]) {
 }
 /** guards' own sword attacks (Unity sword set), hit = clip time of the blow */
 /** death clips whose hips snap back up near the end: hold the body at this clip time */
-const DEATH_END: Record<string, number> = { S_U_Heavy_Kill_Front_01: 2.4 };
+// measured by fight/br/deathsnap.mjs: the clip time where each guard death snaps his hips back up, less a frame or two
+const DEATH_END: Record<string, number> = { S_Knife_Kill_V02: 3.4, S_U_Sword_Kill_Front_02: 3.28, S_U_Sword_Kill_Front_03: 3.28, S_Kill_V01: 3.17, S_Knife_Kill_V05: 2.42, S_CounterKill_V01: 3.12, S_Knuckle_Kill_V01: 2.1, S_Knuckle_CounterKill_V01: 4.9, S_U_Long_Kill_Front_01: 3.28, S_U_Heavy_Kill_Front_01: 2.4 };
 const GUARD_ATK = [{ clip: 'U_Sword_Combo_01', hit: 0.69 }, { clip: 'U_Sword_Combo_02', hit: 0.65 }, { clip: 'U_Sword_Combo_04', hit: 0.63 }];
 type MoveId = 'a1' | 'a2' | 'a3' | 'kill' | 'counter' | 'ender';
 const CHAIN: MoveId[] = ['a1', 'a2', 'a3'];
