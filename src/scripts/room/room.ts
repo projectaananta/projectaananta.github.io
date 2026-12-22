@@ -1673,8 +1673,10 @@ export function createRoom(ui: RoomUI): Room {
       const faceJ = () => { s.a.yaw += angDiff(look(dx, dz), s.a.yaw) * (1 - Math.exp(-dt * 8)); };
       if (s.st !== 'dead') alive++;
       if (s.hp <= 0 && s.st !== 'dead') {
-        (s as any).deadT = ((s as any).deadT ?? 0) + dt;
-        const outside = s.st !== 'react' && s.st !== 'enter' && !(jTarget === s && jMove) && !(closing && closing.s === s);
+        const paired = (jTarget === s && !!jMove) || (!!closing && closing.s === s);
+        // the clock only runs once his killer's paired move is over: long kills land their blow at 3 s and more
+        (s as any).deadT = paired ? 0 : ((s as any).deadT ?? 0) + dt;
+        const outside = s.st !== 'react' && s.st !== 'enter' && !paired;
         // one death path: any guard at 0 hp who isn't on his way down within 1.6 s collapses now, whatever holds him
         const late = (s as any).deadT > 1.6 && !(s as any).fell && s.a.worldHips(v1).y > 0.6;
         if (outside || late) { s.st = 'react'; s.t = 0; s.glint.visible = false; if (isAtk(s)) dropAtk(s); fallDown(s); dlog('fall ' + (late ? '(forced) ' : '') + s.slot); }
