@@ -22,6 +22,21 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 const K = '79e66c96606d7311904df0b10f299117d36d6f623dbaef3bade7ef0f82b677b3'.match(/../g)!.map((h) => parseInt(h, 16));
 const HIPS = 'b_ded10611';
 const RHAND = 'b_75f94d30';
+/** Syndicate's block-turns (FightNav_Soldier_Block_StrafeTurn), in place, + is to his left. from/to cut out the turn itself.
+ * One set per stance (see Stance): TurnL_ as shipped, TurnS_ and TurnH_ mirrored in the legs for the right-foot-forward weapons. */
+const BLOCK_TURNS = [
+  { side: 'L45', deg: 45, from: 0.33, to: 0.62, speed: 1.6 }, { side: 'L90', deg: 90, from: 0.2, to: 0.6, speed: 1.7 },
+  { side: 'L135', deg: 135, from: 0.12, to: 0.58, speed: 1.7 }, { side: 'L180', deg: 180, from: 0.3, to: 0.7, speed: 1.35 },
+  { side: 'R45', deg: -45, from: 0.33, to: 0.62, speed: 1.6 }, { side: 'R90', deg: -90, from: 0.2, to: 0.6, speed: 1.7 },
+  { side: 'R135', deg: -135, from: 0.12, to: 0.58, speed: 1.7 }, { side: 'R180', deg: -180, from: 0.3, to: 0.7, speed: 1.35 },
+];
+/** which foot leads. The knife, katar and spear clips start left foot forward (L, loco_Idle); Unity's sword (S) and mace (H) clips
+ * start right foot forward, so those weapons wait in the game's own sword and heavy idles. Waiting in the knife idle
+ * made him twist about 110 degrees into every talwar strike and parry, even with the guard straight ahead. */
+type Stance = 'L' | 'S' | 'H';
+const STANCE_IDLE: Record<Stance, string> = { L: 'loco_Idle', S: 'Idle_Sword', H: 'Idle_Heavy' };
+/** clips that end right foot forward */
+const RIGHT_FOOT = /^(U_Sword|U_Heavy|TurnS|TurnH|DodgeBackS|DodgeBackH)/;
 const SPEED = 1.3; // fight clips a touch faster than game time
 // The glide that brings a body onto its spot is a critically damped spring, not a plain exponential: the
 // exponential starts at full speed (a strike's lunge covered 0.31 m in its first frame, 19 m/s), the spring
@@ -47,13 +62,16 @@ interface Weapon {
   parry?: boolean;
   /** a weapon whose strikes are one long combo clip: each press plays the next blow in order */
   chain?: Mv[];
+  stance?: Stance;
+  /** degrees his hips lead past the guard as the parry opens: the step round ends there, so the parry picks up without a twist */
+  lead?: number;
   /** counter kills that start from where the attacker stands: to his left, right or behind */
   counterDir?: { left?: Mv; right?: Mv; backLeft?: Mv; backRight?: Mv };
 }
 const WEAPONS: Weapon[] = [
   {
     parry: true,
-    id: 'talwar', label: 'Talwar', mesh: 'Jaspreet_talwar',
+    id: 'talwar', stance: 'S', lead: 28, label: 'Talwar', mesh: 'Jaspreet_talwar',
     front: [mv('U_Sword_Combo_01', 0.69, 0, 1.45, 180), mv('U_Sword_Combo_02', 0.65, 0, 1.4, 180), mv('U_Sword_Combo_03', 0.65, 0, 1.153, 180)],
     left: [mv('U_Sword_Combo_02', 0.65, 0, 1.4, 180)], right: [mv('U_Sword_Combo_03', 0.65, 0, 1.153, 180)], backLeft: [mv('U_Sword_Combo_04', 0.63, 0, 1.25, 180)], backRight: [mv('U_Sword_Combo_04', 0.63, 0, 1.25, 180)],
     a2: [mv('U_Sword_Combo_02', 0.65, 0, 1.4, 180), mv('U_Sword_Combo_04', 0.63, 0, 1.25, 180)],
@@ -98,7 +116,7 @@ const WEAPONS: Weapon[] = [
   },
   {
     parry: true,
-    id: 'nagni', label: 'Nagni barsha', mesh: 'Jaspreet_nagni',
+    id: 'nagni', lead: 118, label: 'Nagni barsha', mesh: 'Jaspreet_nagni',
     front: [mv('U_Long_Combo_01', 0.37, 0, 2.05, 180), mv('U_Long_Combo_02', 0.84, 0, 1.85, 180)],
     left: [mv('U_Long_Combo_02', 0.84, 0, 1.85, 180)], right: [mv('U_Long_Combo_03', 1.26, 0, 1.8, 180)], backLeft: [mv('U_Long_Combo_05', 0.33, 0, 2.35, 180)], backRight: [mv('U_Long_Combo_05', 0.33, 0, 2.35, 180)],
     a2: [mv('U_Long_Combo_03', 1.26, 0, 1.8, 180)],
@@ -110,7 +128,7 @@ const WEAPONS: Weapon[] = [
   },
   {
     parry: true,
-    id: 'gada', label: 'Gada', mesh: 'Jaspreet_gada',
+    id: 'gada', stance: 'H', lead: 65, label: 'Gada', mesh: 'Jaspreet_gada',
     front: [mvLate('U_Heavy_Combo_Finisher_01', 0.9, 1.446, 'S_U_Heavy_Combo_01', 0.101, 176)],
     // Unity's heavy set: Finisher_02 has no swing in it (measured weapon speed never passes 7 m/s), so only 01 and 03 strike
     left: [mvLate('U_Heavy_Combo_Finisher_03', 0.65, 1.333, 'S_U_Heavy_Combo_03', 0.709, 132)], right: [mvLate('U_Heavy_Combo_Finisher_01', 0.9, 1.446, 'S_U_Heavy_Combo_01', 0.101, 176)], backLeft: [mvLate('U_Heavy_Combo_Finisher_03', 0.65, 1.333, 'S_U_Heavy_Combo_03', 0.709, 132)], backRight: [mvLate('U_Heavy_Combo_Finisher_03', 0.65, 1.333, 'S_U_Heavy_Combo_03', 0.709, 132)],
@@ -358,7 +376,23 @@ class Actor {
    * clip in both packs animates the root, so the mixer's last value is always the right base. */
   pin = new THREE.Vector3();
   /** take the pin off the root, leaving the mixer's own value */
-  unpin() { this.root.position.sub(this.pin); this.pin.set(0, 0, 0); }
+  unpin() {
+    this.root.position.sub(this.pin); this.pin.set(0, 0, 0);
+    // same trap for the rotations: the pose fade and the foot lock write on top of the mixer's values, and on a frame where
+    // the clip holds still (every clip's first 0.033 s) the mixer didn't rewrite them, so the fade was applied twice and
+    // the feet leapt 40 cm up and back in one frame at the start of a move
+    if (this.rawOK) { for (let i = 0; i < this.bones.length; i++) this.bones[i].quaternion.copy(this.raw[i]); this.hips.quaternion.copy(this.rawHip); }
+  }
+  raw: THREE.Quaternion[] = [];
+  rawHip = new THREE.Quaternion();
+  rawOK = false;
+  /** advance the clips and remember the mixer's own rotations, before anything is layered on them */
+  mix(dt: number) {
+    this.mixer.update(dt);
+    if (this.raw.length !== this.bones.length) this.raw = this.bones.map(() => new THREE.Quaternion());
+    for (let i = 0; i < this.bones.length; i++) this.raw[i].copy(this.bones[i].quaternion);
+    this.rawHip.copy(this.hips.quaternion); this.rawOK = true;
+  }
   acts = new Map<string, THREE.AnimationAction>();
   loco: THREE.AnimationAction[] = [];
   locoT = [1, 0, 0];
@@ -367,6 +401,7 @@ class Actor {
   anchor = new THREE.Vector2();
   rest = new THREE.Vector2();
   refQ = new THREE.Quaternion();
+  refQInv = new THREE.Quaternion();
   prev: THREE.Vector2 | null = null;
   offset = new THREE.Vector3();
   yawOff = 0;
@@ -429,11 +464,11 @@ class Actor {
       a.setLoop(THREE.LoopRepeat, Infinity); a.play(); return a;
     });
     this.loco.forEach((a, i) => a.setEffectiveWeight(i === 0 ? 1 : 0));
-    this.mixer.update(0);
+    this.mix(0);
     this.group.updateMatrixWorld(true);
     const h = this.hipsLocal();
     this.rest.set(h.x, h.z); this.anchor.copy(this.rest);
-    this.refQ.copy(this.hipsQ());
+    this.refQ.copy(this.hipsQ()); this.refQInv.copy(this.refQ).invert();
   }
 
   // inertialization (Bollo, GDC 2016): a hard cut keeps the old pose as a per-bone offset that decays
@@ -442,6 +477,25 @@ class Actor {
   inertQ: THREE.Quaternion[] | null = null;
   inertT = 0;
   grabPose() { this.cutY = this.root.position.y; return this.bones.map((b) => b.quaternion.clone()); }
+  /** the hips' tilt (not their facing: keepFacing and the glide own that) also fades from the old pose. Without it a cut
+   * into a clip whose hips lean differently swung both legs at once and threw the feet up to a metre in one frame. */
+  preHW = new THREE.Quaternion();
+  hipInertQ: THREE.Quaternion | null = null;
+  startHipInertia() {
+    this.group.updateMatrixWorld(true);
+    const d = this.preHW.clone().multiply(this.hips.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize();
+    if (d.w < 0) d.set(-d.x, -d.y, -d.z, -d.w);
+    const tw = new THREE.Quaternion(0, d.y, 0, d.w); if (tw.lengthSq() < 1e-9) { this.hipInertQ = null; return; }
+    this.hipInertQ = d.multiply(tw.normalize().invert()).normalize();
+    this.applyHipInertia(Math.exp((-0.6931 * this.inertT) / 0.1));
+  }
+  applyHipInertia(k: number) {
+    if (!this.hipInertQ) return;
+    this.group.updateMatrixWorld(true);
+    const hw = this.hips.getWorldQuaternion(new THREE.Quaternion()), pw = this.hips.parent!.getWorldQuaternion(new THREE.Quaternion());
+    this.hips.quaternion.copy(pw.invert().multiply(q1.identity().slerp(this.hipInertQ, k).multiply(hw))).normalize();
+    this.hips.updateMatrixWorld(true);
+  }
   /** the root's height also fades from the old pose (its rotation doesn't: that carries the facing). Without it the
    * hips dropped up to 14 cm in one frame on a cut into a crouched move, and the legs, still fading from the old
    * pose, pushed the feet into the floor. cutY: root height when the pose was grabbed; inertY: old minus new. */
@@ -460,9 +514,34 @@ class Actor {
     if (!this.inertQ) { this.inertYNow = 0; return; }
     this.inertT += dt;
     const k = Math.exp((-0.6931 * this.inertT) / 0.1);
-    if (k < 0.01) { this.inertQ = null; this.inertYNow = 0; return; }
+    if (k < 0.01) { this.inertQ = null; this.hipInertQ = null; this.inertYNow = 0; return; }
     this.inertYNow = this.inertY * k;
     for (let i = 0; i < this.bones.length; i++) this.bones[i].quaternion.premultiply(q1.identity().slerp(this.inertQ[i], k)).normalize();
+    if (dt > 0) this.applyHipInertia(k);
+  }
+
+  /** the hips' orientation when he stands facing dead ahead, left foot and right foot forward: what a clip's end is measured against */
+  refL: THREE.Quaternion | null = null;
+  refR: THREE.Quaternion | null = null;
+  stance: Stance = 'L';
+  /** wait in another idle from now on, stepping into it from the live pose */
+  setStance(st: Stance) {
+    const a = this.action(STANCE_IDLE[st]);
+    if (st === this.stance || !a || this.frozen) return;
+    if (this.move) this.endMove(true);
+    this.refL ??= this.refQ.clone();
+    const before = this.worldHips(new THREE.Vector3()), pre = this.grabPose(); this.hips.getWorldQuaternion(this.preHW);
+    this.loco[0].stop(); this.stance = st;
+    a.reset(); a.setLoop(THREE.LoopRepeat, Infinity); a.play(); this.loco[0] = a;
+    this.locoT = [1, 0, 0]; this.loco.forEach((l, i) => l.setEffectiveWeight(i === 0 ? 1 : 0));
+    this.unpin(); this.mix(0); this.group.updateMatrixWorld(true);
+    const h = this.hipsLocal(); this.rest.set(h.x, h.z); this.anchor.copy(this.rest); this.prev = null;
+    this.refQ.copy(this.hipsQ()); this.refQInv.copy(this.refQ).invert();
+    if (st !== 'L') this.refR = this.refQ.clone();
+    this.startInertia(pre); this.pinNow();
+    this.offset.add(before.sub(this.worldHips(new THREE.Vector3())).setY(0));
+    this.syncInner();
+    this.startHipInertia();
   }
 
   /** every clip this actor can play, by name (a later clip with the same name wins, as before) */
@@ -484,7 +563,10 @@ class Actor {
   hipsYaw() {
     this.group.updateMatrixWorld(true);
     if (this.hips.getWorldPosition(vYaw).y < 0.5) return null;
-    this.hips.getWorldQuaternion(qYaw);
+    // facing = the hips' turn away from their rest pose, not the raw bone rotation: the hips bone is tilted in the rig, so
+    // its raw yaw read 100 degrees off in the parry's opening pose, and keepFacing then spun him that far to "keep" it
+    const hq = this.hipsQ().multiply(this.refQInv);
+    this.inner.getWorldQuaternion(qYaw).multiply(hq);
     return 2 * Math.atan2(qYaw.y, qYaw.w);
   }
   /** after a cut, turn the body back to the facing it had (`before`, from hipsYaw) and let the glide turn it out:
@@ -517,7 +599,9 @@ class Actor {
   /** Bake the move's ending root position and facing into the group so loco picks up from there. */
   absorb(keepYaw = false) {
     this.group.updateMatrixWorld(true);
-    const dq = this.hipsQ().multiply(this.refQ.clone().invert());
+    // measured against the stance the clip ends in: a right-foot-forward clip read against the left-foot idle left him 110 degrees off
+    const ref = (RIGHT_FOOT.test(this.moveName) ? this.refR : this.refL) ?? this.refQ;
+    const dq = this.hipsQ().multiply(ref.clone().invert());
     const f = new THREE.Vector3(0, 0, 1).applyQuaternion(dq);
     // a looping run pose twists the pelvis 50+ degrees mid-stride: baking that into the facing flips him in one frame
     const dyaw = keepYaw ? 0 : Math.atan2(f.x, f.z);
@@ -540,9 +624,9 @@ class Actor {
     const a = this.action(name);
     if (!a) return 0;
     this.moveEnd = to;
-    const facing = this.hipsYaw();
+    const facing = this.hipsYaw(); this.hips.getWorldQuaternion(this.preHW); // both before absorb() turns the group
+    const before = this.worldHips(new THREE.Vector3()); // where he is on screen, also before absorb() moves the group
     if (this.move) this.absorb(this.moveName === 'Dodge');
-    const before = this.worldHips(new THREE.Vector3());
     if (this.move && this.move !== a) { this.move.setEffectiveWeight(snap ? 0 : this.move.getEffectiveWeight()); this.fading = this.move; }
     a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = speed; a.time = at; a.play();
     this.move = a; this.moveName = name;
@@ -550,12 +634,13 @@ class Actor {
       const pre = this.grabPose();
       this.fading?.stop(); this.fading = null;
       a.setEffectiveWeight(1); this.loco.forEach((l) => l.setEffectiveWeight(0));
-      this.unpin(); this.mixer.update(0); this.startInertia(pre); this.group.updateMatrixWorld(true);
+      this.unpin(); this.mix(0); this.startInertia(pre); this.group.updateMatrixWorld(true);
       const h = this.hipsLocal(); this.anchor.set(h.x, h.z); this.prev = new THREE.Vector2(h.x, h.z);
       const after = this.worldHips(new THREE.Vector3());
       this.offset.add(before.sub(after).setY(0));
       this.syncInner();
       this.keepFacing(facing);
+      this.startHipInertia();
     } else {
       // a crossfade keeps facing as it was: the fading clip still shows the turn absorb() just baked in, so
       // a correction here would have to follow the fade, and a spring made him swing away and back
@@ -568,17 +653,42 @@ class Actor {
   endMove(keepYaw = false) {
     this.ease = 7;
     if (!this.move) return;
-    const facing = this.hipsYaw();
-    this.absorb(keepYaw);
+    const facing = this.hipsYaw(); this.hips.getWorldQuaternion(this.preHW); // both before absorb() turns the group
     const before = this.worldHips(new THREE.Vector3()), pre = this.grabPose();
+    this.absorb(keepYaw);
     this.move.stop(); this.move = null; this.moveName = ''; this.moveEnd = 0;
     this.fading?.stop(); this.fading = null;
     this.locoT = [1, 0, 0];
     this.loco.forEach((l, i) => l.setEffectiveWeight(i === 0 ? 1 : 0));
-    this.unpin(); this.mixer.update(0); this.startInertia(pre); this.group.updateMatrixWorld(true);
+    this.unpin(); this.mix(0); this.startInertia(pre); this.pinNow();
     this.offset.add(before.sub(this.worldHips(new THREE.Vector3())).setY(0));
     this.syncInner();
     this.keepFacing(facing);
+    this.startHipInertia();
+  }
+
+  /** hold the hips over the anchor by moving the skeleton's root (h: where they are now, in the inner frame) */
+  pinTo(h: THREE.Vector3) {
+    const rp = this.root.parent!;
+    v1.set(this.anchor.x - h.x, 0, this.anchor.y - h.z);
+    v2.set(0, 0, 0);
+    this.inner.localToWorld(v1); this.inner.localToWorld(v2);
+    rp.worldToLocal(v1); rp.worldToLocal(v2);
+    this.pin.copy(v1.sub(v2)); this.pin.y += this.inertYNow; this.root.position.add(this.pin);
+  }
+  /** pin at once after a cut: the idles sway, so measured unpinned he hopped up to 17 cm back to the anchor on the next frame */
+  pinNow() {
+    this.root.position.y -= this.inertYNow; this.pin.y -= this.inertYNow; this.group.updateMatrixWorld(true);
+    this.pinTo(this.hipsLocal()); this.group.updateMatrixWorld(true);
+  }
+  /** make where he is on screen his real place, with no glide left over (moves that go nowhere in particular: hops, turns) */
+  settleHere() {
+    this.group.position.add(this.offset); this.offset.set(0, 0, 0); this.offVel.set(0, 0, 0); this.syncInner();
+  }
+  /** turn about his hips instead of the group's origin, which can be half a metre away */
+  turnBy(d: number) {
+    const at = this.worldHips(new THREE.Vector3()); this.yaw += d; this.syncInner();
+    this.group.position.add(at.sub(this.worldHips(new THREE.Vector3())).setY(0)); this.group.updateMatrixWorld(true);
   }
 
   /** dead bodies keep their last frame */
@@ -598,7 +708,7 @@ class Actor {
       this.loco.forEach((l, i) => l.setEffectiveWeight(l.getEffectiveWeight() + (this.locoT[i] - l.getEffectiveWeight()) * k));
     }
     this.unpin(); // back to the mixer's value; the mixer rewrites it when the clip's root moves (see pin)
-    this.mixer.update(dt);
+    this.mix(dt);
     this.applyInertia(dt);
     // root motion: hips travel in the clip moves the group; the hips stay pinned at the anchor
     this.group.updateMatrixWorld(true);
@@ -611,12 +721,7 @@ class Actor {
     // pin by moving the skeleton's root bone, not the hips: in the game rig the spine, arms and
     // weapon hang off the root beside the hips, so moving the hips alone tore the body apart
     this.group.updateMatrixWorld(true);
-    const rp = this.root.parent!;
-    v1.set(this.anchor.x - h.x, 0, this.anchor.y - h.z);
-    v2.set(0, 0, 0);
-    this.inner.localToWorld(v1); this.inner.localToWorld(v2);
-    rp.worldToLocal(v1); rp.worldToLocal(v2);
-    this.pin.copy(v1.sub(v2)); this.pin.y += this.inertYNow; this.root.position.add(this.pin);
+    this.pinTo(h);
     // visual offset closes on a critically damped spring so snapped pairs slide into place instead of popping,
     // and start from rest instead of lurching. Exact solution per step, so it's stable at any rate or frame time:
     // x' = (x + (v + w x) dt) e^(-w dt), v' = (v - w (v + w x) dt) e^(-w dt)
@@ -1075,6 +1180,7 @@ export function createRoom(ui: RoomUI): Room {
     const n = (i + WEAPONS.length) % WEAPONS.length;
     if (n !== wi) prevW = wi;
     wi = n;
+    jas?.setStance(WEAPONS[wi].stance ?? 'L');
     ui.onArms?.(WEAPONS[wi].id, WEAPONS[prevW].id, WEAPONS[wi].label);
     swapTween(WEAPONS[prevW].mesh, WEAPONS[wi].mesh);
     ui.onWeapon?.(WEAPONS.map((w) => w.label), wi, show);
@@ -1471,7 +1577,6 @@ export function createRoom(ui: RoomUI): Room {
     // perfect parry: he's thrown off balance, the counter lands, and a takedown chain opens.
     // The clash sound and sparks fire when the blades meet in the clip, not on the key press.
     s.hp = W().parry ? 1 : 0; s.stun = W().parry ? 3 : 0;
-    s.a.endMove();
     combo = 0; streakT = 3.2; shake = 0.08;
     sfx.swing(); dlog('PERFECT parry', s.a.moveTime());
     // an attacker beside or behind him gets the counter kill made for that side, so Jaspreet doesn't spin round first
@@ -1480,9 +1585,45 @@ export function createRoom(ui: RoomUI): Room {
     if (cd) {
       const jp = jas.group.position, sp = s.a.group.position, b = angDiff(look(sp.x - jp.x, sp.z - jp.z), jas.yaw), ab = Math.abs(b);
       const side = ab < 0.9 ? null : ab < 2.2 ? (b > 0 ? cd.left : cd.right) : (b > 0 ? cd.backLeft : cd.backRight);
-      if (side) { cm = side; dlog('directional counter ' + side.clip); }
+      if (side) { cm = side; dlog('directional counter ' + side.clip); s.a.endMove(); engage('counter', cm, s); return; }
     }
+    if (stepRound(cm, s)) return;
+    squareUp(s);
     engage('counter', cm, s);
+  }
+
+  /** stop his swing and stand him square to Jaspreet: cut mid-swing, his body's twist was read as his facing, and the spear and mace
+   * parries (placed off his facing) swung Jaspreet round to the wrong side of him */
+  function squareUp(s: Soldier) {
+    s.a.endMove(true);
+    const jp = jas!.group.position, sp = s.a.group.position; turnTo(s.a, look(jp.x - sp.x, jp.z - sp.z));
+  }
+
+  /** the parry only faces forward. For a guard further round than 35 degrees he first steps round to him with the game's
+   * own block-turn (planted feet, guard up), and the parry follows from there. It used to spin him on the spot. */
+  let turning: { m: Mv; s: Soldier; to: number; warp: number } | null = null;
+  function stepRound(m: Mv, s: Soldier) {
+    if (!jas) return false;
+    if (jas.move) jas.endMove();
+    const jp = jas.group.position, sp = s.a.group.position, b = angDiff(look(sp.x - jp.x, sp.z - jp.z), jas.yaw);
+    // in front of him: straight into the parry (the spear's opens with his back foot leading, so it always steps round)
+    if (Math.abs(b) < 0.61 && (W().lead ?? 0) < 90) return false;
+    const lead = ((W().lead ?? 0) * Math.PI) / 180, need = angDiff(b + lead, 0);
+    if (Math.abs(need) < 0.4) return false; // his hips are already where the parry opens
+    let best = BLOCK_TURNS[0], bd = 9;
+    for (const t of BLOCK_TURNS) { const e = Math.abs(angDiff(need, (t.deg * Math.PI) / 180)); if (e < bd) { bd = e; best = t; } }
+    if (!jas.play('Turn' + (W().stance ?? 'L') + '_' + best.side, { snap: true, at: best.from, to: best.to, speed: best.speed })) return false;
+    jas.settleHere();
+    const real = (best.to - best.from) / best.speed;
+    // the clip turns in 45 degree steps: the few degrees left over are spread across the step
+    turning = { m, s, to: best.to, warp: angDiff(need, (best.deg * Math.PI) / 180) / real };
+    if (isAtk(s)) dropAtk(s);
+    s.st = 'held'; s.t = 0; s.glint.visible = false;
+    // his cut keeps coming, slowed so it is still on its way down when the blades meet
+    if (s.a.move) s.a.move.timeScale = Math.min(s.a.move.timeScale, Math.max(0, s.atk.hit - 0.12 - s.a.moveTime()) / real);
+    jTarget = s; jMove = 'counter'; jMv = m; jHitDone = false; jMoveT = 0;
+    dlog('block turn ' + best.side + ' for ' + Math.round(b * 57.3) + ' deg');
+    return true;
   }
 
   function dodge() {
@@ -1512,8 +1653,9 @@ export function createRoom(ui: RoomUI): Room {
     hopYaw = null;
     if (jas.action('DodgeBack')) {
       const away = look(-dodgeDir.x, -dodgeDir.z);
-      hopYaw = away; dodgeTurn = false;
-      jas.play('DodgeBack', { speed: 1.25, at: 0.04 });
+      hopYaw = away; dodgeTurn = false; jas.settleHere();
+      const st = W().stance ?? 'L';
+      jas.play(st === 'L' ? 'DodgeBack' : 'DodgeBack' + st, { snap: true, speed: 1.25, at: 0.04 }); jas.settleHere();
       return;
     }
     jas.play('Dodge', { speed: 1.5 });
@@ -1802,6 +1944,13 @@ export function createRoom(ui: RoomUI): Room {
       return;
     }
     if (!jMove && !closing && streakT > 0) streakT -= dt;
+    if (turning) {
+      const u = turning;
+      if (u.s.st !== 'held') { turning = null; jas.endMove(); jMove = null; jMv = null; jTarget = null; return; }
+      jas.turnBy(u.warp * dt);
+      if (jas.moveTime() >= u.to - 0.005) { turning = null; jas.endMove(); squareUp(u.s); engage('counter', u.m, u.s); }
+      return;
+    }
     if (jMove) {
       jMoveT += dt;
       const m = jMv!;
@@ -1909,9 +2058,9 @@ export function createRoom(ui: RoomUI): Room {
     if (hopYaw !== null) {
       // the hop: the clip moves him; turn onto the hop line in its first beat, then let him recover or cancel
       if (dodgeT > 0) dodgeT -= dt;
-      jas.yaw += angDiff(hopYaw, jas.yaw) * (1 - Math.exp(-dt * 18));
+      jas.turnBy(angDiff(hopYaw, jas.yaw) * (1 - Math.exp(-dt * 18)));
       clampArena(jas.group.position);
-      if (jas.moveName !== 'DodgeBack' || jas.moveTime() >= 1.05) { hopYaw = null; dodgeT = 0; if (jas.moveName === 'DodgeBack') jas.endMove(true); }
+      if (!jas.moveName.startsWith('DodgeBack') || jas.moveTime() >= 1.05) { hopYaw = null; dodgeT = 0; if (jas.moveName.startsWith('DodgeBack')) jas.endMove(true); }
       else if (dodgeT <= 0 && jas.moveTime() > 0.7 && inputDir() && !dead) { hopYaw = null; jas.endMove(true); }
       else return;
     }
@@ -1973,7 +2122,8 @@ export function createRoom(ui: RoomUI): Room {
     const x = a as any;
     if (!x._legs) { x._legs = LEGS.map((l) => ({ b: l.map((n) => a.model.getObjectByName(n)), lock: null as THREE.Vector3 | null, rel: new THREE.Vector3(), w: 0, hold: new THREE.Vector3() })); if (x._legs.some((L: any) => L.b.some((o: any) => !o))) x._legs = []; }
     if (a.frozen || !x._legs.length) return;
-    const gliding = a.offset.lengthSq() > 0.0004 || Math.abs(a.yawOff) > 0.02;
+    // a cut fading from the old pose counts too: the legs blend across, and a planted foot should stay put while they do
+    const gliding = a.offset.lengthSq() > 0.0004 || Math.abs(a.yawOff) > 0.02 || !!a.inertQ;
     a.group.updateMatrixWorld(true);
     for (const L of x._legs) {
       const [T, K, A] = L.b as THREE.Object3D[];
@@ -2394,7 +2544,7 @@ export function createRoom(ui: RoomUI): Room {
     for (const s of soldiers) scene.remove(s.a.group, s.glint);
     soldiers.length = 0; spawnQueue.length = 0;
     for (const m of splats) scene.remove(m); splats.length = 0;
-    hp = MAXHP; kills = 0; wave = 0; dead = false; meter = 0; meterT = 0; slowmo = 0; streakT = 0; killCam = 0; dodgeT = 0; dodgeCool = 0; hopYaw = null; combo = 0; queued = false; jMove = null; jMv = null; closing = null; jTarget = null; attackToken = null; second = null; third = null; blockBy = null; tokenCool = 1.5; hurtT = 0; staggered = false;
+    hp = MAXHP; kills = 0; wave = 0; dead = false; meter = 0; meterT = 0; slowmo = 0; streakT = 0; killCam = 0; dodgeT = 0; dodgeCool = 0; hopYaw = null; combo = 0; queued = false; jMove = null; jMv = null; closing = null; jTarget = null; attackToken = null; second = null; third = null; blockBy = null; turning = null; tokenCool = 1.5; hurtT = 0; staggered = false;
     if (jas) { if (jas.busy) jas.endMove(); jas.group.position.set(0, 0, 0); jas.yaw = 0; jas.stopGlide(); }
     camYaw = 0; camPitch = 0.16;
     hud();
@@ -2478,7 +2628,7 @@ export function createRoom(ui: RoomUI): Room {
   /** test hook: play one paired move from the current weapon on guard 0, with an optional spacing override */
   function testMove(kind: string, idx: number, y?: number) {
     const s = soldiers[0]; if (!jas || !s) return null;
-    const list = (W() as any)[kind]; const base: Mv = Array.isArray(list) ? list[idx] : list; if (!base) return null;
+    const list = kind.split('.').reduce((o: any, k) => o?.[k], W() as any); const base: Mv = Array.isArray(list) ? list[idx] : list; if (!base) return null;
     const m: Mv = { ...base, pl: { ...base.pl, y: y ?? base.pl.y } };
     for (const o of soldiers) if (o !== s) o.a.group.position.set(20, 0, 20);
     s.hp = 99; s.st = 'hold'; s.fade = 1; s.a.model.traverse((o: any) => { if (o.isMesh) { o.material.opacity = 1; o.material.transparent = false; o.material.needsUpdate = true; } });
@@ -2532,7 +2682,7 @@ export function createRoom(ui: RoomUI): Room {
       if (real) { if (hitstop > 0) { hitstop -= h; h *= 0.06; } else if (slowmo > 0) { slowmo -= h; h *= 0.32; } } else { hitstop = 0; slowmo = 0; }
       if (pendingW !== null && !jMove && !closing) { setWeapon(pendingW); pendingW = null; }
       if (pdT > 0) pdT -= h; updateJaspreet(h); jas?.update(h); if (jas) footLock(jas, h); updateSoldiers(h); updateChakram(h); stepTracers(h); stepSwap(h); tickMeter(h); } threats(); }, takedown,
-    press(k: string) { room.key(k, true); room.key(k, false); }, key(k: string, d: boolean) { room.key(k, d); }, feetChain(a: Actor) { const w = new THREE.Vector3(); return feetOf(a).map((f) => { const out: string[] = []; let b: any = f; for (let i = 0; i < 6 && b; i++) { b.getWorldPosition(w); out.push(b.name + ' ' + w.toArray().map((v: number) => v.toFixed(2)).join(',')); b = b.parent; } return out; }); }, headY(a: Actor) { return headPos(a).y; }, camStep(dt: number) { updateCamera(dt); }, heal() { hp = MAXHP; dead = false; }, setHp(n: number) { hp = n; hud(); }, reset() { reset(); }, get chak() { return chak; }, testMove, solvePair, get calib() { return calib; }, get W() { return W(); }, cam(p?: number[], t?: number[]) { camOverride = p && t ? { p: new THREE.Vector3(...p), t: new THREE.Vector3(...t) } : null; } };
+    press(k: string) { room.key(k, true); room.key(k, false); }, key(k: string, d: boolean) { room.key(k, d); }, feetChain(a: Actor) { const w = new THREE.Vector3(); return feetOf(a).map((f) => { const out: string[] = []; let b: any = f; for (let i = 0; i < 6 && b; i++) { b.getWorldPosition(w); out.push(b.name + ' ' + w.toArray().map((v: number) => v.toFixed(2)).join(',')); b = b.parent; } return out; }); }, headY(a: Actor) { return headPos(a).y; }, camStep(dt: number) { updateCamera(dt); }, heal() { hp = MAXHP; dead = false; }, setHp(n: number) { hp = n; hud(); }, reset() { reset(); }, get chak() { return chak; }, get turning() { return turning; }, testMove, solvePair, get calib() { return calib; }, get W() { return W(); }, cam(p?: number[], t?: number[]) { camOverride = p && t ? { p: new THREE.Vector3(...p), t: new THREE.Vector3(...t) } : null; } };
   const room: Room = {
     start() { if (!ready) return; running = true; document.documentElement.dataset.game = 'on'; sfx.unlock(); reset(); canvas.requestPointerLock?.(); },
     setMuted(m) { sfx.setMuted(m); },
