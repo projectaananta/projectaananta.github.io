@@ -1439,7 +1439,8 @@ export function createRoom(ui: RoomUI): Room {
       const to = tgt.clone().sub(c.o.position), L = to.length(), step = 19 * dt;
       if (L <= step || (s && s.st === 'dead') || c.t > 1.2) {
         c.hit = true; c.o.position.copy(tgt);
-        if (s && s.st !== 'dead' && s.hp > 0) {
+        // a guard locked in a kill with Jaspreet is left alone: knocking him away leaves the blade cutting air
+        if (s && s.st !== 'dead' && s.hp > 0 && !(s === jTarget && jMove) && !(closing && closing.s === s)) {
           if (isAtk(s)) dropAtk(s);
           if (s.flash) s.flash.visible = false; s.glint.visible = false;
           const away = tgt.clone().sub(home).setY(0).normalize();
@@ -1464,6 +1465,8 @@ export function createRoom(ui: RoomUI): Room {
   }
   function hurtJaspreet(from: Soldier, dmg = 1) {
     if (!jas || dead || dodgeT > 0) return;
+    // kills and counters are committed: nothing interrupts them, as in the game
+    if (jMove === 'kill' || jMove === 'counter') return;
     if (closing) { if (closing.s.st === 'held') closing.s.st = 'hold'; closing = null; }
     hp -= dmg; hud(); shake = 0.25; hitstop = 0.05; sfx.hurt(); dlog('Jaspreet hit by guard ' + from.slot);
     burst(jas.worldHips(new THREE.Vector3()).add(new THREE.Vector3(0, 0.45, 0)), 18);
@@ -2135,7 +2138,7 @@ export function createRoom(ui: RoomUI): Room {
       if (real) { if (hitstop > 0) { hitstop -= h; h *= 0.06; } else if (slowmo > 0) { slowmo -= h; h *= 0.32; } } else { hitstop = 0; slowmo = 0; }
       if (pendingW !== null && !jMove && !closing) { setWeapon(pendingW); pendingW = null; }
       if (pdT > 0) pdT -= h; updateJaspreet(h); jas?.update(h); updateSoldiers(h); updateChakram(h); } threats(); },
-    press(k: string) { room.key(k, true); room.key(k, false); }, heal() { hp = MAXHP; dead = false; }, get chak() { return chak; }, testMove, solvePair, get calib() { return calib; }, get W() { return W(); }, cam(p?: number[], t?: number[]) { camOverride = p && t ? { p: new THREE.Vector3(...p), t: new THREE.Vector3(...t) } : null; } };
+    press(k: string) { room.key(k, true); room.key(k, false); }, camStep(dt: number) { updateCamera(dt); }, heal() { hp = MAXHP; dead = false; }, get chak() { return chak; }, testMove, solvePair, get calib() { return calib; }, get W() { return W(); }, cam(p?: number[], t?: number[]) { camOverride = p && t ? { p: new THREE.Vector3(...p), t: new THREE.Vector3(...t) } : null; } };
   const room: Room = {
     start() { if (!ready) return; running = true; document.documentElement.dataset.game = 'on'; sfx.unlock(); reset(); canvas.requestPointerLock?.(); },
     setMuted(m) { sfx.setMuted(m); },
