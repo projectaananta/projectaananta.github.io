@@ -1720,7 +1720,7 @@ export function createRoom(ui: RoomUI): Room {
           if (s.role === 'rifle') {
             // headshot: the head snaps back, a heavy spray out the back of the skull, a mist and a pool
             s.hp = 0; s.st = 'react'; fallDown(s); kills++; hud();
-            sfx.hit(true); burst(tgt, 70, away, true); burst(tgt.clone().addScaledVector(away, 0.15), 40); hitstop = 0.12; shake = 0.22; dlog('chakram HEADSHOT rifleman ' + s.slot);
+            sfx.hit(true); setTimeout(() => sfx.death(), 100); burst(tgt, 70, away, true); burst(tgt.clone().addScaledVector(away, 0.15), 40); hitstop = 0.12; shake = 0.22; dlog('chakram HEADSHOT rifleman ' + s.slot);
           } else {
             // a swordsman takes it in the face: he reels back bleeding, open for the kill
             s.stun = 1.6; s.st = 'react'; s.a.play('S_U_Heavy_Combo_01', { snap: true }); sfx.hit(false);
@@ -1861,7 +1861,7 @@ export function createRoom(ui: RoomUI): Room {
           jas.endMove(); jMove = null; jMv = null; queued = false; bufKind = null; combo = 0; hurtT = 0.3; staggered = true;
           if (!attackToken) attackToken = s; else if (!second && attackToken !== s) second = s;
           // his answer is committed: a short windup straight into the cut. Mashing J now swings at air; parry or dodge it
-          { s.st = 'tell'; s.t = 0.15; s.glint.visible = true; s.a.endMove(); (s as any).ripo = true; }
+          { s.st = 'tell'; s.t = 0.15; s.glint.visible = true; sfx.blip(); s.a.endMove(); (s as any).ripo = true; }
           dlog('BLOCKED, riposte');
         }
         return;
@@ -1887,7 +1887,7 @@ export function createRoom(ui: RoomUI): Room {
           }
           if (m.late && s.hp > 0) s.a.play(m.pair, { snap: true, speed: 1.2 });
           else if (m.late) fallDown(s);
-          sfx.hit(s.hp <= 0); dlog(s.hp <= 0 ? 'KILL hit' : 'hit', t, 'tip ' + dbgTip.toFixed(2) + 'm ' + src + ' ' + m.clip + ' hit ' + m.hit);
+          sfx.hit(s.hp <= 0); if (s.hp <= 0) setTimeout(() => sfx.death(), 120); else if (Math.random() < 0.6) sfx.grunt(0.55); dlog(s.hp <= 0 ? 'KILL hit' : 'hit', t, 'tip ' + dbgTip.toFixed(2) + 'm ' + src + ' ' + m.clip + ' hit ' + m.hit);
         }
       }
       // chain: once the blade has landed, a queued press cuts into the next move
@@ -2143,7 +2143,7 @@ export function createRoom(ui: RoomUI): Room {
           if ((s === second || s === third) && s.wait > 50 && (!attackToken || attackToken.hp <= 0 || attackToken.st === 'react')) s.wait = rnd(0.3, 0.6); // the first never swung: don't leave him waiting
           if ((s === second || s === third) && s.wait > 0 && s.wait < 50) s.wait -= dt;
           if (mine && d < 2.25 && s.st === 'hold' && !busyBig && !((s === second || s === third) && s.wait > 0) && jTarget !== s && !(closing && closing.s === s)) {
-            s.st = 'tell'; s.t = 0; s.glint.visible = true;
+            s.st = 'tell'; s.t = 0; s.glint.visible = true; sfx.blip();
             // the next attacker steps in as this one swings, from another angle
             if (s === attackToken && second && second.wait > 50) { second.wait = rnd(0.6, 0.8); if (third && third.wait > 50) third.wait = second.wait + 0.6; }
           }
@@ -2222,7 +2222,7 @@ export function createRoom(ui: RoomUI): Room {
       if (s.hp <= 0 && s.st !== 'dead' && !s.a.frozen) {
         const x = s as any, hy = s.a.worldHips(v1).y;
         if (hy < 0.45) {
-          if (!x._grounded) { dust(s.a.worldHips(new THREE.Vector3()), 30); shake = Math.max(shake, 0.06); }
+          if (!x._grounded) { dust(s.a.worldHips(new THREE.Vector3()), 30); shake = Math.max(shake, 0.06); sfx.fall(); }
           if (!x._bones) { x._bones = []; s.a.model.traverse((o: any) => { if (o.isBone) x._bones.push(o); }); x._pose = x._bones.map((b: THREE.Object3D) => [b.position.clone(), b.quaternion.clone()]); }
           x._bones.forEach((b: THREE.Object3D, i: number) => { x._pose[i][0].copy(b.position); x._pose[i][1].copy(b.quaternion); });
           x._grounded = true;

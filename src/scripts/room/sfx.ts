@@ -11,6 +11,14 @@ export interface Sfx {
   step(run: boolean, vol?: number): void;
   wheel(): void;
   desync(): void;
+  /** a man's effort or pain (the game's own grunts) */
+  grunt(gain?: number): void;
+  /** a guard's death cry */
+  death(): void;
+  /** a body landing on the slabs */
+  fall(): void;
+  /** the attack warning blip */
+  blip(): void;
   /** a musket shot: flat crack and a long low boom */
   shot(): void;
   /** the musket's hammer cocks: the cue that a shot is coming */
@@ -131,6 +139,7 @@ export function createSfx(): Sfx {
     },
     swing() {
       if (!ok()) return; const t = now();
+      if (sample('swing', 0.75, 1, 0.08)) return;
       // a blade cutting air: a low, fast whoosh, not a hiss
       noiseHit(t, 0.22, 260, 1100, 0.8, 0.22, 'bandpass', 0.12);
     },
@@ -152,11 +161,13 @@ export function createSfx(): Sfx {
     },
     dodge() {
       if (!ok()) return; const t = now();
+      if (sample('swing', 0.45, 0.8, 0.06)) return;
       noiseHit(t, 0.26, 200, 700, 0.7, 0.18, 'bandpass', 0.08);
     },
     hurt() {
       if (!ok()) return; const t = now();
       // Jaspreet cut: the game's own flesh hit, pitched down, under a body blow
+      sample('grunt', 0.8, 0.95, 0.06);
       if (sample('hit', 0.95, 0.82, 0.1)) { thud(t, 95, 0.22, 0.4); return; }
       thud(t, 105, 0.24, 0.6); noiseHit(t, 0.16, 1400, 300, 0.7, 0.32, 'lowpass', 0.1);
     },
@@ -178,17 +189,21 @@ export function createSfx(): Sfx {
       thud(t, 58, 0.55, 0.85); noiseHit(t, 0.6, 900, 90, 0.5, 0.45, 'lowpass', 0.6);
     },
     warn(dur: number) {
+      if (!ok() || !ctx) return;
+      // the gunshot warning: the warning blip, repeating faster as the shot closes in
+      let at = 0, gap = dur * 0.34;
+      while (at < dur - 0.05) { setTimeout(() => this.blip(), at * 1000); at += gap; gap = Math.max(0.12, gap * 0.7); }
+    },
+    grunt(gain = 0.7) { if (!ok()) return; sample('grunt', gain, 1, 0.08); },
+    death() { if (!ok()) return; sample('death', 0.85, 1, 0.12); },
+    fall() { if (!ok()) return; const t = now(); if (!sample('fall', 0.9, 1, 0.08)) thud(t, 70, 0.25, 0.45); },
+    blip() {
       if (!ok() || !ctx) return; const t = now();
-      // a rising, slightly detuned whine: the AC 'gun on you' cue
-      for (const det of [0, 7]) {
-        const o = ctx.createOscillator(); o.type = 'triangle';
-        o.frequency.setValueAtTime(520 + det, t); o.frequency.exponentialRampToValueAtTime(1500 + det * 2, t + dur);
-        const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.08); g.gain.setValueAtTime(0.07, t + dur - 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.04);
-        o.connect(g); g.connect(dest(0.1)); o.start(t); o.stop(t + dur + 0.06);
-      }
-      // ticks that close in on the shot
-      let at = 0, gap = dur * 0.28;
-      while (at < dur - 0.04) { noiseHit(t + at, 0.025, 3600, 2800, 4, 0.22, 'bandpass', 0.05); at += gap; gap = Math.max(0.06, gap * 0.66); }
+      if (sample('blip', 0.7, 1, 0.05)) return;
+      // fallback until the game's blip is in: one short bright ping
+      const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(1760, t);
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+      o.connect(g); g.connect(dest(0.1)); o.start(t); o.stop(t + 0.16);
     },
     cock() {
       if (!ok()) return; const t = now();
