@@ -1854,6 +1854,18 @@ export function createRoom(ui: RoomUI): Room {
         if (d < 1.0 && d > 1e-3) { const k = Math.min(1, dt * 10); g.x -= (dx / d) * (1.0 - d) * k; g.z -= (dz / d) * (1.0 - d) * k; }
       }
       s.a.update(dt);
+      // some game death clips snap the hips back to standing height near their end while the body still lies flat,
+      // which leaves him floating: the moment the hips jump up off the floor, hold the last grounded frame for good
+      if (s.hp <= 0 && s.st !== 'dead' && s.a.move) {
+        const x = s as any, hy = s.a.worldHips(v1).y;
+        if (x._loM !== s.a.move) { x._loM = s.a.move; x._lo = hy; x._loT = s.a.moveTime(); }
+        else if (hy < x._lo) { x._lo = hy; x._loT = s.a.moveTime(); }
+        else if (x._lo < 0.45 && hy > x._lo + 0.3) {
+          s.a.move.time = x._loT; s.a.update(0); s.a.freeze();
+          s.st = 'dead'; s.t = 0; s.glint.visible = false; if (s.flash) s.flash.visible = false; if (s.aimGun) s.aimGun.visible = false;
+          dlog('death clip snapped up: held grounded frame ' + s.slot + ' ' + s.a.moveName + ' @' + x._loT.toFixed(2));
+        }
+      }
     });
     for (const s of gone) soldiers.splice(soldiers.indexOf(s), 1);
     if (alive === 0 && soldiers.every((s) => s.st === 'dead' && s.t > 1.5) && !dead) nextWave();
@@ -2147,7 +2159,7 @@ export function createRoom(ui: RoomUI): Room {
       if (real) { if (hitstop > 0) { hitstop -= h; h *= 0.06; } else if (slowmo > 0) { slowmo -= h; h *= 0.32; } } else { hitstop = 0; slowmo = 0; }
       if (pendingW !== null && !jMove && !closing) { setWeapon(pendingW); pendingW = null; }
       if (pdT > 0) pdT -= h; updateJaspreet(h); jas?.update(h); updateSoldiers(h); updateChakram(h); } threats(); },
-    press(k: string) { room.key(k, true); room.key(k, false); }, camStep(dt: number) { updateCamera(dt); }, heal() { hp = MAXHP; dead = false; }, get chak() { return chak; }, testMove, solvePair, get calib() { return calib; }, get W() { return W(); }, cam(p?: number[], t?: number[]) { camOverride = p && t ? { p: new THREE.Vector3(...p), t: new THREE.Vector3(...t) } : null; } };
+    press(k: string) { room.key(k, true); room.key(k, false); }, headY(a: Actor) { return headPos(a).y; }, camStep(dt: number) { updateCamera(dt); }, heal() { hp = MAXHP; dead = false; }, get chak() { return chak; }, testMove, solvePair, get calib() { return calib; }, get W() { return W(); }, cam(p?: number[], t?: number[]) { camOverride = p && t ? { p: new THREE.Vector3(...p), t: new THREE.Vector3(...t) } : null; } };
   const room: Room = {
     start() { if (!ready) return; running = true; document.documentElement.dataset.game = 'on'; sfx.unlock(); reset(); canvas.requestPointerLock?.(); },
     setMuted(m) { sfx.setMuted(m); },
