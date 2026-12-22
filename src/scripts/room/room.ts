@@ -1971,21 +1971,25 @@ export function createRoom(ui: RoomUI): Room {
   }
   function footLock(a: Actor, dt: number) {
     const x = a as any;
-    if (!x._legs) { x._legs = LEGS.map((l) => ({ b: l.map((n) => a.model.getObjectByName(n)), lock: null as THREE.Vector3 | null, w: 0, hold: new THREE.Vector3() })); if (x._legs.some((L: any) => L.b.some((o: any) => !o))) x._legs = []; }
+    if (!x._legs) { x._legs = LEGS.map((l) => ({ b: l.map((n) => a.model.getObjectByName(n)), lock: null as THREE.Vector3 | null, rel: new THREE.Vector3(), w: 0, hold: new THREE.Vector3() })); if (x._legs.some((L: any) => L.b.some((o: any) => !o))) x._legs = []; }
     if (a.frozen || !x._legs.length) return;
     const gliding = a.offset.lengthSq() > 0.0004 || Math.abs(a.yawOff) > 0.02;
     a.group.updateMatrixWorld(true);
     for (const L of x._legs) {
       const [T, K, A] = L.b as THREE.Object3D[];
-      A.getWorldPosition(_ik.an);
-      if (gliding && !L.lock && _ik.an.y < 0.14) { L.lock = _ik.an.clone(); L.w = 1; }
-      if (L.lock && (!gliding || _ik.an.y > 0.17)) { L.hold.copy(L.lock); L.lock = null; }
+      A.getWorldPosition(_ik.an); a.hips.getWorldPosition(_ik.k); const rel = _ik.u.copy(_ik.an).sub(_ik.k); rel.y = 0;
+      if (gliding && !L.lock && L.w <= 0 && _ik.an.y < 0.14) { L.lock = _ik.an.clone(); L.rel = rel.clone(); L.w = 1; }
+      // (a released foot eases all the way out before it can lock again: relocking at once jumped it to the clip's spot)
+      // let go when the clip itself steps the foot (it moves 15 cm against the hips): holding it fought the step and then snapped it a metre in one frame
+      if (L.lock && (!gliding || _ik.an.y > 0.17 || rel.distanceTo(L.rel) > 0.15)) { L.hold.copy(L.lock); L.lock = null; }
       if (!L.lock) { L.w = Math.max(0, L.w - dt * 8); if (L.w <= 0) continue; }
       const goal = _ik.g.copy(_ik.an).lerp(L.lock ?? L.hold, L.w);
       T.getWorldPosition(_ik.t); K.getWorldPosition(_ik.k);
-      const la = _ik.t.distanceTo(_ik.k), lb = _ik.k.distanceTo(_ik.an), d = Math.min(_ik.t.distanceTo(goal), (la + lb) * 0.995);
+      const la = _ik.t.distanceTo(_ik.k), lb = _ik.k.distanceTo(_ik.an), reach = (la + lb) * 0.995;
+      // out of reach: let the lock go, but keep easing from the furthest reachable spot (dropping the IK in one frame snapped the foot up to a metre)
+      if (_ik.t.distanceTo(goal) > reach) { if (L.lock) { L.hold.copy(L.lock); L.lock = null; } goal.sub(_ik.t).setLength(reach).add(_ik.t); }
+      const d = _ik.t.distanceTo(goal);
       if (d < 0.05) continue;
-      if (_ik.t.distanceTo(goal) > (la + lb) * 1.05) { L.lock = null; continue; } // out of reach: let the foot go
       // 1) bend the knee so hip-to-ankle spans d
       _ik.u.copy(_ik.t).sub(_ik.k).normalize(); _ik.v.copy(_ik.an).sub(_ik.k).normalize();
       const cur = Math.acos(Math.min(1, Math.max(-1, _ik.u.dot(_ik.v))));
@@ -2528,7 +2532,7 @@ export function createRoom(ui: RoomUI): Room {
       if (real) { if (hitstop > 0) { hitstop -= h; h *= 0.06; } else if (slowmo > 0) { slowmo -= h; h *= 0.32; } } else { hitstop = 0; slowmo = 0; }
       if (pendingW !== null && !jMove && !closing) { setWeapon(pendingW); pendingW = null; }
       if (pdT > 0) pdT -= h; updateJaspreet(h); jas?.update(h); if (jas) footLock(jas, h); updateSoldiers(h); updateChakram(h); stepTracers(h); stepSwap(h); tickMeter(h); } threats(); }, takedown,
-    press(k: string) { room.key(k, true); room.key(k, false); }, key(k: string, d: boolean) { room.key(k, d); }, feetChain(a: Actor) { const w = new THREE.Vector3(); return feetOf(a).map((f) => { const out: string[] = []; let b: any = f; for (let i = 0; i < 6 && b; i++) { b.getWorldPosition(w); out.push(b.name + ' ' + w.toArray().map((v: number) => v.toFixed(2)).join(',')); b = b.parent; } return out; }); }, headY(a: Actor) { return headPos(a).y; }, camStep(dt: number) { updateCamera(dt); }, heal() { hp = MAXHP; dead = false; }, setHp(n: number) { hp = n; hud(); }, get chak() { return chak; }, testMove, solvePair, get calib() { return calib; }, get W() { return W(); }, cam(p?: number[], t?: number[]) { camOverride = p && t ? { p: new THREE.Vector3(...p), t: new THREE.Vector3(...t) } : null; } };
+    press(k: string) { room.key(k, true); room.key(k, false); }, key(k: string, d: boolean) { room.key(k, d); }, feetChain(a: Actor) { const w = new THREE.Vector3(); return feetOf(a).map((f) => { const out: string[] = []; let b: any = f; for (let i = 0; i < 6 && b; i++) { b.getWorldPosition(w); out.push(b.name + ' ' + w.toArray().map((v: number) => v.toFixed(2)).join(',')); b = b.parent; } return out; }); }, headY(a: Actor) { return headPos(a).y; }, camStep(dt: number) { updateCamera(dt); }, heal() { hp = MAXHP; dead = false; }, setHp(n: number) { hp = n; hud(); }, reset() { reset(); }, get chak() { return chak; }, testMove, solvePair, get calib() { return calib; }, get W() { return W(); }, cam(p?: number[], t?: number[]) { camOverride = p && t ? { p: new THREE.Vector3(...p), t: new THREE.Vector3(...t) } : null; } };
   const room: Room = {
     start() { if (!ready) return; running = true; document.documentElement.dataset.game = 'on'; sfx.unlock(); reset(); canvas.requestPointerLock?.(); },
     setMuted(m) { sfx.setMuted(m); },
