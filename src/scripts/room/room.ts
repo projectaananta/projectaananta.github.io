@@ -129,7 +129,9 @@ for (const w of WEAPONS) for (const m of [...w.kill, ...w.counter]) {
 /** death clips whose hips snap back up near the end: hold the body at this clip time */
 // measured by fight/br/deathsnap.mjs: the clip time where each guard death snaps his hips back up, less a frame or two
 const DEATH_END: Record<string, number> = { S_Knife_Kill_V02: 3.4, S_U_Sword_Kill_Front_02: 3.28, S_U_Sword_Kill_Front_03: 3.28, S_Kill_V01: 3.17, S_Knife_Kill_V05: 2.42, S_CounterKill_V01: 3.12, S_Knuckle_Kill_V01: 2.1, S_Knuckle_CounterKill_V01: 4.9, S_U_Long_Kill_Front_01: 3.28, S_U_Heavy_Kill_Front_01: 2.4 };
-const GUARD_ATK = [{ clip: 'U_Sword_Combo_01', hit: 0.69 }, { clip: 'U_Sword_Combo_02', hit: 0.65 }, { clip: 'U_Sword_Combo_04', hit: 0.63 }];
+// a mix of cuts, a heavy overhead and a pommel punch, so the fights don't settle into one rhythm
+const GUARD_ATK = [{ clip: 'U_Sword_Combo_01', hit: 0.69 }, { clip: 'U_Sword_Combo_02', hit: 0.65 }, { clip: 'U_Sword_Combo_04', hit: 0.63 },
+  { clip: 'U_Sword_Combo_03', hit: 0.65 }, { clip: 'U_Sword_Combo_05', hit: 1.13, dmg: 2 }, { clip: 'Knuckle_Attack01_V01', hit: 0.65 }, { clip: 'Attack01_V01', hit: 0.65 }];
 type MoveId = 'a1' | 'a2' | 'a3' | 'kill' | 'counter' | 'ender';
 const CHAIN: MoveId[] = ['a1', 'a2', 'a3'];
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
@@ -553,7 +555,7 @@ class Actor {
 }
 
 type SState = 'enter' | 'approach' | 'hold' | 'held' | 'tell' | 'attack' | 'react' | 'dead';
-interface Soldier { warnIcon?: THREE.Sprite; a: Actor; st: SState; t: number; hp: number; hitDone: boolean; glint: THREE.Sprite; fade: number; slot: number; feintT: number; lunge: number; orbit: number; orbitT: number; wait: number; atk: { clip: string; hit: number }; stun: number; swingSnd?: boolean; heat: number; defT: number; dodgeT: number; dodgeX: number; dodgeZ: number; role: 'sabre' | 'rifle'; rState?: 'move' | 'aim' | 'reload'; rT: number; rifle?: THREE.Object3D; sabre?: THREE.Object3D; muzzle?: THREE.Object3D; flash?: THREE.Sprite; aimGun?: THREE.Object3D }
+interface Soldier { warnIcon?: THREE.Sprite; a: Actor; st: SState; t: number; hp: number; hitDone: boolean; glint: THREE.Sprite; fade: number; slot: number; feintT: number; lunge: number; orbit: number; orbitT: number; wait: number; atk: { clip: string; hit: number; dmg?: number }; stun: number; swingSnd?: boolean; heat: number; defT: number; dodgeT: number; dodgeX: number; dodgeZ: number; role: 'sabre' | 'rifle'; rState?: 'move' | 'aim' | 'reload'; rT: number; rifle?: THREE.Object3D; sabre?: THREE.Object3D; muzzle?: THREE.Object3D; flash?: THREE.Sprite; aimGun?: THREE.Object3D }
 
 export interface RoomUI {
   stage: HTMLElement;
@@ -706,7 +708,45 @@ export function createRoom(ui: RoomUI): Room {
   // spray leaves along dir (away from the blow), with a pool on the floor for kills
   const pools: { m: THREE.Mesh; t: number }[] = [];
   const poolMat = new THREE.MeshBasicMaterial({ color: 0x3a0606, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  // irregular blood splat texture for floor decals
+  const splatTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')!;
+    x.fillStyle = 'rgba(70,4,4,0.95)';
+    x.beginPath(); x.arc(64, 64, 26, 0, Math.PI * 2); x.fill();
+    for (let i = 0; i < 22; i++) { const a = Math.random() * Math.PI * 2, r = 20 + Math.random() * 38, s2 = 2 + Math.random() * 9; x.beginPath(); x.arc(64 + Math.cos(a) * r, 64 + Math.sin(a) * r, s2, 0, Math.PI * 2); x.fill(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const splatMat = new THREE.MeshBasicMaterial({ map: splatTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, opacity: 0.9 });
+  const splats: THREE.Mesh[] = [];
+  const splatGeo = new THREE.PlaneGeometry(1, 1);
+  /** blood decals thrown along the blow onto the slabs */
+  const splat = (p: THREE.Vector3, dir: THREE.Vector3 | undefined, n: number, size: number) => {
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Mesh(splatGeo, splatMat); m.rotation.x = -Math.PI / 2; m.rotation.z = Math.random() * 6.28;
+      const d = rnd(0.2, 1.4) * (i / Math.max(1, n - 1) + 0.2);
+      m.position.set(p.x + (dir ? dir.x * d : rnd(-0.4, 0.4)) + rnd(-0.15, 0.15), 0.011 + i * 0.0005, p.z + (dir ? dir.z * d : rnd(-0.4, 0.4)) + rnd(-0.15, 0.15));
+      m.scale.setScalar(size * rnd(0.5, 1.2)); m.renderOrder = 1; scene.add(m); splats.push(m);
+      if (splats.length > 80) scene.remove(splats.shift()!);
+    }
+  };
+  // dust kicked up when a body hits the slabs
+  const DN = 160, dPos = new Float32Array(DN * 3), dVel = new Float32Array(DN * 3), dLife = new Float32Array(DN);
+  for (let i = 0; i < DN; i++) dPos[i * 3 + 1] = -10;
+  const dGeo = new THREE.BufferGeometry(); dGeo.setAttribute('position', new THREE.BufferAttribute(dPos, 3));
+  const dustPts = new THREE.Points(dGeo, new THREE.PointsMaterial({ color: 0x9aa2a8, size: 0.09, transparent: true, opacity: 0.55, depthWrite: false }));
+  dustPts.frustumCulled = false; scene.add(dustPts);
+  let dAt = 0;
+  const dust = (p: THREE.Vector3, n = 26) => { for (let i = 0; i < n; i++) { const j = dAt++ % DN; const a = Math.random() * 6.28, sp = rnd(0.4, 1.4); dPos.set([p.x + Math.cos(a) * 0.3, 0.05, p.z + Math.sin(a) * 0.3], j * 3); dVel.set([Math.cos(a) * sp, rnd(0.2, 0.7), Math.sin(a) * sp], j * 3); dLife[j] = rnd(0.5, 0.9); } };
+  const stepDust = (dt: number) => { for (let i = 0; i < DN; i++) if (dLife[i] > 0) { dLife[i] -= dt; for (let k = 0; k < 3; k++) { dPos[i * 3 + k] += dVel[i * 3 + k] * dt; dVel[i * 3 + k] *= 1 - dt * 2.5; } if (dLife[i] <= 0) dPos[i * 3 + 1] = -10; } dGeo.attributes.position.needsUpdate = true; };
+  // weapon trail: a fading ribbon between the grip and the tip while the blade moves fast
+  const TRN = 14, trPos = new Float32Array(TRN * 2 * 3), trCol = new Float32Array(TRN * 2 * 3);
+  const trGeo = new THREE.BufferGeometry(); trGeo.setAttribute('position', new THREE.BufferAttribute(trPos, 3)); trGeo.setAttribute('color', new THREE.BufferAttribute(trCol, 3));
+  { const idx: number[] = []; for (let i = 0; i < TRN - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } trGeo.setIndex(idx); }
+  const trail = new THREE.Mesh(trGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  trail.frustumCulled = false; scene.add(trail);
+  const trHist: [THREE.Vector3, THREE.Vector3][] = []; let trHeat = 0;
   const burst = (p: THREE.Vector3, n = 26, dir?: THREE.Vector3, pool = false) => {
+    if (n >= 20) splat(p, dir, pool ? 5 : 2, pool ? 0.55 : 0.32);
     for (let i = 0; i < n; i++) {
       const j = spkAt++ % SPK;
       spkPos.set([p.x, p.y, p.z], j * 3);
@@ -1687,6 +1727,25 @@ export function createRoom(ui: RoomUI): Room {
     one(jas, 1);
     for (const s of soldiers) if (s.st !== 'dead' && s.st !== 'enter' && s.a.group.position.distanceTo(jas.group.position) < 7) one(s.a, 0.5);
   }
+  /** the weapon trail follows the blade while it moves fast, then fades */
+  function stepTrail(dt: number) {
+    const wm = jas ? weaponMeshes.get(W().mesh) : null, tl = jas ? tips.get(W().mesh) : null;
+    if (wm && tl && jas && jas.move && dt > 0) {
+      wm.updateMatrixWorld(true);
+      const tip = wm.localToWorld(tl.clone()), grip = wm.localToWorld(tl.clone().multiplyScalar(0.35));
+      const prev = trHist[0]; const sp = prev ? tip.distanceTo(prev[1]) / dt : 0;
+      trHeat = sp > 5 && sp < 40 ? Math.min(1, trHeat + dt * 10) : Math.max(0, trHeat - dt * 4);
+      trHist.unshift([grip, tip]); if (trHist.length > TRN) trHist.pop();
+    } else { trHeat = Math.max(0, trHeat - dt * 4); if (trHist.length) trHist.pop(); }
+    for (let i = 0; i < TRN; i++) {
+      const h = trHist[Math.min(i, trHist.length - 1)];
+      const f = trHist.length ? (1 - i / TRN) * trHeat : 0;
+      if (h) { trPos.set([h[0].x, h[0].y, h[0].z], i * 6); trPos.set([h[1].x, h[1].y, h[1].z], i * 6 + 3); } else { trPos.fill(0, i * 6, i * 6 + 6); }
+      trCol.set([f * 0.55, f * 0.6, f * 0.65, f, f, f], i * 6);
+    }
+    trGeo.attributes.position.needsUpdate = true; trGeo.attributes.color.needsUpdate = true; trGeo.computeBoundingSphere();
+    trail.visible = trHeat > 0.01;
+  }
   function updateSoldiers(dt: number) {
     if (!jas) return;
     const jp = jas.group.position;
@@ -1822,7 +1881,7 @@ export function createRoom(ui: RoomUI): Room {
             const dd = Math.hypot(jp.x - p.x, jp.z - p.z);
             const ang = Math.abs(angDiff(look(jp.x - p.x, jp.z - p.z), s.a.yaw));
             if (dd < 2.2 && dodgeT > 0 && time - dodgeAt < 0.35) { pdT = 1.4; slowmo = 0.45; sfx.dodge(); }
-            else if (dd < 2.0 && ang < 1.0 && !(jMove === 'counter' || jMove === 'kill')) hurtJaspreet(s);
+            else if (dd < 2.0 && ang < 1.0 && !(jMove === 'counter' || jMove === 'kill')) hurtJaspreet(s, s.atk.dmg ?? 1);
           }
           if (s.a.moveLeft() <= 0.02) { s.a.endMove(); s.st = 'hold'; (s as any).ripo = false; if (isAtk(s)) dropAtk(s); }
           break;
@@ -1869,6 +1928,7 @@ export function createRoom(ui: RoomUI): Room {
       if (s.hp <= 0 && s.st !== 'dead' && !s.a.frozen) {
         const x = s as any, hy = s.a.worldHips(v1).y;
         if (hy < 0.35) {
+          if (!x._grounded) { dust(s.a.worldHips(new THREE.Vector3()), 30); shake = Math.max(shake, 0.06); }
           if (!x._bones) { x._bones = []; s.a.model.traverse((o: any) => { if (o.isBone) x._bones.push(o); }); x._pose = x._bones.map((b: THREE.Object3D) => [b.position.clone(), b.quaternion.clone()]); }
           x._bones.forEach((b: THREE.Object3D, i: number) => { x._pose[i][0].copy(b.position); x._pose[i][1].copy(b.quaternion); });
           x._grounded = true;
@@ -1959,7 +2019,7 @@ export function createRoom(ui: RoomUI): Room {
       }
     }
     spkGeo.attributes.position.needsUpdate = true;
-    stepSteel(dt);
+    stepSteel(dt); stepDust(dt); stepTrail(dt);
     for (const o of pools) { o.t += dt; o.m.scale.setScalar(Math.min(1, 0.2 + o.t * 1.4)); }
     for (let i = 0; i < moteN; i++) { motePos[i * 3 + 1] += dt * 0.25; if (motePos[i * 3 + 1] > 14) motePos[i * 3 + 1] = 0; }
     motesGeo.attributes.position.needsUpdate = true;
@@ -2033,6 +2093,7 @@ export function createRoom(ui: RoomUI): Room {
   function reset() {
     for (const s of soldiers) scene.remove(s.a.group, s.glint);
     soldiers.length = 0;
+    for (const m of splats) scene.remove(m); splats.length = 0;
     hp = MAXHP; kills = 0; wave = 0; dead = false; slowmo = 0; streakT = 0; killCam = 0; dodgeT = 0; dodgeCool = 0; combo = 0; queued = false; jMove = null; jMv = null; closing = null; jTarget = null; attackToken = null; second = null; third = null; blockBy = null; tokenCool = 1.5; hurtT = 0; staggered = false;
     if (jas) { if (jas.busy) jas.endMove(); jas.group.position.set(0, 0, 0); jas.yaw = 0; jas.offset.set(0, 0, 0); }
     camYaw = 0; camPitch = 0.16;
