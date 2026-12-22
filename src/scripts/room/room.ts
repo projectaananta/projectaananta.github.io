@@ -65,7 +65,7 @@ const WEAPONS: Weapon[] = [
     backRight: [mv('Knife_Attack01_BackRight_V01', 0.6, 0.779, -1.267, 35)],
     a2: [mv('Attack02_V01', 0.28, 0, 0.814, 180)],
     a3: [mv('Attack03_V01', 0.35, 0, 1.147, 180)],
-    kill: [mv('Kill_V01', 0.87, -0.414, 1.137, -160), mv('Knife_Kill_V02', 1.86, 0, 1.5, 180), mv('Knife_Kill_V05', 0.56, 0, 1.5, 180)],
+    kill: [mv('Kill_V01', 0.87, -0.414, 1.137, -160), mv('Knife_Kill_V02', 0.87, -0.114, 1.626, -176), mv('Knife_Kill_V05', 0.56, 0, 1.5, 180)],
     counter: [mv('CounterKill_V01', 0.92, -0.676, 0.93, -139)],
     ender: mv('ComboEnder', 0.37, 0, 1.2, 180, ''),
     step: 'Knife_Attack01_InitApp_V01',
