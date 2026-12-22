@@ -1228,7 +1228,7 @@ export function createRoom(ui: RoomUI): Room {
     closing = null; swung = false; prevTip = null; lastTipW = null; beatI = 0;
     // the glide must land the bodies by the contact frame: a long lunge gets a faster close
     const gap = Math.hypot(jas!.offset.x, jas!.offset.z);
-    const er = Math.min(20, Math.max(8, (4 + gap * 1.5) / Math.max(0.08, (m.hit - f0 - skip) / SPEED)));
+    const er = Math.min(id === 'counter' ? 40 : 20, Math.max(8, (4 + gap * 1.5) / Math.max(0.08, (m.hit - f0 - skip) / SPEED)));
     jas!.ease = er; s.a.ease = er;
   }
 
@@ -1825,7 +1825,10 @@ export function createRoom(ui: RoomUI): Room {
           if (s.a.moveLeft() <= 0.02) {
             // a blow that killed him through a plain hit reaction leaves him on his feet: finish the fall
             // with the game's knife-kill collapse so no body ever stays standing
-            if (s.hp <= 0 && !(s as any).fell && s.a.worldHips(v1).y > 0.45) fallDown(s);
+            const hy = s.a.worldHips(v1).y;
+            if (s.hp <= 0 && !(s as any).fell && hy > 0.45) fallDown(s);
+            // the fall itself ended off the floor (cut short or started from a crouch): play it again from its stagger
+            else if (s.hp <= 0 && hy > 0.45 && !(s as any).fell2) { (s as any).fell2 = true; s.a.play('S_Knife_Kill_V02', { snap: true, at: 1.4 }); dlog('fall again ' + s.slot + ' hips ' + hy.toFixed(2)); }
             else if (s.hp <= 0) { s.st = 'dead'; s.t = 0; s.a.freeze(); s.glint.visible = false; if (s.flash) s.flash.visible = false; if (s.aimGun) s.aimGun.visible = false; }
             else { s.a.endMove(); s.st = 'hold'; }
           }
