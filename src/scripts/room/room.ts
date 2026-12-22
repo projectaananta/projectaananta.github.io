@@ -104,7 +104,7 @@ const WEAPONS: Weapon[] = [
     left: [mvLate('U_Heavy_Combo_Finisher_03', 0.65, 1.333, 'S_U_Heavy_Combo_03', 0.709, 132)], right: [mvLate('U_Heavy_Combo_Finisher_01', 0.9, 1.446, 'S_U_Heavy_Combo_01', 0.101, 176)], backLeft: [mvLate('U_Heavy_Combo_Finisher_03', 0.65, 1.333, 'S_U_Heavy_Combo_03', 0.709, 132)], backRight: [mvLate('U_Heavy_Combo_Finisher_03', 0.65, 1.333, 'S_U_Heavy_Combo_03', 0.709, 132)],
     a2: [mvLate('U_Heavy_Combo_Finisher_01', 0.9, 1.446, 'S_U_Heavy_Combo_02', 0.101, 176)],
     a3: [mvLate('U_Heavy_Combo_Finisher_03', 0.65, 1.333, 'S_U_Heavy_Combo_03', 0.709, 132)],
-    kill: [mv('U_Heavy_Kill_Front_01', 0.97, 0, 1.5, 180)],
+    kill: [mv('U_Heavy_Kill_Front_01', 0.62, 0.219, 1.555, 152)],
     counter: [mv('U_HeavyVsSword_Perfect_Parry_Front_UR', 0.65, 0.568, 1.068, 152)],
     ender: mvLate('U_Heavy_Combo_Finisher_01', 0.9, 1.446, 'S_U_Heavy_Combo_01', 0.101, 176),
     // Unity gives the player no single mace swings, only long finishers: Finisher_01's three blows play in order,
@@ -1829,9 +1829,9 @@ export function createRoom(ui: RoomUI): Room {
             // a blow that killed him through a plain hit reaction leaves him on his feet: finish the fall
             // with the game's knife-kill collapse so no body ever stays standing
             const hy = s.a.worldHips(v1).y;
-            if (s.hp <= 0 && !(s as any).fell && hy > 0.45) fallDown(s);
+            if (s.hp <= 0 && !(s as any).fell && hy > 0.6) fallDown(s);
             // the fall itself ended off the floor (cut short or started from a crouch): play it again from its stagger
-            else if (s.hp <= 0 && hy > 0.45 && !(s as any).fell2) { (s as any).fell2 = true; s.a.play('S_Knife_Kill_V02', { snap: true, at: 1.4 }); keepPlace(s.a); dlog('fall again ' + s.slot + ' hips ' + hy.toFixed(2)); }
+            else if (s.hp <= 0 && hy > 0.7 && !(s as any).fell2) { (s as any).fell2 = true; s.a.play('S_Knife_Kill_V02', { snap: true, at: 1.4 }); keepPlace(s.a); dlog('fall again ' + s.slot + ' hips ' + hy.toFixed(2)); }
             else if (s.hp <= 0) { s.st = 'dead'; s.t = 0; s.a.freeze(); s.glint.visible = false; if (s.flash) s.flash.visible = false; if (s.aimGun) s.aimGun.visible = false; }
             else { s.a.endMove(); s.st = 'hold'; }
           }
