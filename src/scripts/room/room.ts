@@ -458,11 +458,12 @@ class Actor {
   }
 
   /** Bake the move's ending root position and facing into the group so loco picks up from there. */
-  absorb() {
+  absorb(keepYaw = false) {
     this.group.updateMatrixWorld(true);
     const dq = this.hipsQ().multiply(this.refQ.clone().invert());
     const f = new THREE.Vector3(0, 0, 1).applyQuaternion(dq);
-    const dyaw = Math.atan2(f.x, f.z);
+    // a looping run pose twists the pelvis 50+ degrees mid-stride: baking that into the facing flips him in one frame
+    const dyaw = keepYaw ? 0 : Math.atan2(f.x, f.z);
     const oldY = this.yaw, newY = oldY + dyaw;
     const a = new THREE.Vector3(this.anchor.x, 0, this.anchor.y).applyAxisAngle(UP, oldY);
     const r = new THREE.Vector3(this.rest.x, 0, this.rest.y).applyAxisAngle(UP, newY);
@@ -482,7 +483,7 @@ class Actor {
     const a = this.action(name);
     if (!a) return 0;
     this.moveEnd = to;
-    if (this.move) this.absorb();
+    if (this.move) this.absorb(this.moveName === 'Dodge');
     const before = this.worldHips(new THREE.Vector3());
     if (this.move && this.move !== a) { this.move.setEffectiveWeight(snap ? 0 : this.move.getEffectiveWeight()); this.fading = this.move; }
     a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = speed; a.time = at; a.play();
@@ -503,10 +504,10 @@ class Actor {
   }
   fading: THREE.AnimationAction | null = null;
 
-  endMove() {
+  endMove(keepYaw = false) {
     this.ease = 7;
     if (!this.move) return;
-    this.absorb();
+    this.absorb(keepYaw);
     const before = this.worldHips(new THREE.Vector3()), pre = this.grabPose();
     this.move.stop(); this.move = null; this.moveName = ''; this.moveEnd = 0;
     this.fading?.stop(); this.fading = null;
@@ -864,7 +865,7 @@ export function createRoom(ui: RoomUI): Room {
   /** the attacker's swing is inside the perfect-parry window (Unity: his bar flashes yellow) */
   // counter window: from shortly after the glint appears until the blow lands (AC: counter on the prompt)
   const inWindow = (x: Soldier) => x.st === 'tell' || (x.st === 'attack' && x.a.moveTime() < x.atk.hit + 0.04);
-  let dodgeT = 0, dodgeCool = 0; const dodgeDir = new THREE.Vector3();
+  let dodgeT = 0, dodgeCool = 0, dodgeTurn = true; const dodgeDir = new THREE.Vector3();
   const pad = { x: 0, y: 0, cx: 0, cy: 0, run: false, prev: [] as boolean[] };
   const keys = new Set<string>();
   let camYaw = 0, camPitch = 0.16, camDist = 3.6;
@@ -878,6 +879,8 @@ export function createRoom(ui: RoomUI): Room {
 
   let wheelT = 0, stepAcc = 0, lastTh = -2;
   const weaponMeshes = new Map<string, THREE.Object3D>();
+  const handLocal = new Map<string, { parent: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3 }>();
+  const tweens: { o: THREE.Object3D; name: string; t: number; out: boolean }[] = [];
   // ---------- loading ----------
   (async () => {
     let fj = 0, fs = 0;
@@ -953,6 +956,7 @@ export function createRoom(ui: RoomUI): Room {
     for (const w of WEAPONS) {
       const o = jas.model.getObjectByName(w.mesh); if (!o) continue;
       weaponMeshes.set(w.mesh, o);
+      if (o.parent) handLocal.set(w.mesh, { parent: o.parent, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() });
       { let far = 0; const tp = new THREE.Vector3(); o.updateMatrixWorld(true); const inv = o.matrixWorld.clone().invert();
         o.traverse((m: any) => { if (!m.isMesh) return; const pa = m.geometry.attributes.position; const mm = inv.clone().multiply(m.matrixWorld);
           for (let i = 0; i < pa.count; i += 2) { const p = new THREE.Vector3().fromBufferAttribute(pa, i).applyMatrix4(mm); const d = p.length(); if (d > far) { far = d; tp.copy(p); } } });
@@ -991,9 +995,49 @@ export function createRoom(ui: RoomUI): Room {
     if (n !== wi) prevW = wi;
     wi = n;
     ui.onArms?.(WEAPONS[wi].id, WEAPONS[prevW].id, WEAPONS[wi].label);
-    for (const [name, o] of weaponMeshes) o.visible = name === WEAPONS[wi].mesh;
+    swapTween(WEAPONS[prevW].mesh, WEAPONS[wi].mesh);
     ui.onWeapon?.(WEAPONS.map((w) => w.label), wi, show);
     if (show) { sfx.wheel(); wheelT = 1.4; }
+  }
+
+  // weapon swap as the games do it: the old weapon goes back to its sheath at his left hip and the new one
+  // comes out of it into his fist, over about a quarter second, instead of popping in the hand
+  const SWAP = 0.26;
+  function sheathPose(p: THREE.Vector3, q: THREE.Quaternion) {
+    jas!.worldHips(p);
+    // left hip, a hand's width back; models face -Z so the body's left is +X in its own frame
+    p.add(new THREE.Vector3(0.24, -0.08, 0.12).applyAxisAngle(UP, jas!.yaw));
+    q.setFromEuler(new THREE.Euler(0.35, jas!.yaw, Math.PI * 0.85, 'YXZ'));
+  }
+  function swapTween(from: string, to: string) {
+    if (!jas || !handLocal.size) { for (const [name, o] of weaponMeshes) o.visible = name === to; return; }
+    for (const tw of tweens.splice(0)) settle(tw.o, tw.name, !tw.out);
+    for (const [name, o] of weaponMeshes) if (name !== from && name !== to) o.visible = false;
+    const mk = (name: string, out: boolean) => { const o = weaponMeshes.get(name); if (!o || !handLocal.has(name)) return; o.visible = true; scene.attach(o); tweens.push({ o, name, t: 0, out }); };
+    if (from !== to) mk(from, true);
+    mk(to, false);
+    stepSwap(0);
+  }
+  function settle(o: THREE.Object3D, name: string, show: boolean) {
+    const h = handLocal.get(name); if (!h) return;
+    h.parent.add(o); o.position.copy(h.p); o.quaternion.copy(h.q); o.scale.copy(h.s); o.visible = show;
+  }
+  const swP = new THREE.Vector3(), swQ = new THREE.Quaternion(), hdP = new THREE.Vector3(), hdQ = new THREE.Quaternion(), hdS = new THREE.Vector3(), swM = new THREE.Matrix4();
+  function stepSwap(dt: number) {
+    if (!tweens.length || !jas) return;
+    sheathPose(swP, swQ);
+    for (let i = tweens.length - 1; i >= 0; i--) {
+      const tw = tweens[i], h = handLocal.get(tw.name)!; tw.t += dt;
+      const u = Math.min(1, tw.t / SWAP), e = u * u * (3 - 2 * u);
+      h.parent.updateWorldMatrix(true, false);
+      swM.compose(h.p, h.q, h.s).premultiply(h.parent.matrixWorld).decompose(hdP, hdQ, hdS);
+      const k = tw.out ? e : 1 - e; // 0 = in the hand, 1 = in the sheath
+      tw.o.position.lerpVectors(hdP, swP, k);
+      tw.o.quaternion.slerpQuaternions(hdQ, swQ, k);
+      // it slides into the scabbard: shrink over the last stretch so it never clips through the coat
+      tw.o.scale.copy(hdS).multiplyScalar(Math.max(0.001, 1 - Math.max(0, k - 0.6) / 0.4));
+      if (u >= 1) { settle(tw.o, tw.name, !tw.out); tweens.splice(i, 1); }
+    }
   }
 
   function spawnSoldier(i: number, n: number) {
@@ -1339,12 +1383,21 @@ export function createRoom(ui: RoomUI): Room {
     sfx.dodge();
     if (jTarget && jTarget.st === 'react' && jTarget.hp > 0) { jTarget.a.endMove(); jTarget.st = 'hold'; }
     jTarget = null;
-    if (jas.busy) jas.endMove();
-    jMove = null; queued = false; combo = 0; hurtT = 0; staggered = false;
+    // read the stick before anything ends: ending a strike or parry first turns him, and a neutral dodge went 118 degrees off
     const d = inputDir();
-    if (d) dodgeDir.copy(d); else dodgeDir.set(Math.sin(jas.yaw), 0, Math.cos(jas.yaw)); // back-step: facing is -Z
+    // no snap to idle first: the dodge crossfades from the live pose (a snap left the legs up to 96 cm off for 0.3 s)
+    jMove = null; queued = false; combo = 0; hurtT = 0; staggered = false;
+    if (d) dodgeDir.copy(d);
+    else {
+      // no direction held: step back away from the nearest threat, never a 180 turn toward open floor
+      let best: Soldier | null = null, bd = 1e9;
+      for (const s of soldiers) { if (s.hp <= 0) continue; const dd = s.a.group.position.distanceToSquared(jas.group.position); if (dd < bd) { bd = dd; best = s; } }
+      if (best) dodgeDir.subVectors(jas.group.position, best.a.group.position).setY(0).normalize();
+      else dodgeDir.set(Math.sin(jas.yaw), 0, Math.cos(jas.yaw));
+    }
+    // a back-step, held or neutral, keeps his eyes on the guard: only side and forward dashes turn him
+    dodgeTurn = !!d && Math.abs(angDiff(look(dodgeDir.x, dodgeDir.z), jas.yaw)) < 1.75;
     dodgeT = 0.42; dodgeCool = 0.55; dodgeAt = time;
-    jas.yaw = look(dodgeDir.x, dodgeDir.z);
     jas.play('Dodge', { speed: 1.5 });
   }
 
@@ -1688,11 +1741,13 @@ export function createRoom(ui: RoomUI): Room {
       return;
     }
     if (dodgeT > 0) {
-      const k = dodgeT / 0.42; dodgeT -= dt;
-      jas.group.position.addScaledVector(dodgeDir, 9.5 * k * dt);
+      const u = 1 - dodgeT / 0.42; dodgeT -= dt;
+      // speed rises and falls with the stride (peak 7.5 m/s, about 2 m): the old 0 to 9.5 m/s jump in one frame skated the feet
+      jas.group.position.addScaledVector(dodgeDir, 7.5 * Math.sin(Math.PI * Math.min(1, u)) * dt);
       clampArena(jas.group.position);
-      jas.yaw += angDiff(look(dodgeDir.x, dodgeDir.z), jas.yaw) * (1 - Math.exp(-dt * 30));
-      if (dodgeT <= 0 && jas.moveName === 'Dodge') jas.endMove();
+      // turn into the dash over a few frames instead of one, and keep it smooth
+      if (dodgeTurn) jas.yaw += angDiff(look(dodgeDir.x, dodgeDir.z), jas.yaw) * (1 - Math.exp(-dt * 12));
+      if (dodgeT <= 0 && jas.moveName === 'Dodge') jas.endMove(true);
       return;
     }
     if (dead || hurtT > 0) return;
@@ -2046,6 +2101,7 @@ export function createRoom(ui: RoomUI): Room {
       if (killCam > 0) killCam -= dt;
       updateJaspreet(dt);
       if (pendingW !== null && !jMove && !closing) { setWeapon(pendingW); pendingW = null; }
+      stepSwap(dt);
       if (wheelT > 0) { wheelT -= dt; if (wheelT <= 0) ui.onWeapon?.(WEAPONS.map((w) => w.label), wi, false); }
       const tg = closing ? closing.s : jTarget ?? attackToken;
       const th = tg && tg.st !== 'dead' ? Math.max(0, tg.hp) : -1;
@@ -2287,7 +2343,7 @@ export function createRoom(ui: RoomUI): Room {
       if (real) { if (hitstop > 0) { hitstop -= h; h *= 0.06; } else if (slowmo > 0) { slowmo -= h; h *= 0.32; } } else { hitstop = 0; slowmo = 0; }
       if (pendingW !== null && !jMove && !closing) { setWeapon(pendingW); pendingW = null; }
       if (pdT > 0) pdT -= h; updateJaspreet(h); jas?.update(h); if (jas) footLock(jas, h); updateSoldiers(h); updateChakram(h); } threats(); },
-    press(k: string) { room.key(k, true); room.key(k, false); }, feetChain(a: Actor) { const w = new THREE.Vector3(); return feetOf(a).map((f) => { const out: string[] = []; let b: any = f; for (let i = 0; i < 6 && b; i++) { b.getWorldPosition(w); out.push(b.name + ' ' + w.toArray().map((v: number) => v.toFixed(2)).join(',')); b = b.parent; } return out; }); }, headY(a: Actor) { return headPos(a).y; }, camStep(dt: number) { updateCamera(dt); }, heal() { hp = MAXHP; dead = false; }, get chak() { return chak; }, testMove, solvePair, get calib() { return calib; }, get W() { return W(); }, cam(p?: number[], t?: number[]) { camOverride = p && t ? { p: new THREE.Vector3(...p), t: new THREE.Vector3(...t) } : null; } };
+    press(k: string) { room.key(k, true); room.key(k, false); }, key(k: string, d: boolean) { room.key(k, d); }, feetChain(a: Actor) { const w = new THREE.Vector3(); return feetOf(a).map((f) => { const out: string[] = []; let b: any = f; for (let i = 0; i < 6 && b; i++) { b.getWorldPosition(w); out.push(b.name + ' ' + w.toArray().map((v: number) => v.toFixed(2)).join(',')); b = b.parent; } return out; }); }, headY(a: Actor) { return headPos(a).y; }, camStep(dt: number) { updateCamera(dt); }, heal() { hp = MAXHP; dead = false; }, get chak() { return chak; }, testMove, solvePair, get calib() { return calib; }, get W() { return W(); }, cam(p?: number[], t?: number[]) { camOverride = p && t ? { p: new THREE.Vector3(...p), t: new THREE.Vector3(...t) } : null; } };
   const room: Room = {
     start() { if (!ready) return; running = true; document.documentElement.dataset.game = 'on'; sfx.unlock(); reset(); canvas.requestPointerLock?.(); },
     setMuted(m) { sfx.setMuted(m); },
