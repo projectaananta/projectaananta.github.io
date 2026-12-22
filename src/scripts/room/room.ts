@@ -469,6 +469,7 @@ class Actor {
    * was on screen through a short visual blend. Otherwise crossfade from whatever plays.
    */
   play(name: string, { snap = false, speed = SPEED, at = 0, to = 0 } = {}) {
+    if (this.frozen) return 0; // a dead body keeps its pose
     const a = this.action(name);
     if (!a) return 0;
     this.moveEnd = to;
@@ -1862,6 +1863,20 @@ export function createRoom(ui: RoomUI): Room {
       if (s.hp <= 0 && s.st !== 'dead' && s.a.move && DEATH_END[s.a.moveName] !== undefined && s.a.moveTime() >= DEATH_END[s.a.moveName]) {
         s.a.freeze(); s.st = 'dead'; s.t = 0; s.glint.visible = false; if (s.flash) s.flash.visible = false; if (s.aimGun) s.aimGun.visible = false;
         dlog('death clip held at its last grounded frame ' + s.slot + ' ' + s.a.moveName);
+      }
+      // backstop for any clip not in that table: while a dying guard lies on the floor, remember his pose each frame;
+      // if the clip then lifts his hips off the floor, put that pose back and hold it
+      if (s.hp <= 0 && s.st !== 'dead' && !s.a.frozen) {
+        const x = s as any, hy = s.a.worldHips(v1).y;
+        if (hy < 0.35) {
+          if (!x._bones) { x._bones = []; s.a.model.traverse((o: any) => { if (o.isBone) x._bones.push(o); }); x._pose = x._bones.map((b: THREE.Object3D) => [b.position.clone(), b.quaternion.clone()]); }
+          x._bones.forEach((b: THREE.Object3D, i: number) => { x._pose[i][0].copy(b.position); x._pose[i][1].copy(b.quaternion); });
+          x._grounded = true;
+        } else if (x._grounded && hy > 0.6) {
+          x._bones.forEach((b: THREE.Object3D, i: number) => { b.position.copy(x._pose[i][0]); b.quaternion.copy(x._pose[i][1]); });
+          s.a.freeze(); s.st = 'dead'; s.t = 0; s.glint.visible = false; if (s.flash) s.flash.visible = false; if (s.aimGun) s.aimGun.visible = false;
+          dlog('death clip lifted him off the floor: held his last grounded pose ' + s.slot + ' ' + s.a.moveName);
+        }
       }
     });
     for (const s of gone) soldiers.splice(soldiers.indexOf(s), 1);
