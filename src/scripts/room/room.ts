@@ -1424,7 +1424,8 @@ export function createRoom(ui: RoomUI): Room {
     // nobody in front: it still flies out along his facing and comes back, like the batarang
     const far = best ? null : from.clone().add(v1.set(-Math.sin(face) * 12, 0, -Math.cos(face) * 12));
     chak = { o, s: best, t: 0, from, hit: false, far }; chakCool = 4;
-    if (best) jas.yaw = look(best.a.group.position.x - jp.x, best.a.group.position.z - jp.z); else jas.yaw = face;
+    // mid-move he throws without turning: spinning him round would swing his blade off the man he's cutting
+    if (!jMove && !closing) jas.yaw = best ? look(best.a.group.position.x - jp.x, best.a.group.position.z - jp.z) : face;
     if (!jMove && !closing) jas.play('Knife_Attack01_V02', { speed: 2.2 });
     sfx.swing(); dlog('CHAKRAM at ' + (best ? best.slot + (best.role === 'rifle' ? ' (rifle)' : '') : 'air'));
   }
