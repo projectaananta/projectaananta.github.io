@@ -70,6 +70,7 @@ export function createSfx(): Sfx {
     const nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
   }
   let verb: ConvolverNode | null = null;
+  let lastBlip = -9;
 
   function dest(wet = 0.4) {
     const g = ctx!.createGain();
@@ -188,17 +189,17 @@ export function createSfx(): Sfx {
       noiseHit(t, 0.05, 5200, 1800, 0.7, 0.9, 'highpass', 0.3);
       thud(t, 58, 0.55, 0.85); noiseHit(t, 0.6, 900, 90, 0.5, 0.45, 'lowpass', 0.6);
     },
-    warn(dur: number) {
-      if (!ok() || !ctx) return;
-      // the gunshot warning: the warning blip, repeating faster as the shot closes in
-      let at = 0, gap = dur * 0.34;
-      while (at < dur - 0.05) { setTimeout(() => this.blip(), at * 1000); at += gap; gap = Math.max(0.12, gap * 0.7); }
+    warn(_dur: number) {
+      // the gunshot warning: the same alert, sounded once as the musket comes up
+      this.blip();
     },
     grunt(gain = 0.7) { if (!ok()) return; sample('grunt', gain, 1, 0.08); },
     death() { if (!ok()) return; sample('death', 0.85, 1, 0.12); },
     fall() { if (!ok()) return; const t = now(); if (!sample('fall', 0.9, 1, 0.08)) thud(t, 70, 0.25, 0.45); },
     blip() {
       if (!ok() || !ctx) return; const t = now();
+      // the alert is a 2.8 s stinger: once per threat wave, never stacked
+      if (t - lastBlip < 1.6) return; lastBlip = t;
       if (sample('blip', 0.7, 1, 0.05)) return;
       // fallback until the game's blip is in: one short bright ping
       const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(1760, t);
