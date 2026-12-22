@@ -25,17 +25,22 @@ onPage('work', {
     const open = main.querySelector<HTMLAnchorElement>('[data-db-open]');
     if (!img || !title || !meta || !summary || !role || !open) return;
 
-    // Warm the covers so switching is instant.
-    items.forEach((a) => {
-      const pre = new Image();
-      pre.decoding = 'async';
-      pre.src = a.dataset.image!;
-    });
+    // The panel shows only from 60rem up (phones get row thumbnails instead,
+    // see the CSS). Its full-size cover is fetched only when the panel is on
+    // screen and an entry is picked, never all of them up front: hovering an
+    // entry loads its cover, and the case study then takes it from the cache.
+    const wide = window.matchMedia('(min-width: 60rem)');
+    let picked: HTMLAnchorElement | null = null;
+    const showCover = () => {
+      if (!picked || !wide.matches) return;
+      img.src = picked.dataset.image!;
+      img.alt = picked.dataset.alt!;
+    };
 
     const pick = (a: HTMLAnchorElement) => {
+      picked = a;
       items.forEach((b) => b.classList.toggle('is-picked', b === a));
-      img.src = a.dataset.image!;
-      img.alt = a.dataset.alt!;
+      showCover();
       title.textContent = a.dataset.title!;
       meta.textContent = a.dataset.meta!;
       summary.textContent = a.dataset.summary!;
@@ -45,6 +50,8 @@ onPage('work', {
     };
 
     const ctrl = new AbortController();
+    // A tablet turned sideways: the panel appears, so give it the picked cover.
+    wide.addEventListener('change', showCover, { signal: ctrl.signal });
 
     // Filters: show one group, keep the panel on a visible entry.
     const chips = [...main.querySelectorAll<HTMLButtonElement>('[data-db-filter]')];

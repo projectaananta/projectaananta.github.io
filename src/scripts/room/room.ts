@@ -23,6 +23,11 @@ const K = '79e66c96606d7311904df0b10f299117d36d6f623dbaef3bade7ef0f82b677b3'.mat
 const HIPS = 'b_ded10611';
 const RHAND = 'b_75f94d30';
 const SPEED = 1.3; // fight clips a touch faster than game time
+// The glide that brings a body onto its spot is a critically damped spring, not a plain exponential: the
+// exponential starts at full speed (a strike's lunge covered 0.31 m in its first frame, 19 m/s), the spring
+// starts from rest, speeds up and settles. Its rate is the actor's `ease` times this, which gives the same
+// settling time (95% of the way by 3 / ease, so bodies still meet by the contact frame) at about 40% less peak speed.
+const GLIDE_SPRING = 1.58;
 
 // Paired moves. Each half of a paired clip is stored around its own character; pl is where the
 // soldier's origin sits in Jaspreet's frame at the strike (game axes: x right, y forward, yaw in
@@ -282,6 +287,8 @@ function guardSabre(hand: THREE.Object3D): THREE.Object3D {
 const parse = (data: ArrayBuffer) => new Promise<any>((res, rej) => new GLTFLoader().parse(data, '', res, rej));
 
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
+// hipsYaw's own scratch: it runs inside play() and endMove(), whose callers may be holding v1 or q2
+const vYaw = new THREE.Vector3(), qYaw = new THREE.Quaternion();
 const UP = new THREE.Vector3(0, 1, 0);
 /** characters face -Z: yaw that looks along (dx, dz) */
 const look = (dx: number, dz: number) => Math.atan2(-dx, -dz);
@@ -344,7 +351,14 @@ class Actor {
   mixer: THREE.AnimationMixer;
   hips: THREE.Object3D;
   root: THREE.Object3D;
-  rootRest = new THREE.Vector3();
+  /** the correction update() added to the root bone to pin the hips (root's parent space): taken back off before the
+   * mixer runs. Resetting the root to its rest pose instead broke three.js's change check: the mixer only writes a
+   * bone when its value differs from the one it wrote last frame, so on any frame a clip's root held still (the first
+   * 0.033 s of every clip, held poses) the root stayed at rest and the body popped 18 cm up for that frame. Every
+   * clip in both packs animates the root, so the mixer's last value is always the right base. */
+  pin = new THREE.Vector3();
+  /** take the pin off the root, leaving the mixer's own value */
+  unpin() { this.root.position.sub(this.pin); this.pin.set(0, 0, 0); }
   acts = new Map<string, THREE.AnimationAction>();
   loco: THREE.AnimationAction[] = [];
   locoT = [1, 0, 0];
@@ -356,6 +370,11 @@ class Actor {
   prev: THREE.Vector2 | null = null;
   offset = new THREE.Vector3();
   yawOff = 0;
+  /** the glide's speed (see GLIDE_SPRING), world units and radians per second */
+  offVel = new THREE.Vector3();
+  yawVel = 0;
+  /** stop any glide where it is: the body stands exactly on its spot */
+  stopGlide() { this.offset.set(0, 0, 0); this.offVel.set(0, 0, 0); this.yawOff = 0; this.yawVel = 0; }
   /** how fast the visual offset closes; paired moves set it so bodies meet by the contact frame */
   ease = 7;
   /** move the logical character but keep the body where it is on screen; it glides over after */
@@ -398,12 +417,13 @@ class Actor {
       }
     });
     this.hips = model.getObjectByName(HIPS)!;
-    this.root = this.hips.parent!; this.rootRest = this.root.position.clone();
+    this.root = this.hips.parent!;
     // the root and hips carry the body's facing: blending them across a cut turns the body twice (the glide turns it too) and spins him
     model.traverse((o: any) => { if (o.isBone && o !== this.hips && o !== this.root && !o.getObjectById(this.hips.id)) this.bones.push(o); });
     this.inner.add(model); this.group.add(this.inner);
     this.mixer = new THREE.AnimationMixer(model);
-    for (const c of clips) this.acts.set(c.name, this.mixer.clipAction(c));
+    // actions are made on first use (see action()): making all 146 up front cost 11 ms per guard, the bulk of a wave's spawn hitch
+    for (const c of clips) this.clips.set(c.name, c);
     this.loco = ['loco_Idle', 'loco_Walk', 'loco_Run'].map((n) => {
       const a = this.action(prefix + n) ?? this.action(n)!;
       a.setLoop(THREE.LoopRepeat, Infinity); a.play(); return a;
@@ -421,22 +441,38 @@ class Actor {
   bones: THREE.Object3D[] = [];
   inertQ: THREE.Quaternion[] | null = null;
   inertT = 0;
-  grabPose() { return this.bones.map((b) => b.quaternion.clone()); }
+  grabPose() { this.cutY = this.root.position.y; return this.bones.map((b) => b.quaternion.clone()); }
+  /** the root's height also fades from the old pose (its rotation doesn't: that carries the facing). Without it the
+   * hips dropped up to 14 cm in one frame on a cut into a crouched move, and the legs, still fading from the old
+   * pose, pushed the feet into the floor. cutY: root height when the pose was grabbed; inertY: old minus new. */
+  cutY = 0;
+  inertY = 0;
+  inertYNow = 0;
   startInertia(pre: THREE.Quaternion[]) {
     this.inertQ = this.bones.map((b, i) => { const d = pre[i].clone().multiply(b.quaternion.clone().invert()).normalize(); return d.w < 0 ? d.set(-d.x, -d.y, -d.z, -d.w) : d; });
     this.inertT = 0;
+    this.inertY = this.cutY - this.root.position.y;
     this.applyInertia(0);
+    // now as well, so the hips measured right after a cut stand where they were (update() keeps it in the pin)
+    this.root.position.y += this.inertYNow; this.pin.y += this.inertYNow;
   }
   applyInertia(dt: number) {
-    if (!this.inertQ) return;
+    if (!this.inertQ) { this.inertYNow = 0; return; }
     this.inertT += dt;
     const k = Math.exp((-0.6931 * this.inertT) / 0.1);
-    if (k < 0.01) { this.inertQ = null; return; }
+    if (k < 0.01) { this.inertQ = null; this.inertYNow = 0; return; }
+    this.inertYNow = this.inertY * k;
     for (let i = 0; i < this.bones.length; i++) this.bones[i].quaternion.premultiply(q1.identity().slerp(this.inertQ[i], k)).normalize();
   }
 
-  action(name: string) { return this.acts.get(name) ?? null; }
-  addClips(clips: THREE.AnimationClip[]) { for (const c of clips) if (!this.acts.has(c.name)) this.acts.set(c.name, this.mixer.clipAction(c)); }
+  /** every clip this actor can play, by name (a later clip with the same name wins, as before) */
+  clips = new Map<string, THREE.AnimationClip>();
+  action(name: string) {
+    let a = this.acts.get(name);
+    if (!a) { const c = this.clips.get(name); if (!c) return null; a = this.mixer.clipAction(c); this.acts.set(name, a); }
+    return a;
+  }
+  addClips(clips: THREE.AnimationClip[]) { for (const c of clips) if (!this.clips.has(c.name)) this.clips.set(c.name, c); }
 
   hipsLocal() { this.hips.getWorldPosition(v1); return this.inner.worldToLocal(v1.clone()); }
   hipsQ() {
@@ -444,6 +480,27 @@ class Actor {
     return q1.invert().multiply(q2).clone();
   }
   worldHips(out = new THREE.Vector3()) { return this.hips.getWorldPosition(out); }
+  /** which way the hips face, as their twist about the world's up axis, or null when he's down (twist means little then) */
+  hipsYaw() {
+    this.group.updateMatrixWorld(true);
+    if (this.hips.getWorldPosition(vYaw).y < 0.5) return null;
+    this.hips.getWorldQuaternion(qYaw);
+    return 2 * Math.atan2(qYaw.y, qYaw.w);
+  }
+  /** after a cut, turn the body back to the facing it had (`before`, from hipsYaw) and let the glide turn it out:
+   * the root and hips stay out of the pose fade (their rotation carries the facing), so a cut turned the body to the
+   * new clip's facing in one frame, up to 90 degrees. Same idea as the position offset the cut keeps. */
+  keepFacing(before: number | null) {
+    const after = this.hipsYaw();
+    if (before === null || after === null) return;
+    // the turn is about the group's origin, and the hips can stand half a metre from it: put back the
+    // sideways shift the turn gives them, so he turns where he stands (it glides out with the turn)
+    const at = this.worldHips(new THREE.Vector3());
+    this.yawOff += angDiff(before, after);
+    this.syncInner();
+    this.offset.add(at.sub(this.worldHips(new THREE.Vector3())).setY(0));
+    this.syncInner();
+  }
   get yaw() { return this.group.rotation.y; }
   set yaw(y: number) { this.group.rotation.y = y; }
   get busy() { return !!this.move; }
@@ -483,6 +540,7 @@ class Actor {
     const a = this.action(name);
     if (!a) return 0;
     this.moveEnd = to;
+    const facing = this.hipsYaw();
     if (this.move) this.absorb(this.moveName === 'Dodge');
     const before = this.worldHips(new THREE.Vector3());
     if (this.move && this.move !== a) { this.move.setEffectiveWeight(snap ? 0 : this.move.getEffectiveWeight()); this.fading = this.move; }
@@ -492,12 +550,15 @@ class Actor {
       const pre = this.grabPose();
       this.fading?.stop(); this.fading = null;
       a.setEffectiveWeight(1); this.loco.forEach((l) => l.setEffectiveWeight(0));
-      this.root.position.copy(this.rootRest); this.mixer.update(0); this.startInertia(pre); this.group.updateMatrixWorld(true);
+      this.unpin(); this.mixer.update(0); this.startInertia(pre); this.group.updateMatrixWorld(true);
       const h = this.hipsLocal(); this.anchor.set(h.x, h.z); this.prev = new THREE.Vector2(h.x, h.z);
       const after = this.worldHips(new THREE.Vector3());
       this.offset.add(before.sub(after).setY(0));
       this.syncInner();
+      this.keepFacing(facing);
     } else {
+      // a crossfade keeps facing as it was: the fading clip still shows the turn absorb() just baked in, so
+      // a correction here would have to follow the fade, and a spring made him swing away and back
       a.setEffectiveWeight(0);
     }
     return a.getClip().duration / speed;
@@ -507,15 +568,17 @@ class Actor {
   endMove(keepYaw = false) {
     this.ease = 7;
     if (!this.move) return;
+    const facing = this.hipsYaw();
     this.absorb(keepYaw);
     const before = this.worldHips(new THREE.Vector3()), pre = this.grabPose();
     this.move.stop(); this.move = null; this.moveName = ''; this.moveEnd = 0;
     this.fading?.stop(); this.fading = null;
     this.locoT = [1, 0, 0];
     this.loco.forEach((l, i) => l.setEffectiveWeight(i === 0 ? 1 : 0));
-    this.root.position.copy(this.rootRest); this.mixer.update(0); this.startInertia(pre); this.group.updateMatrixWorld(true);
+    this.unpin(); this.mixer.update(0); this.startInertia(pre); this.group.updateMatrixWorld(true);
     this.offset.add(before.sub(this.worldHips(new THREE.Vector3())).setY(0));
     this.syncInner();
+    this.keepFacing(facing);
   }
 
   /** dead bodies keep their last frame */
@@ -534,7 +597,7 @@ class Actor {
     } else {
       this.loco.forEach((l, i) => l.setEffectiveWeight(l.getEffectiveWeight() + (this.locoT[i] - l.getEffectiveWeight()) * k));
     }
-    this.root.position.copy(this.rootRest); // the mixer rewrites it when a clip animates it
+    this.unpin(); // back to the mixer's value; the mixer rewrites it when the clip's root moves (see pin)
     this.mixer.update(dt);
     this.applyInertia(dt);
     // root motion: hips travel in the clip moves the group; the hips stay pinned at the anchor
@@ -553,10 +616,15 @@ class Actor {
     v2.set(0, 0, 0);
     this.inner.localToWorld(v1); this.inner.localToWorld(v2);
     rp.worldToLocal(v1); rp.worldToLocal(v2);
-    this.root.position.add(v1.sub(v2));
-    // visual offset decays so snapped pairs slide into place instead of popping
-    const ease = Math.exp(-dt * this.ease);
-    this.offset.multiplyScalar(ease); this.yawOff *= ease;
+    this.pin.copy(v1.sub(v2)); this.pin.y += this.inertYNow; this.root.position.add(this.pin);
+    // visual offset closes on a critically damped spring so snapped pairs slide into place instead of popping,
+    // and start from rest instead of lurching. Exact solution per step, so it's stable at any rate or frame time:
+    // x' = (x + (v + w x) dt) e^(-w dt), v' = (v - w (v + w x) dt) e^(-w dt)
+    const w = this.ease * GLIDE_SPRING, e = Math.exp(-w * dt), o = this.offset, ov = this.offVel;
+    const tx = ov.x + w * o.x, tz = ov.z + w * o.z, ty = this.yawVel + w * this.yawOff;
+    o.x = (o.x + tx * dt) * e; ov.x = (ov.x - w * tx * dt) * e;
+    o.z = (o.z + tz * dt) * e; ov.z = (ov.z - w * tz * dt) * e;
+    this.yawOff = (this.yawOff + ty * dt) * e; this.yawVel = (this.yawVel - w * ty * dt) * e;
     this.inner.position.copy(this.offset).applyAxisAngle(UP, -this.yaw);
     this.inner.rotation.y = this.yawOff;
   }
@@ -594,10 +662,13 @@ export interface Room { start(): void; restart(): void; dispose(): void; key(k: 
 export function createRoom(ui: RoomUI): Room {
   const { canvas, stage } = ui;
   const sfxRaw = createSfx();
+  // every listener the room adds goes through this signal, so dispose() removes them all
+  // (one left on window keeps the whole room, renderer and audio included, in memory)
+  const ctrl = new AbortController(); const sig = { signal: ctrl.signal };
   // a sound that fails (blocked or suspended audio) must never stop a move
   // unlock audio on the first real gesture anywhere (WebKit ignores a resume from a gamepad poll)
   const unlockOnce = () => { sfxRaw.unlock(); };
-  for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, unlockOnce, { passive: true });
+  for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, unlockOnce, { passive: true, signal: ctrl.signal });
   const sfx = new Proxy(sfxRaw, { get: (t, k) => { const f = (t as any)[k]; return typeof f === 'function' ? (...a: unknown[]) => { try { return f.apply(t, a); } catch (e) { console.warn('sfx', e); } } : f; } }) as typeof sfxRaw;
   const renderer = ui.renderer ?? new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
@@ -977,12 +1048,19 @@ export function createRoom(ui: RoomUI): Room {
     bodyEnv(jas.model); bodyEnv(sg.scene);
     setWeapon(0, false);
     solTemplate = sg.scene;
-    // warm up shaders so the first fight frame doesn't hitch
+    // warm up shaders so the first fight frame doesn't hitch. Guards, their sabre and musket, the aiming musket,
+    // sprites, blood and tracers only appear once the fight is on, so their shaders used to compile mid-fight (the
+    // first wave arrived with a stall). A stand-in of each sits under the floor for this compile and the first render
+    // (characters are never frustum-culled, so they draw, shadow pass included), then leaves the scene; the compiled
+    // programs stay cached for the real ones, which use the same materials.
+    const warm = warmStandIns(sg.scene);
+    scene.add(warm);
     renderer.compile(scene, camera);
     ready = true;
     ui.onProgress(1, 'Ready');
     ui.onReady();
     render();
+    scene.remove(warm);
   })().catch((e) => ui.onError(e));
 
   // ---------- weapons ----------
@@ -1087,10 +1165,13 @@ export function createRoom(ui: RoomUI): Room {
     headOf(a); feetOf(a); // read head and feet from the standing pose, before any fall can fool them
   }
 
+  // a wave's guards arrive one per frame (updateSoldiers): building them all in one frame took 35 to 80 ms,
+  // a visible hitch, and each fades in from white over 0.8 s anyway
+  const spawnQueue: [number, number][] = [];
   function nextWave() {
     wave++;
     const n = Math.min(2 + wave, 6);
-    for (let i = 0; i < n; i++) spawnSoldier(i, n);
+    for (let i = 0; i < n; i++) spawnQueue.push([i, n]);
     hud();
   }
 
@@ -1184,7 +1265,10 @@ export function createRoom(ui: RoomUI): Room {
     return best;
   }
 
-  function faceToward(a: Actor, p: THREE.Vector3) { const g = a.group.position; a.yaw = look(p.x - g.x, p.z - g.z); }
+  /** face a new way at once for the game (aim, hit direction), while the body on screen turns over on the glide
+   * spring: setting yaw alone turned him up to 97 degrees in one frame (being hit, parrying, a guard's swing) */
+  function turnTo(a: Actor, yaw: number) { const g = a.group.position; a.shiftTo(g.x, g.z, yaw); }
+  function faceToward(a: Actor, p: THREE.Vector3) { const g = a.group.position; turnTo(a, look(p.x - g.x, p.z - g.z)); }
 
   const W = () => WEAPONS[wi];
   /** where Jaspreet's origin has to be for this paired move against soldier s */
@@ -1277,7 +1361,7 @@ export function createRoom(ui: RoomUI): Room {
   function defend(s: Soldier) {
     const g = s.a.group.position, jp = jas!.group.position;
     if (isAtk(s)) dropAtk(s);
-    s.a.yaw = look(jp.x - g.x, jp.z - g.z); faceToward(jas!, s.a.worldHips(v2));
+    turnTo(s.a, look(jp.x - g.x, jp.z - g.z)); faceToward(jas!, s.a.worldHips(v2));
     s.glint.visible = false; s.st = 'hold'; s.t = 0;
     const dodge = Math.random() < 0.3 && s.heat < 3;
     if (dodge) {
@@ -1466,6 +1550,21 @@ export function createRoom(ui: RoomUI): Room {
   }
   const tracerMat = new THREE.LineBasicMaterial({ color: 0xffe2a8, transparent: true, opacity: 0.9, depthWrite: false });
   const tracers: { l: THREE.Line; t: number }[] = [];
+  /** stand-ins for everything the fight draws later, for the shader warm-up at the end of loading */
+  function warmStandIns(guardSrc: THREE.Object3D) {
+    const warm = new THREE.Group(); warm.position.set(0, -20, 0);
+    const wa = new Actor(cloneSkinned(guardSrc), solClips, 'S_');
+    const hand = wa.model.getObjectByName(RHAND); if (hand) hand.add(guardSabre(hand));
+    const gun = wa.model.getObjectByName('Guard_musket'); if (gun) gun.visible = true;
+    warm.add(wa.group, aimMusket(), new THREE.Sprite(new THREE.SpriteMaterial({ map: glintTex, transparent: true, depthWrite: false })));
+    warm.add(new THREE.Mesh(splatGeo, splatMat), new THREE.Mesh(new THREE.CircleGeometry(0.3, 20), poolMat));
+    warm.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, 1)]), tracerMat));
+    threatMesh(0); // the threat markers are pooled: make the first one now (it starts invisible)
+    // never culled, so the first render draws them through the bloom pass: renderer.compile alone builds the
+    // screen's colour-space variant, and the fight draws into the pass's linear target, a different shader
+    warm.traverse((o) => { o.frustumCulled = false; });
+    return warm;
+  }
   function fireShot(s: Soldier, ang: number) {
     lastShotAt = time; sfx.shot(); shake = Math.max(shake, 0.12);
     const mp = s.muzzle ? s.muzzle.getWorldPosition(new THREE.Vector3()) : s.a.worldHips(new THREE.Vector3()).add(new THREE.Vector3(0, 0.5, 0));
@@ -1598,7 +1697,7 @@ export function createRoom(ui: RoomUI): Room {
     const far = best ? null : from.clone().add(v1.set(-Math.sin(face) * 12, 0, -Math.cos(face) * 12));
     chak = { o, s: best, t: 0, from, hit: false, far }; chakCool = 4;
     // mid-move he throws without turning: spinning him round would swing his blade off the man he's cutting
-    if (!jMove && !closing) jas.yaw = best ? look(best.a.group.position.x - jp.x, best.a.group.position.z - jp.z) : face;
+    if (!jMove && !closing) turnTo(jas, best ? look(best.a.group.position.x - jp.x, best.a.group.position.z - jp.z) : face);
     if (!jMove && !closing) jas.play('Knife_Attack01_V02', { speed: 2.2 });
     sfx.swing(); dlog('CHAKRAM at ' + (best ? best.slot + (best.role === 'rifle' ? ' (rifle)' : '') : 'air'));
   }
@@ -1851,7 +1950,7 @@ export function createRoom(ui: RoomUI): Room {
     keepPlace(s.a);
   }
   /** a collapse starts where the body stands: bake the snap's visual offset into his spot, so he never slides or pops away */
-  function keepPlace(a: Actor) { const o = a.offset; a.group.position.x += o.x; a.group.position.z += o.z; o.set(0, 0, 0); a.syncInner(); }
+  function keepPlace(a: Actor) { const o = a.offset; a.group.position.x += o.x; a.group.position.z += o.z; o.set(0, 0, 0); a.offVel.set(0, 0, 0); a.syncInner(); }
   // leg chains (both rigs share the game's bone names): thigh, calf, ankle, toe
   const LEGS = [['b_176183f0', 'b_060df401', 'b_58988870', 'b_058b96dd'], ['b_757f1291', 'b_863d09fc', 'b_9b14362c', 'b_e556c9be']];
   /** the two feet (toe bones) */
@@ -1932,6 +2031,7 @@ export function createRoom(ui: RoomUI): Room {
     trail.visible = trHeat > 0.01;
   }
   function updateSoldiers(dt: number) {
+    if (spawnQueue.length) { const [i, n] = spawnQueue.shift()!; spawnSoldier(i, n); }
     if (!jas) return;
     const jp = jas.group.position;
     tokenCool -= dt;
@@ -1965,7 +2065,14 @@ export function createRoom(ui: RoomUI): Room {
       }
       s.heat = Math.max(0, s.heat - dt * 0.5);
       if (s.defT > 0) { s.defT -= dt; if (s.defT <= 0 && s.a.move && (s.a.moveName === 'Dodge' || s.a.moveName === 'U_Sword_Parry_Front_UR')) s.a.endMove(); }
-      if (s.dodgeT > 0) { const k = s.dodgeT / 0.42; s.dodgeT -= dt; g.x += s.dodgeX * 7 * k * dt; g.z += s.dodgeZ * 7 * k * dt; clampArena(g); }
+      // his sidestep (the Dodge clip plays in place): 1.7 m to one side and away, its speed rising and falling with
+      // the step (peak 6.4 m/s), as Jaspreet's dash does. It used to start at 8 m/s in its first frame and fall off,
+      // while his ring-keeping walked him at the same time (paused during the step now): up to 17 m/s, feet skating
+      if (s.dodgeT > 0) {
+        const u = 1 - s.dodgeT / 0.42; s.dodgeT -= dt;
+        const L = Math.hypot(s.dodgeX, s.dodgeZ) || 1, sp = ((1.7 * Math.PI) / (2 * 0.42)) * Math.sin(Math.PI * Math.min(1, u));
+        g.x += (s.dodgeX / L) * sp * dt; g.z += (s.dodgeZ / L) * sp * dt; clampArena(g);
+      }
       switch (s.st) {
         case 'enter': {
           s.fade = Math.min(1, s.fade + dt * 1.2);
@@ -1991,7 +2098,8 @@ export function createRoom(ui: RoomUI): Room {
             if (od < 1.4 && od > 1e-3) { px += (ox / od) * (1.4 - od); pz += (oz / od) * (1.4 - od); }
           }
           const want = d - ringR;
-          if (Math.abs(want) > 0.25 && ((!jMove && !closing) || d > 3 || (mine && jMove !== 'kill' && jMove !== 'counter'))) {
+          // keep his ring, but not mid-sidestep: walking at the same time doubled the step's speed
+          if (s.dodgeT <= 0 && Math.abs(want) > 0.25 && ((!jMove && !closing) || d > 3 || (mine && jMove !== 'kill' && jMove !== 'counter'))) {
             const sp = want > 3.2 ? 5.6 : 2.8;
             s.a.loco[1].timeScale = 2.8 / 2.07; s.a.loco[2].timeScale = 5.6 / 6.25;
             const m = Math.sign(want) * Math.min(Math.abs(want), sp * dt);
@@ -2001,7 +2109,7 @@ export function createRoom(ui: RoomUI): Room {
           // circle, flip direction now and then or when a neighbour is close
           s.orbitT -= dt;
           if (s.orbitT <= 0) { s.orbit *= -1; s.orbitT = rnd(2.5, 5); }
-          if (!mine && s.st === 'hold' && d > 2.4 && s.lunge <= 0) { g.x += (-dz / d) * s.orbit * 0.55 * dt; g.z += (dx / d) * s.orbit * 0.55 * dt; s.a.setGait(0.45); }
+          if (!mine && s.st === 'hold' && d > 2.4 && s.lunge <= 0 && s.dodgeT <= 0) { g.x += (-dz / d) * s.orbit * 0.55 * dt; g.z += (dx / d) * s.orbit * 0.55 * dt; s.a.setGait(0.45); }
           // feint: an inner guard jerks in and back, no glint, so only the glint means a real swing
           if (!mine && inner && s.st === 'hold' && !dead) {
             s.feintT -= dt;
@@ -2049,7 +2157,7 @@ export function createRoom(ui: RoomUI): Room {
         }
         case 'tell': {
           // the glint comes with a slow windup, so a parry always meets a real swing
-          if (!s.a.move) { s.a.yaw = look(dx, dz); s.atk = pick(GUARD_ATK); s.a.play(s.atk.clip, { snap: true, speed: 0.45 }); s.hitDone = false; }
+          if (!s.a.move) { turnTo(s.a, look(dx, dz)); s.atk = pick(GUARD_ATK); s.a.play(s.atk.clip, { snap: true, speed: 0.45 }); s.hitDone = false; }
           s.a.setGait(0);
           if (s.t > 0.3 && s.a.move) { s.a.move.timeScale = 1.05; s.st = 'attack'; s.t = 0; s.swingSnd = false; }
           break;
@@ -2126,7 +2234,7 @@ export function createRoom(ui: RoomUI): Room {
       }
     });
     for (const s of gone) soldiers.splice(soldiers.indexOf(s), 1);
-    if (alive === 0 && soldiers.every((s) => s.st === 'dead' && s.t > 1.5) && !dead) nextWave();
+    if (alive === 0 && !spawnQueue.length && soldiers.every((s) => s.st === 'dead' && s.t > 1.5) && !dead) nextWave();
     if (attackToken && (!soldiers.includes(attackToken) || attackToken.hp <= 0)) dropAtk(attackToken);
     if (second && (!soldiers.includes(second) || second.hp <= 0)) dropAtk(second);
     if (third && (!soldiers.includes(third) || third.hp <= 0)) dropAtk(third);
@@ -2246,7 +2354,6 @@ export function createRoom(ui: RoomUI): Room {
   raf = requestAnimationFrame(frame);
 
   // ---------- input ----------
-  const ctrl = new AbortController(); const sig = { signal: ctrl.signal };
   const keyMap: Record<string, string> = {};
   // read letters and digits by physical key so caps lock or a non-US layout can't break them
   const keyOf = (e: KeyboardEvent) => keyMap[e.key] ?? (/^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : /^Digit\d$/.test(e.code) ? e.code.slice(5) : e.key.toLowerCase());
@@ -2281,10 +2388,10 @@ export function createRoom(ui: RoomUI): Room {
 
   function reset() {
     for (const s of soldiers) scene.remove(s.a.group, s.glint);
-    soldiers.length = 0;
+    soldiers.length = 0; spawnQueue.length = 0;
     for (const m of splats) scene.remove(m); splats.length = 0;
     hp = MAXHP; kills = 0; wave = 0; dead = false; meter = 0; meterT = 0; slowmo = 0; streakT = 0; killCam = 0; dodgeT = 0; dodgeCool = 0; hopYaw = null; combo = 0; queued = false; jMove = null; jMv = null; closing = null; jTarget = null; attackToken = null; second = null; third = null; blockBy = null; tokenCool = 1.5; hurtT = 0; staggered = false;
-    if (jas) { if (jas.busy) jas.endMove(); jas.group.position.set(0, 0, 0); jas.yaw = 0; jas.offset.set(0, 0, 0); }
+    if (jas) { if (jas.busy) jas.endMove(); jas.group.position.set(0, 0, 0); jas.yaw = 0; jas.stopGlide(); }
     camYaw = 0; camPitch = 0.16;
     hud();
     nextWave();
@@ -2303,7 +2410,7 @@ export function createRoom(ui: RoomUI): Room {
     for (const o of soldiers) if (o !== s) o.a.group.position.set(30, 0, 30);
     if (jas.move) jas.endMove();
     if (s.a.move) s.a.endMove();
-    const reset = (a: Actor) => { a.group.position.set(0, 0, 0); a.yaw = 0; a.offset.set(0, 0, 0); a.yawOff = 0; a.ease = 1000; a.syncInner(); };
+    const reset = (a: Actor) => { a.group.position.set(0, 0, 0); a.yaw = 0; a.stopGlide(); a.ease = 1000; a.syncInner(); };
     const A0 = opts.at ?? 0;
     const dur = -A0 + (opts.still ? acJ.getClip().duration : Math.min(acJ.getClip().duration, (acS as THREE.AnimationAction).getClip().duration));
     const dt = 1 / 60, N = Math.max(2, Math.floor(dur / dt));
@@ -2372,8 +2479,8 @@ export function createRoom(ui: RoomUI): Room {
     for (const o of soldiers) if (o !== s) o.a.group.position.set(20, 0, 20);
     s.hp = 99; s.st = 'hold'; s.fade = 1; s.a.model.traverse((o: any) => { if (o.isMesh) { o.material.opacity = 1; o.material.transparent = false; o.material.needsUpdate = true; } });
     if (jas.move) jas.endMove(); if (s.a.move) s.a.endMove();
-    jas.group.position.set(0, 0, 0); jas.yaw = 0; jas.offset.set(0, 0, 0); jas.yawOff = 0; jas.syncInner();
-    s.a.offset.set(0, 0, 0); s.a.yawOff = 0;
+    jas.group.position.set(0, 0, 0); jas.yaw = 0; jas.stopGlide(); jas.syncInner();
+    s.a.stopGlide();
     const sp = { x: 0, z: -m.pl.y }; s.a.group.position.set(sp.x, 0, sp.z); s.a.yaw = Math.PI; s.a.syncInner();
     calib = { min: 9, at: 0, gap: 0, atHit: 9, atHitT: -9, tr: [] };
     startPaired(kind === 'kill' ? 'kill' : kind === 'counter' ? 'counter' : 'a2', m, s);
@@ -2443,7 +2550,22 @@ export function createRoom(ui: RoomUI): Room {
       dbgEl?.remove(); dbgEl = null;
       cancelAnimationFrame(raf); ctrl.abort(); delete document.documentElement.dataset.game; ro.disconnect();
       if (document.pointerLockElement === canvas) document.exitPointerLock();
+      sfxRaw.dispose();
+      // free the GPU copies of every mesh's geometry, materials and textures; the parsed
+      // .pak data the loader keeps is untouched, so a later visit only uploads it again
+      scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        m.geometry?.dispose();
+        for (const mat of ([] as THREE.Material[]).concat(m.material ?? [])) {
+          for (const v of Object.values(mat)) if (v instanceof THREE.Texture) v.dispose();
+          mat.dispose();
+        }
+      });
+      composer?.dispose();
       renderer.dispose();
+      // a renderer passed in (tests) belongs to the caller; ours also gives back its WebGL
+      // context now instead of when the browser runs out (it allows about 16)
+      if (!ui.renderer) renderer.forceContextLoss();
     },
   };
   return room;

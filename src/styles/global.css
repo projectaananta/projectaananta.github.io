@@ -229,6 +229,29 @@ main:focus {
   outline: none;
 }
 
+/* Pause / Play on every looping clip (added by scripts/pages/inview-video.ts),
+   in the clip's bottom right corner. At least 24px square (WCAG 2.5.8). */
+.video-toggle {
+  position: absolute;
+  right: var(--space-2xs);
+  bottom: var(--space-2xs);
+  z-index: 1;
+  min-width: 3.5rem;
+  min-height: 1.75rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--hi) 40%, transparent);
+  background: color-mix(in srgb, var(--deep) 78%, transparent);
+  color: var(--hi);
+  font: 600 0.75rem/1 var(--font-sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.video-toggle:hover {
+  background: var(--deep);
+}
+
 .skip-link {
   position: fixed;
   top: var(--space-2xs);

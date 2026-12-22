@@ -429,6 +429,8 @@ The engine makes no visual decisions; the demo does, and they're all meant to be
 - **`channel`'s static**: black and white, in bands that flicker in and out about fourteen times a second, with scanlines and a rolling bar over the page, and the page jumping sideways under it; the grain, the speeds and the jumps are settings at the top of the file. It replaces the loader for this transition: the static moving is the wait.
 - **`particles`' word**: "Interlude", in light and accent dots on the dark cover. The word, the dots' number and size, the timing and the pointer's push are settings at the top of the file.
 - **`typewriter`'s phrase**: the tagline, in white on a black sheet. The phrase, the speeds and the grid are settings at the top of the file.
+- **Cover copies**: 360px and 720px wide, WebP at quality 78 (`SETS` and `QUALITY` at the top of `tools/covers.mjs`). 720px keeps the Drift tiles sharp on high-density phones, where a tile is about half the screen wide.
+- **The background wave pauses** when it can't be seen: while its canvas is hidden (World), while a match runs on the Play page, and while the tab is hidden (`src/scripts/wave.ts`).
 - **Share images**: every page has its own 1200×630 JPEG in `public/og/`: a case study's is its cover (framed on a blurred copy of itself when the cover is small or carries its own lettering), with the title, discipline and year under a red marker, in Archivo and Inter on the night ground. Case studies use `/og/<slug>.jpg`; the other pages are listed in `pageImages` in `src/config/site.ts`.
 - **Each page's ground**: white on every page for now (`ground` on the layout, or `ground` in a transition's Markdown for its page; `data-ground` on `<body>`). Grey and night grounds are ready: with a page on another ground, a transition goes from one colour to the other.
 - **The colours**: the grounds' (`[data-ground]`), `--interlude-color` (the cover), `--color-accent` (also `dissolve`'s rim) and `--red` (also the colour of `ink`, `frame`, `corner` and `velvet`, the light of `spiral`, and the first page's cover when `ink` or `velvet` reveals it), in `src/styles/global.css`. On the home page the names are black, and the others dim while one is pointed at or focused; in the list that ends the other pages, they're dimmed with the current one lit. The dim colour keeps a 3:1 contrast on its ground, the minimum for large text.
@@ -482,6 +484,9 @@ The transition colour is `--interlude-color` in `src/styles/global.css`.
 - `prefers-reduced-motion` is respected (see above), and the demo's smooth scrolling is off.
 - If JavaScript is off, or fails to start, there's no cover: a CSS failsafe uncovers the first page after three seconds, and without scripts the links are plain page loads.
 - The demo pages have a skip link, landmark regions, `aria-current` in the navigation and visible focus styles.
+- The full-screen overlays (the title screen, Focus, Drift) make the rest of the page `inert` while they're open, so Tab and screen readers stay inside them (`src/scripts/overlay.ts`). If the title screen's script doesn't load, the inline script in the layout drops the title screen at the `load` event.
+- Every looping clip has a Pause / Play button. With reduced motion, clips don't start on their own; the button plays them (`src/scripts/pages/inview-video.ts`).
+- The single-key shortcuts (Q and E for the tabs, F for the gallery viewer, + − 0 on the World map) can be turned off with "Letter shortcuts" in the footer, and they don't run while an overlay, viewer or the game is open (`src/scripts/shortcuts.ts`). With shortcuts off, the gallery's and the map's keys still work while that component has focus.
 
 ## SEO and performance
 
@@ -495,6 +500,8 @@ Every page is a complete HTML file with real links, so search engines crawl the 
 - `noindex` on the 404 page.
 
 `@astrojs/sitemap` writes the sitemap, and `src/pages/robots.txt.ts` points to it.
+
+The lists never download the full-size covers up front. `npm run covers` (`tools/covers.mjs`) makes two small copies of each case study's cover: 360px wide in `public/thumbs/` for the work list's rows on phones, and 720px wide in `public/covers/` for the Drift ring. Drift's tiles are lazy, so they load only when Drift first opens. The work list's panel loads a full cover only when an entry is picked, from 60rem up (on phones the panel is hidden); the case study then takes that cover from the browser's cache. Run `npm run covers` after adding a case study; existing copies are kept unless you pass `-- --force`.
 
 The fonts are self-hosted with Astro's Fonts API (`fonts` in `astro.config.mjs`): preloaded, with fallback fonts adjusted to their metrics, so the text doesn't shift when they arrive. The styles are inlined in each page, so no stylesheet request holds back the first paint.
 

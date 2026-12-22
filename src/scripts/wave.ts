@@ -5,7 +5,10 @@
  * content and never competes.
  *
  * `createWave(canvas, options)` starts it and returns a stop function. It
- * pauses while the tab is hidden and draws one still frame with reduced motion.
+ * draws only while someone can see it: it pauses while the tab is hidden,
+ * while its canvas is (the World page sets display: none) and while a match
+ * runs on the Play page (`html[data-game]`), and draws one still frame with
+ * reduced motion.
  */
 
 export interface WaveOptions {
@@ -37,8 +40,16 @@ export function createWave(canvas: HTMLCanvasElement, options: WaveOptions = {})
   let w = 0;
   let h = 0;
   let raf = 0;
-  let running = true;
+  let running = false;
+  // The canvas has no size: hidden by CSS, nothing to draw.
+  let boxHidden = false;
   const start = performance.now();
+  // The ink follows the theme: pale on dark, deep teal in light mode. Read
+  // when the theme changes, not every frame (getComputedStyle forces a style pass).
+  let ink = '226, 252, 247';
+  const readInk = () => {
+    ink = getComputedStyle(document.documentElement).getPropertyValue('--wave').trim() || '226, 252, 247';
+  };
 
   // Mesh nodes: a loose grid, each node drifting on its own slow orbit.
   const nodes = Array.from({ length: (MESH_ROWS + 1) * (MESH_COLS + 1) }, () => ({
@@ -49,12 +60,12 @@ export function createWave(canvas: HTMLCanvasElement, options: WaveOptions = {})
   }));
   const flip = Array.from({ length: MESH_ROWS * MESH_COLS }, () => Math.random() > 0.5);
 
-  function resize() {
+  function resize(box: { width: number; height: number }) {
     const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
-    const box = canvas.getBoundingClientRect();
-    // Hidden (the World page sets display: none): keep the last size, or the
-    // canvas shrinks to a pixel and gets stretched over the screen when shown.
-    if (box.width < 2 || box.height < 2) return;
+    // Hidden: keep the last size, or the canvas shrinks to a pixel and gets
+    // stretched over the screen when shown again.
+    boxHidden = box.width < 2 || box.height < 2;
+    if (boxHidden) return;
     w = box.width;
     h = box.height;
     canvas.width = Math.round(w * dpr);
@@ -67,12 +78,7 @@ export function createWave(canvas: HTMLCanvasElement, options: WaveOptions = {})
 
   function frame(now: number) {
     const t = (now - start) / 1000;
-    // Shown again after being hidden, or resized while hidden: match the screen first.
-    const box = canvas.getBoundingClientRect();
-    if (box.width >= 2 && (Math.abs(box.width - w) > 1 || Math.abs(box.height - h) > 1)) resize();
     ctx!.clearRect(0, 0, w, h);
-    // The ink follows the theme: pale on dark, deep teal on light mode.
-    const ink = getComputedStyle(document.documentElement).getPropertyValue('--wave').trim() || '226, 252, 247';
 
     // 1. The dot plane, rolling toward you.
     const hy = h * horizon;
@@ -147,28 +153,48 @@ export function createWave(canvas: HTMLCanvasElement, options: WaveOptions = {})
       }
     }
 
-    if (running && !still) raf = requestAnimationFrame(frame);
+    if (running) raf = requestAnimationFrame(frame);
   }
 
-  const onVisibility = () => {
-    if (document.hidden) {
-      running = false;
-      cancelAnimationFrame(raf);
-    } else if (!still) {
+  // Start or stop the loop to match what can be seen. With reduced motion it
+  // never loops: each change (size, theme) draws one still frame instead.
+  const sync = () => {
+    const visible = !document.hidden && !boxHidden && document.documentElement.dataset.game !== 'on';
+    if (still) {
+      if (visible) frame(performance.now());
+      return;
+    }
+    if (visible && !running) {
       running = true;
       raf = requestAnimationFrame(frame);
+    } else if (!visible && running) {
+      running = false;
+      cancelAnimationFrame(raf);
     }
   };
 
-  resize();
-  window.addEventListener('resize', resize);
-  document.addEventListener('visibilitychange', onVisibility);
-  raf = requestAnimationFrame(frame);
+  // Size changes, including display: none and back, without measuring per frame.
+  const sizes = new ResizeObserver(([entry]) => {
+    resize(entry.contentRect);
+    sync();
+  });
+  // Theme and match state live on <html>.
+  const attrs = new MutationObserver(() => {
+    readInk();
+    sync();
+  });
+  readInk();
+  resize(canvas.getBoundingClientRect());
+  sizes.observe(canvas);
+  attrs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-game'] });
+  document.addEventListener('visibilitychange', sync);
+  sync();
 
   return () => {
     running = false;
     cancelAnimationFrame(raf);
-    window.removeEventListener('resize', resize);
-    document.removeEventListener('visibilitychange', onVisibility);
+    sizes.disconnect();
+    attrs.disconnect();
+    document.removeEventListener('visibilitychange', sync);
   };
 }

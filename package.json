@@ -17,7 +17,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "astro": "astro",
-    "media:upload": "bash tools/r2-upload.sh"
+    "media:upload": "bash tools/r2-upload.sh",
+    "covers": "node tools/covers.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.4",

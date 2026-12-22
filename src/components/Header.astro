@@ -89,17 +89,15 @@ const isCurrent = (href: string) => path.startsWith(href);
   syncTheme();
   document.addEventListener('astro:page-load', syncTheme);
   import { navigate } from 'astro:transitions/client';
+  import { shortcutAllowed } from '../scripts/shortcuts';
 
-  // Q and E step through the tabs, as on a game menu. Typing in a field is left alone.
+  // Q and E step through the tabs, as on a game menu. Not while typing, with
+  // an overlay or viewer open, or once the visitor turns shortcuts off (footer).
   if (!(window as Window & { __aanantaTabs?: boolean }).__aanantaTabs) {
     (window as Window & { __aanantaTabs?: boolean }).__aanantaTabs = true;
     window.addEventListener('keydown', (event) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (document.documentElement.dataset.boot === 'on' || document.documentElement.dataset.game === 'on') return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest('input, textarea, select, [contenteditable]')) return;
       const key = event.key.toLowerCase();
-      if (key !== 'q' && key !== 'e') return;
+      if ((key !== 'q' && key !== 'e') || !shortcutAllowed(event)) return;
       const tabs = [...document.querySelectorAll<HTMLAnchorElement>('[data-tab]')];
       if (!tabs.length) return;
       const current = tabs.findIndex((tab) => tab.getAttribute('aria-current') === 'page');
