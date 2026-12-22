@@ -110,10 +110,10 @@ const WEAPONS: Weapon[] = [
     // Unity gives the player no single mace swings, only long finishers: Finisher_01's three blows play in order,
     // each press carrying on from where the last ended, and Finisher_03's spin closes the combo
     chain: [
-      seg('U_Heavy_Combo_Finisher_01', 0, 0.64, 0.32, -0.367, 1.278, -164, 'S_U_Heavy_Combo_01'),
-      seg('U_Heavy_Combo_Finisher_01', 0.64, 1.28, 0.91, 0.202, 1.436, 177, 'S_U_Heavy_Combo_02'),
-      seg('U_Heavy_Combo_Finisher_01', 1.28, 2.6, 1.66, -0.126, 1.806, -176, 'S_U_Heavy_Combo_01'),
-      seg('U_Heavy_Combo_Finisher_03', 0, 0, 0.9, -0.57, 0.785, -144, 'S_U_Heavy_Combo_03'),
+      seg('U_Heavy_Combo_Finisher_01', 0, 0.64, 0.33, -0.383, 1.336, -164, 'S_U_Heavy_Combo_01'),
+      seg('U_Heavy_Combo_Finisher_01', 0.64, 1.28, 0.96, 0.114, 1.626, 176, 'S_U_Heavy_Combo_02'),
+      seg('U_Heavy_Combo_Finisher_01', 1.28, 2.6, 1.68, -0.139, 1.985, -176, 'S_U_Heavy_Combo_01'),
+      seg('U_Heavy_Combo_Finisher_03', 0, 1.75, 1.02, 0.426, 2.005, 168, 'S_U_Heavy_Combo_03'),
     ],
     step: 'Knife_Attack01_InitApp_V01',
   },
@@ -1531,7 +1531,7 @@ export function createRoom(ui: RoomUI): Room {
       { const wm = weaponMeshes.get(W().mesh), tl = tips.get(W().mesh);
         if (wm && tl && dt > 0) { wm.updateMatrixWorld(true); const tp = wm.localToWorld(tl.clone()); const sp = lastTipW ? tp.distanceTo(lastTipW) / dt : 0; lastTipW = tp;
           // the whoosh rides the blade: it plays when the tip passes 6.5 m/s, once per swing
-          if (!swung && sp > 6.5 && t > (m.from ?? 0) + 0.05 && t < m.hit + 0.1) { swung = true; sfx.swing(); dlog('whoosh', t, (sp).toFixed(1) + 'm/s'); } }
+          if (!swung && sp > 6.5 && sp < 40 && jMoveT > 0.1 && t < m.hit + 0.1) { swung = true; sfx.swing(); dlog('whoosh', t, (sp).toFixed(1) + 'm/s'); } }
         if (!swung && t >= m.hit - 0.04) { swung = true; sfx.swing(); dlog('whoosh (late)', t); } }
       // clash and in-between blows
       const bts = m.beats ?? [];
@@ -1657,7 +1657,10 @@ export function createRoom(ui: RoomUI): Room {
     (s as any).fell = true;
     if (jTarget === s && jMove) { /* Jaspreet's move plays on; only the guard drops */ }
     s.a.play('S_Knife_Kill_V02', { snap: true, at: 1.8 });
+    keepPlace(s.a);
   }
+  /** a collapse starts where the body stands: bake the snap's visual offset into his spot, so he never slides or pops away */
+  function keepPlace(a: Actor) { const o = a.offset; a.group.position.x += o.x; a.group.position.z += o.z; o.set(0, 0, 0); a.syncInner(); }
   /** the two feet: the lowest bone on each side of the body, read once from a standing pose */
   function feetOf(a: Actor): THREE.Object3D[] {
     const c = (a as any)._feet; if (c) return c;
@@ -1828,7 +1831,7 @@ export function createRoom(ui: RoomUI): Room {
             const hy = s.a.worldHips(v1).y;
             if (s.hp <= 0 && !(s as any).fell && hy > 0.45) fallDown(s);
             // the fall itself ended off the floor (cut short or started from a crouch): play it again from its stagger
-            else if (s.hp <= 0 && hy > 0.45 && !(s as any).fell2) { (s as any).fell2 = true; s.a.play('S_Knife_Kill_V02', { snap: true, at: 1.4 }); dlog('fall again ' + s.slot + ' hips ' + hy.toFixed(2)); }
+            else if (s.hp <= 0 && hy > 0.45 && !(s as any).fell2) { (s as any).fell2 = true; s.a.play('S_Knife_Kill_V02', { snap: true, at: 1.4 }); keepPlace(s.a); dlog('fall again ' + s.slot + ' hips ' + hy.toFixed(2)); }
             else if (s.hp <= 0) { s.st = 'dead'; s.t = 0; s.a.freeze(); s.glint.visible = false; if (s.flash) s.flash.visible = false; if (s.aimGun) s.aimGun.visible = false; }
             else { s.a.endMove(); s.st = 'hold'; }
           }
