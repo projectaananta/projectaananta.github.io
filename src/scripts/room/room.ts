@@ -110,10 +110,10 @@ const WEAPONS: Weapon[] = [
     // Unity gives the player no single mace swings, only long finishers: Finisher_01's three blows play in order,
     // each press carrying on from where the last ended, and Finisher_03's spin closes the combo
     chain: [
-      seg('U_Heavy_Combo_Finisher_01', 0, 0.64, 0.32, 0.101, 1.446, 176, 'S_U_Heavy_Combo_01'),
-      seg('U_Heavy_Combo_Finisher_01', 0.64, 1.28, 0.97, 0.101, 1.446, 176, 'S_U_Heavy_Combo_02'),
-      seg('U_Heavy_Combo_Finisher_01', 1.28, 2.6, 1.68, 0.101, 1.446, 176, 'S_U_Heavy_Combo_01'),
-      seg('U_Heavy_Combo_Finisher_03', 0, 0, 0.87, 0.709, 1.333, 132, 'S_U_Heavy_Combo_03'),
+      seg('U_Heavy_Combo_Finisher_01', 0, 0.64, 0.32, -0.367, 1.278, -164, 'S_U_Heavy_Combo_01'),
+      seg('U_Heavy_Combo_Finisher_01', 0.64, 1.28, 0.91, 0.202, 1.436, 177, 'S_U_Heavy_Combo_02'),
+      seg('U_Heavy_Combo_Finisher_01', 1.28, 2.6, 1.66, -0.126, 1.806, -176, 'S_U_Heavy_Combo_01'),
+      seg('U_Heavy_Combo_Finisher_03', 0, 0, 0.9, -0.57, 0.785, -144, 'S_U_Heavy_Combo_03'),
     ],
     step: 'Knife_Attack01_InitApp_V01',
   },
@@ -1978,7 +1978,7 @@ export function createRoom(ui: RoomUI): Room {
   let tbScale = 1;
   let calib: { min: number; at: number; gap: number; atHit: number; atHitT: number; tr: number[][] } | null = null;
   /** test hook: measure pl {x, y, yaw} and hit time for a paired (clip, pair) by sampling both clips once from the origin */
-  function solvePair(clip: string, pair: string, opts: { clock?: number; minGap?: number; headOnly?: boolean; yawTol?: number; early?: number; after?: number; before?: number; still?: boolean } = {}) {
+  function solvePair(clip: string, pair: string, opts: { clock?: number; minGap?: number; headOnly?: boolean; yawTol?: number; early?: number; after?: number; before?: number; still?: boolean; at?: number } = {}) {
     const s = soldiers[0];
     if (!jas || !s) return null;
     const wm = weaponMeshes.get(W().mesh), tl = tips.get(W().mesh);
@@ -1989,18 +1989,19 @@ export function createRoom(ui: RoomUI): Room {
     if (jas.move) jas.endMove();
     if (s.a.move) s.a.endMove();
     const reset = (a: Actor) => { a.group.position.set(0, 0, 0); a.yaw = 0; a.offset.set(0, 0, 0); a.yawOff = 0; a.ease = 1000; a.syncInner(); };
-    const dur = opts.still ? acJ.getClip().duration : Math.min(acJ.getClip().duration, (acS as THREE.AnimationAction).getClip().duration);
+    const A0 = opts.at ?? 0;
+    const dur = -A0 + (opts.still ? acJ.getClip().duration : Math.min(acJ.getClip().duration, (acS as THREE.AnimationAction).getClip().duration));
     const dt = 1 / 60, N = Math.max(2, Math.floor(dur / dt));
     const J: number[][] = [], S: number[][] = [];
     reset(jas); reset(s.a);
-    jas.play(clip, { snap: true, speed: 1 }); if (!opts.still) s.a.play(pair, { snap: true, speed: 1 });
+    jas.play(clip, { snap: true, speed: 1, at: A0 }); if (!opts.still) s.a.play(pair, { snap: true, speed: 1 });
     const h = new THREE.Vector3(), g = new THREE.Vector3(), tp = new THREE.Vector3();
     for (let i = 0; i < N; i++) {
       if (i > 0) { jas.update(dt); s.a.update(dt); }
       jas.group.updateMatrixWorld(true); s.a.group.updateMatrixWorld(true); wm.updateMatrixWorld(true);
       jas.worldHips(h); wm.getWorldPosition(g); tp.copy(tl); wm.localToWorld(tp);
       if (opts.headOnly) g.lerp(tp, 0.65);
-      J.push([i * dt, h.x, h.z, g.x, g.y, g.z, tp.x, tp.y, tp.z]);
+      J.push([A0 + i * dt, h.x, h.z, g.x, g.y, g.z, tp.x, tp.y, tp.z]);
       s.a.worldHips(h); S.push([h.x, h.y, h.z]);
     }
     const seg = (gx: number, gy: number, gz: number, tx: number, ty: number, tz: number, bx: number, by: number, bz: number, L: number) => {
@@ -2014,7 +2015,7 @@ export function createRoom(ui: RoomUI): Room {
       return Math.hypot(rx + d1x * sN, ry + d1y * sN - L * tN, rz + d1z * sN);
     };
     const minGap = opts.minGap ?? 0.58, yawTol = opts.yawTol ?? 25;
-    const i0 = Math.min(N - 1, Math.ceil(0.12 / dt)), i1 = Math.max(i0 + 1, Math.floor(Math.min(dur - 0.15, dur * 0.92, opts.before ?? 99) / dt));
+    const i0 = Math.min(N - 1, Math.ceil(0.12 / dt)), i1 = Math.max(i0 + 1, Math.floor(Math.min(dur - 0.15, dur * 0.92, (opts.before ?? 99) - A0) / dt));
     const bMin = opts.clock !== undefined ? opts.clock - 32 : -180, bMax = opts.clock !== undefined ? opts.clock + 32 : 175, bStep = opts.clock !== undefined ? 4 : 8;
     let best: any = null, bestScore = Infinity;
     for (let bd = bMin; bd <= bMax; bd += bStep) {
@@ -2025,7 +2026,7 @@ export function createRoom(ui: RoomUI): Room {
         for (let dy = -yawTol; dy <= yawTol; dy += 5) {
           const sy = ((base + dy) * Math.PI) / 180, cs = Math.cos(sy), sn = Math.sin(sy);
           let minHip = Infinity, minBlade = Infinity, hi = i0, first = -1;
-          const ia = Math.max(i0, Math.ceil((opts.after ?? 0) / dt));
+          const ia = Math.max(i0, Math.ceil(((opts.after ?? 0) - A0) / dt));
           for (let i = 0; i <= i1; i++) {
             const j = J[i], q = S[i];
             const wx = sx + q[0] * cs + q[2] * sn, wz = sz - q[0] * sn + q[2] * cs;
