@@ -868,7 +868,7 @@ export function createRoom(ui: RoomUI): Room {
   /** the attacker's swing is inside the perfect-parry window (Unity: his bar flashes yellow) */
   // counter window: from shortly after the glint appears until the blow lands (AC: counter on the prompt)
   const inWindow = (x: Soldier) => x.st === 'tell' || (x.st === 'attack' && x.a.moveTime() < x.atk.hit + 0.04);
-  let dodgeT = 0, dodgeCool = 0, dodgeTurn = true; const dodgeDir = new THREE.Vector3();
+  let dodgeT = 0, dodgeCool = 0, dodgeTurn = true, hopYaw: number | null = null; const dodgeDir = new THREE.Vector3();
   const pad = { x: 0, y: 0, cx: 0, cy: 0, run: false, prev: [] as boolean[] };
   const keys = new Set<string>();
   let camYaw = 0, camPitch = 0.16, camDist = 3.6;
@@ -1423,6 +1423,15 @@ export function createRoom(ui: RoomUI): Room {
     // a back-step, held or neutral, keeps his eyes on the guard: only side and forward dashes turn him
     dodgeTurn = !!d && Math.abs(angDiff(look(dodgeDir.x, dodgeDir.z), jas.yaw)) < 1.75;
     dodgeT = 0.42; dodgeCool = 0.55; dodgeAt = time;
+    // Syndicate's own sword dodge: a 1.8 m hop back on its own footwork. He turns his chest away from the push,
+    // so the hop carries him where the stick points while he keeps his eyes forward
+    hopYaw = null;
+    if (jas.action('DodgeBack')) {
+      const away = look(-dodgeDir.x, -dodgeDir.z);
+      hopYaw = away; dodgeTurn = false;
+      jas.play('DodgeBack', { speed: 1.25, at: 0.04 });
+      return;
+    }
     jas.play('Dodge', { speed: 1.5 });
   }
 
@@ -1671,6 +1680,7 @@ export function createRoom(ui: RoomUI): Room {
     if (bufT > 0) { bufT -= dt; if (bufT <= 0) { queued = false; bufKind = null; } }
     // a strike or parry out of a dodge ends the dodge: otherwise its i-frames would stay on for good
     if ((jMove || closing) && dodgeT > 0) dodgeT = 0;
+    if ((jMove || closing || hurtT > 0) && hopYaw !== null) hopYaw = null;
     dodgeCool -= dt; // cools during combos too, or a dodge taken once stays locked out while he keeps striking
     if (hurtT > 0) {
       hurtT -= dt;
@@ -1796,6 +1806,15 @@ export function createRoom(ui: RoomUI): Room {
         if (!queued) combo = 0;
       }
       return;
+    }
+    if (hopYaw !== null) {
+      // the hop: the clip moves him; turn onto the hop line in its first beat, then let him recover or cancel
+      if (dodgeT > 0) dodgeT -= dt;
+      jas.yaw += angDiff(hopYaw, jas.yaw) * (1 - Math.exp(-dt * 18));
+      clampArena(jas.group.position);
+      if (jas.moveName !== 'DodgeBack' || jas.moveTime() >= 1.05) { hopYaw = null; dodgeT = 0; if (jas.moveName === 'DodgeBack') jas.endMove(true); }
+      else if (dodgeT <= 0 && jas.moveTime() > 0.7 && inputDir() && !dead) { hopYaw = null; jas.endMove(true); }
+      else return;
     }
     if (dodgeT > 0) {
       const u = 1 - dodgeT / 0.42; dodgeT -= dt;
@@ -2264,7 +2283,7 @@ export function createRoom(ui: RoomUI): Room {
     for (const s of soldiers) scene.remove(s.a.group, s.glint);
     soldiers.length = 0;
     for (const m of splats) scene.remove(m); splats.length = 0;
-    hp = MAXHP; kills = 0; wave = 0; dead = false; meter = 0; meterT = 0; slowmo = 0; streakT = 0; killCam = 0; dodgeT = 0; dodgeCool = 0; combo = 0; queued = false; jMove = null; jMv = null; closing = null; jTarget = null; attackToken = null; second = null; third = null; blockBy = null; tokenCool = 1.5; hurtT = 0; staggered = false;
+    hp = MAXHP; kills = 0; wave = 0; dead = false; meter = 0; meterT = 0; slowmo = 0; streakT = 0; killCam = 0; dodgeT = 0; dodgeCool = 0; hopYaw = null; combo = 0; queued = false; jMove = null; jMv = null; closing = null; jTarget = null; attackToken = null; second = null; third = null; blockBy = null; tokenCool = 1.5; hurtT = 0; staggered = false;
     if (jas) { if (jas.busy) jas.endMove(); jas.group.position.set(0, 0, 0); jas.yaw = 0; jas.offset.set(0, 0, 0); }
     camYaw = 0; camPitch = 0.16;
     hud();
