@@ -60,6 +60,11 @@ onPage('play', {
           foeCells.classList.toggle('is-warn', !!warn);
           foeCells.classList.toggle('is-low', hp === 1 && !warn);
         },
+        onCombo(n, ready) {
+          const el = main.querySelector<HTMLElement>('[data-hud-combo]'), nb = main.querySelector<HTMLElement>('[data-hud-combo-n]');
+          if (!el || !nb) return;
+          el.hidden = n < 2; nb.textContent = String(n); el.classList.toggle('is-ready', ready);
+        },
         onWeapon(labels, index, open) {
           if (!wheel) return;
           if (!wheel.firstElementChild) {
@@ -87,6 +92,7 @@ onPage('play', {
             ['Parry', 'K', '△', counter ? 'is-hot' : ''],
             ['Dodge', 'Space', '✕', ''],
             ['Chakram', 'F', '○', chak ? '' : 'is-off'],
+            ['Takedown x5', 'T', 'L2', ''],
             ['Weapon', 'Q E', 'L1 R1', ''],
             ['Swap', 'R', 'D-pad', ''],
             ['Run', 'Shift', 'R2', ''],

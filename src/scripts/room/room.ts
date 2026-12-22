@@ -578,6 +578,7 @@ export interface RoomUI {
   onWeapon?(labels: string[], index: number, open: boolean): void;
   /** the guard being fought: hp left of max, or -1 when none */
   onTarget?(hp: number, max: number, warn?: boolean): void;
+  onCombo?(n: number, ready: boolean): void;
   /** control prompts: whether a controller is in use, whether a guard's attack can be parried now, whether the chakram is ready */
   onPrompts?(pad: boolean, counter: boolean, chakram: boolean): void;
   /** equipped weapon id, the one R swaps back to, and the equipped weapon's name */
@@ -815,6 +816,8 @@ export function createRoom(ui: RoomUI): Room {
   let running = false, dead = false, ready = false;
   const MAXHP = 10;
   let hp = MAXHP, kills = 0, wave = 0;
+  // Arkham combo meter: landed blows across every guard; a hit taken, a whiff or a 1.6 s lull drops it
+  let meter = 0, meterT = 0, lastMeter = -1;
   let combo = 0, queued = false, jTarget: Soldier | null = null, jMove: MoveId | null = null, jMv: Mv | null = null, jHitDone = false, jMoveT = 0;
   let wi = 0, prevW = 1, closing: { id: MoveId; m: Mv; s: Soldier; t: number } | null = null;
   // fight director: up to two attackers at once (Syndicate's director spaces attacks by crowd size)
@@ -1002,7 +1005,7 @@ export function createRoom(ui: RoomUI): Room {
 
   // weapon swap as the games do it: the old weapon goes back to its sheath at his left hip and the new one
   // comes out of it into his fist, over about a quarter second, instead of popping in the hand
-  const SWAP = 0.26;
+  const SWAP = 0.2;
   function sheathPose(p: THREE.Vector3, q: THREE.Quaternion) {
     jas!.worldHips(p);
     // left hip, a hand's width back; models face -Z so the body's left is +X in its own frame
@@ -1033,9 +1036,10 @@ export function createRoom(ui: RoomUI): Room {
       swM.compose(h.p, h.q, h.s).premultiply(h.parent.matrixWorld).decompose(hdP, hdQ, hdS);
       const k = tw.out ? e : 1 - e; // 0 = in the hand, 1 = in the sheath
       tw.o.position.lerpVectors(hdP, swP, k);
-      tw.o.quaternion.slerpQuaternions(hdQ, swQ, k);
-      // it slides into the scabbard: shrink over the last stretch so it never clips through the coat
-      tw.o.scale.copy(hdS).multiplyScalar(Math.max(0.001, 1 - Math.max(0, k - 0.6) / 0.4));
+      // keep the grip's own angle: turning the blade across the body read as a weapon spinning in the air
+      tw.o.quaternion.copy(hdQ);
+      // it slides into the scabbard: gone by the time it reaches the hip, so it never clips through the coat
+      tw.o.scale.copy(hdS).multiplyScalar(Math.max(0.001, 1 - Math.max(0, k - 0.25) / 0.55));
       if (u >= 1) { settle(tw.o, tw.name, !tw.out); tweens.splice(i, 1); }
     }
   }
@@ -1234,10 +1238,23 @@ export function createRoom(ui: RoomUI): Room {
       const m = ch ? ch[combo % ch.length] : id === 'ender' ? W().ender : pick(W().front);
       if (jas.move) jas.endMove();
       if (!jas.play(m.clip, { at: m.from ?? 0, to: m.to ?? 0 })) { console.warn('room: missing clip', m.clip); return; }
-      jTarget = null;
+      jTarget = null; meter = 0; // a swing at air breaks the chain
       jMove = id; jMv = m; jHitDone = false; jMoveT = 0; queued = false; bufKind = null; bufT = 0; swung = false; prevTip = null; lastTipW = null; beatI = 0;
     }
     combo++;
+  }
+
+  /** Arkham's special takedown: at x5 the next guard dies in one paired kill, with a slow-mo beat; it spends five */
+  function tickMeter(dt: number) {
+    if (meter > 0 && !jMove && !closing) { meterT += dt; if (meterT > 1.6) meter = 0; }
+    if (meter !== lastMeter) { lastMeter = meter; ui.onCombo?.(meter, meter >= 5); }
+  }
+  function takedown() {
+    if (!jas || dead || meter < 5 || jMove || closing || dodgeT > 0) return;
+    if (!pickTarget()) return;
+    meter -= 5; meterT = 0; streakT = 0.5; rhythmic = true; slowmo = Math.max(slowmo, 0.5); sfx.wheel();
+    dlog('TAKEDOWN');
+    strike();
   }
 
   /** can this guard block or slip a plain strike right now? Never while stunned, mid-swing, or hit from behind */
@@ -1583,6 +1600,7 @@ export function createRoom(ui: RoomUI): Room {
     if (jMove === 'kill' || jMove === 'counter') return;
     if (closing) { if (closing.s.st === 'held') closing.s.st = 'hold'; closing = null; }
     hp -= dmg; hud(); shake = 0.25; hitstop = 0.05; sfx.hurt(); dlog('Jaspreet hit by guard ' + from.slot);
+    meter = 0;
     burst(jas.worldHips(new THREE.Vector3()).add(new THREE.Vector3(0, 0.45, 0)), 18);
     jMove = null; queued = false; combo = 0;
     if (jTarget && jTarget.st === 'react' && jTarget.hp > 0) { jTarget.a.endMove(); jTarget.st = 'hold'; }
@@ -1705,6 +1723,7 @@ export function createRoom(ui: RoomUI): Room {
         jHitDone = true;
         if (jTarget) {
           const s = jTarget;
+          meter++; meterT = 0;
           s.hp -= jMove === 'kill' || (jMove === 'counter' && !W().parry) ? 99 : jMove === 'counter' ? 0 : pdT > 0 ? 3 : 1;
           // a gada blow leaves him reeling: no block, no sidestep, no swing until he recovers
           if (WEAPONS[wi].id === 'gada' && s.hp > 0 && jMove !== 'kill') { s.stun = Math.max(s.stun, 1.0); s.heat = 0; }
@@ -2102,6 +2121,7 @@ export function createRoom(ui: RoomUI): Room {
       updateJaspreet(dt);
       if (pendingW !== null && !jMove && !closing) { setWeapon(pendingW); pendingW = null; }
       stepSwap(dt);
+      tickMeter(dt);
       if (wheelT > 0) { wheelT -= dt; if (wheelT <= 0) ui.onWeapon?.(WEAPONS.map((w) => w.label), wi, false); }
       const tg = closing ? closing.s : jTarget ?? attackToken;
       const th = tg && tg.st !== 'dead' ? Math.max(0, tg.hp) : -1;
@@ -2157,6 +2177,7 @@ export function createRoom(ui: RoomUI): Room {
       if (hit(3)) counter();
       if (hit(0)) dodge();
       if (hit(1)) throwChakram();
+      if (hit(6) || hit(11)) takedown();
       if (hit(4) || hit(5)) pickWeapon((pendingW ?? wi) + (hit(4) ? -1 : 1));
       if (hit(12) || hit(13) || hit(14) || hit(15)) pickWeapon(prevW);
     }
@@ -2175,7 +2196,7 @@ export function createRoom(ui: RoomUI): Room {
   window.addEventListener('keydown', (e) => {
     if (!running) return;
     const k = keyOf(e);
-    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'j', 'k', 'l', 'u', 'f', 'r', 'shift'].includes(k) || e.key === ' ') e.preventDefault();
+    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'j', 'k', 'l', 'u', 'f', 'r', 't', 'shift'].includes(k) || e.key === ' ') e.preventDefault();
     if (e.repeat) return;
     room.key(k, true);
   }, sig);
@@ -2205,7 +2226,7 @@ export function createRoom(ui: RoomUI): Room {
     for (const s of soldiers) scene.remove(s.a.group, s.glint);
     soldiers.length = 0;
     for (const m of splats) scene.remove(m); splats.length = 0;
-    hp = MAXHP; kills = 0; wave = 0; dead = false; slowmo = 0; streakT = 0; killCam = 0; dodgeT = 0; dodgeCool = 0; combo = 0; queued = false; jMove = null; jMv = null; closing = null; jTarget = null; attackToken = null; second = null; third = null; blockBy = null; tokenCool = 1.5; hurtT = 0; staggered = false;
+    hp = MAXHP; kills = 0; wave = 0; dead = false; meter = 0; meterT = 0; slowmo = 0; streakT = 0; killCam = 0; dodgeT = 0; dodgeCool = 0; combo = 0; queued = false; jMove = null; jMv = null; closing = null; jTarget = null; attackToken = null; second = null; third = null; blockBy = null; tokenCool = 1.5; hurtT = 0; staggered = false;
     if (jas) { if (jas.busy) jas.endMove(); jas.group.position.set(0, 0, 0); jas.yaw = 0; jas.offset.set(0, 0, 0); }
     camYaw = 0; camPitch = 0.16;
     hud();
@@ -2339,10 +2360,10 @@ export function createRoom(ui: RoomUI): Room {
     dbgOn = !dbgOn;
     if (dbgOn) startDebug(); else { dbgEl?.remove(); dbgEl = null; }
   }, { signal: ctrl.signal });
-  if (ui.renderer || /[?&]tbtest/.test(location.search)) (globalThis as any).__room = { get jas() { return jas; }, soldiers, get st() { return { hp, kills, wave, jMove, combo, dead, wi, closing: !!closing }; }, setWeapon, scene, camera, renderer, set speed(v: number) { tbScale = v; }, get log() { return fullLog; }, sim(sec: number, real = false) { const h0 = 1 / 60; for (let t = 0; t < sec; t += h0) { let h = h0; simT += h; time += h;
+  if (ui.renderer || /[?&]tbtest/.test(location.search)) (globalThis as any).__room = { get jas() { return jas; }, soldiers, get st() { return { hp, kills, wave, jMove, combo, meter, dead, wi, closing: !!closing }; }, setWeapon, scene, camera, renderer, set speed(v: number) { tbScale = v; }, get log() { return fullLog; }, sim(sec: number, real = false) { const h0 = 1 / 60; for (let t = 0; t < sec; t += h0) { let h = h0; simT += h; time += h;
       if (real) { if (hitstop > 0) { hitstop -= h; h *= 0.06; } else if (slowmo > 0) { slowmo -= h; h *= 0.32; } } else { hitstop = 0; slowmo = 0; }
       if (pendingW !== null && !jMove && !closing) { setWeapon(pendingW); pendingW = null; }
-      if (pdT > 0) pdT -= h; updateJaspreet(h); jas?.update(h); if (jas) footLock(jas, h); updateSoldiers(h); updateChakram(h); } threats(); },
+      if (pdT > 0) pdT -= h; updateJaspreet(h); jas?.update(h); if (jas) footLock(jas, h); updateSoldiers(h); updateChakram(h); stepSwap(h); tickMeter(h); } threats(); }, takedown,
     press(k: string) { room.key(k, true); room.key(k, false); }, key(k: string, d: boolean) { room.key(k, d); }, feetChain(a: Actor) { const w = new THREE.Vector3(); return feetOf(a).map((f) => { const out: string[] = []; let b: any = f; for (let i = 0; i < 6 && b; i++) { b.getWorldPosition(w); out.push(b.name + ' ' + w.toArray().map((v: number) => v.toFixed(2)).join(',')); b = b.parent; } return out; }); }, headY(a: Actor) { return headPos(a).y; }, camStep(dt: number) { updateCamera(dt); }, heal() { hp = MAXHP; dead = false; }, get chak() { return chak; }, testMove, solvePair, get calib() { return calib; }, get W() { return W(); }, cam(p?: number[], t?: number[]) { camOverride = p && t ? { p: new THREE.Vector3(...p), t: new THREE.Vector3(...t) } : null; } };
   const room: Room = {
     start() { if (!ready) return; running = true; document.documentElement.dataset.game = 'on'; sfx.unlock(); reset(); canvas.requestPointerLock?.(); },
@@ -2352,6 +2373,7 @@ export function createRoom(ui: RoomUI): Room {
       if (down) {
         if (k === 'j' || k === 'attack') strike();
         else if (k === 'k' || k === 'counter') counter();
+        else if (k === 't' || k === 'takedown') takedown();
         else if (k === 'l' || k === ' ' || k === 'dodge') dodge();
         else if (k === 'u' || k === 'f' || k === 'chakram') throwChakram();
         else if (k === 'q' || k === 'e' || k === 'weapon' || k === 'weaponprev') pickWeapon((pendingW ?? wi) + (k === 'e' || k === 'weaponprev' ? -1 : 1));

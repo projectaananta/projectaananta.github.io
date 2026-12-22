@@ -28,6 +28,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         <span class="play__arm"><img data-hud-arm src="/play/icons/w_talwar.webp" alt="" width="64" height="64" /></span>
         <span class="play__arm-swap"><kbd data-hud-swap>R</kbd> <b data-hud-arm-name>Talwar</b></span>
       </div>
+      <p class="play__combo" data-hud-combo aria-hidden="true" hidden><b data-hud-combo-n>0</b><span>x</span><em data-hud-combo-ready>Takedown <kbd>T</kbd></em></p>
       <p class="play__score" aria-hidden="true">Wave <b data-hud-wave>0</b> · Kills <b data-hud-kills>0</b></p>
       <canvas class="play__radar" data-hud-radar width="200" height="200" aria-hidden="true"></canvas>
       <button type="button" class="play__full" data-play-full aria-label="Full screen">⤢</button>
@@ -123,6 +124,12 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   .play__wheel :global(.play__wheel-sel) { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 50% 49.85%; transition: transform 0.16s ease-out; overflow: visible; }
   .play__wheel :global(.play__wheel-sel path) { fill: rgb(255 255 255 / 0.16); stroke: #c0392b; stroke-width: 6; filter: drop-shadow(0 0 6px rgb(192 57 43 / 0.9)); }
   .play__wheel :global(.play__wheel-name) { position: absolute; left: 50%; top: 49.85%; transform: translate(-50%, -50%); width: 26%; text-align: center; color: #f2f4f5; font-size: 0.66rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; text-shadow: 0 1px 2px #000; }
+  .play__combo { position: absolute; right: 1.2rem; top: 42%; margin: 0; pointer-events: none; color: #f2f4f5; text-shadow: 0 1px 3px rgb(0 0 0 / 0.7); text-align: right; line-height: 1; }
+  .play__combo b { font-size: 2.6rem; font-weight: 600; letter-spacing: 0.02em; }
+  .play__combo span { font-size: 1.1rem; margin-left: 0.15rem; }
+  .play__combo em { display: block; margin-top: 0.4rem; font-style: normal; font-size: 0.68rem; letter-spacing: 0.18em; text-transform: uppercase; color: #c0392b; opacity: 0; }
+  .play__combo.is-ready em { opacity: 1; }
+  .play__combo.is-ready b { color: #c0392b; }
   .play__score { position: absolute; left: 1rem; bottom: 0.9rem; margin: 0; pointer-events: none; color: #f2f4f5; text-shadow: 0 1px 2px rgb(0 0 0 / 0.6); font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; opacity: 0; transition: opacity 0.4s; }
   .play__stage.is-live .play__score, .play__stage.is-live .play__radar { opacity: 1; } .play__score b { color: #c0392b; font-weight: 600; }
   .play__arms { position: absolute; left: 1.4rem; bottom: 2.6rem; display: flex; align-items: center; gap: 0.2rem; pointer-events: none; opacity: 0; transition: opacity 0.4s; color: #f2f4f5; text-shadow: 0 1px 2px rgb(0 0 0 / 0.6); }
