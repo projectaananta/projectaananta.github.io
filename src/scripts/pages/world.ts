@@ -102,7 +102,7 @@ onPage('world', {
      *  apart on screen, so each one can be read and tapped at any zoom. */
     function spreadPins() {
       const gap = 40;
-      const cap = 12;
+      const cap = 20;
       const shown = pins.filter((p) => !p.hidden);
       const pts = shown.map((p) => ({
         p,
@@ -134,6 +134,60 @@ onPage('world', {
         q.p.style.setProperty('--dx', `${q.dx.toFixed(1)}px`);
         q.p.style.setProperty('--dy', `${q.dy.toFixed(1)}px`);
       }
+      placeNames(pts.map((t) => ({ p: t.p, x: t.x + t.dx, y: t.y + t.dy })));
+    }
+
+    /** Each city name goes on the first side of its marker where it clears every
+     *  other marker, every name already placed and the edge of the map. On a
+     *  small screen a name with no clear side waits until you zoom in. */
+    function placeNames(pts: Array<{ p: HTMLElement; x: number; y: number }>) {
+      const { w } = size();
+      const R = 18;
+      type Box = [number, number, number, number];
+      const hit = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+      const marks = pts.map((t): Box => [t.x - R, t.y - R, t.x + R, t.y + R]);
+      const cost: Record<string, number> = { right: 0, left: 0.1, below: 0.6, above: 1 };
+      const names = pts.map((t, i) => {
+        const el = t.p.querySelector<HTMLElement>('.pin__name');
+        const nw = el?.offsetWidth || 60, nh = el?.offsetHeight || 18;
+        const sides: Record<string, Box> = {
+          right: [t.x + 26, t.y - nh / 2, t.x + 26 + nw, t.y + nh / 2],
+          left: [t.x - 26 - nw, t.y - nh / 2, t.x - 26, t.y + nh / 2],
+          below: [t.x - nw / 2, t.y + 22, t.x + nw / 2, t.y + 22 + nh],
+          above: [t.x - nw / 2, t.y - 28 - nh, t.x + nw / 2, t.y - 28],
+        };
+        const onScreen = t.x + view.x > 0 && t.x + view.x < w;
+        const open = Object.keys(sides).filter((k) => {
+          const b = sides[k];
+          return (!onScreen || (b[0] + view.x > 6 && b[2] + view.x < w - 6)) && !marks.some((m, j) => j !== i && hit(b, m));
+        });
+        return { el, sides, open };
+      });
+      // Nine or so names with four sides each: try every combination, dropping
+      // any that already costs more than the best one found.
+      let best: Array<string | null> = names.map(() => null);
+      let bestCost = Infinity;
+      const pick: Array<string | null> = [];
+      const taken: Box[] = [];
+      const walk = (i: number, sum: number) => {
+        if (sum >= bestCost) return;
+        if (i === names.length) { bestCost = sum; best = [...pick]; return; }
+        const n = names[i];
+        for (const k of n.open) {
+          if (taken.some((m) => hit(n.sides[k], m))) continue;
+          taken.push(n.sides[k]); pick[i] = k;
+          walk(i + 1, sum + cost[k]);
+          taken.pop();
+        }
+        pick[i] = null;
+        walk(i + 1, sum + 10);
+      };
+      walk(0, 0);
+      names.forEach((n, i) => {
+        if (!n.el) return;
+        n.el.dataset.side = best[i] ?? 'below';
+        n.el.classList.toggle('is-tucked', !best[i]);
+      });
     }
 
     function apply() {
@@ -166,7 +220,7 @@ onPage('world', {
     const fine = window.matchMedia('(hover: hover) and (pointer: fine)');
     const noZoom = () => fine.matches && !narrow();
     // You can always zoom out until the whole world fits the width, so every marker can be framed at once.
-    const minS = () => Math.min(MIN, size().w / base);
+    const minS = () => Math.min(MIN, (size().w / base) * 0.9);
 
     function measure() {
       const { w, h } = size();
@@ -206,6 +260,20 @@ onPage('world', {
       const minX = Math.min(...xs), maxX = Math.max(...xs);
       const minY = Math.min(...ys), maxY = Math.max(...ys);
       const { w, h } = size();
+      if (!narrow()) {
+        // The opening view on a computer: the whole world top to bottom, the
+        // Pacific cropped, North America on the left and Australia on the right.
+        const PAD_L = 150, PAD_R = 34;
+        const left = (minX / 100) * base, right = (maxX / 100) * base;
+        if (right - left + PAD_L + PAD_R <= w) {
+          const want = (((-5 + 180) / 360) * base) - w / 2;
+          const from = Math.min(left - PAD_L, Math.max(right + PAD_R - w, want));
+          return flyTo({ s: 1, cx: ((from + w / 2) / base) * 100, cy: 50 }, duration);
+        }
+        // A narrower window: the same view, scaled until every name has room.
+        const s1 = (w - PAD_L - PAD_R) / (right - left);
+        return flyTo({ s: s1, cx: (((left * s1 - PAD_L + w / 2) / s1) / base) * 100, cy: 50 }, duration);
+      }
       const spanX = Math.max(8, maxX - minX + 14) / 100 * base;
       const spanY = Math.max(8, maxY - minY + 18) / 100 * base * ratio;
       const s = Math.min(w / spanX, h / spanY, 3.2);
@@ -634,6 +702,7 @@ onPage('world', {
       else gsap.to(view, { ...goal, duration, ease: 'power3.out', onUpdate: apply });
     }
     function settle() {
+      spreadPins();
       if (dragging || touches.size || !card!.hidden) return;
       if (view.s < 1.7) return clearNear();
       const c = focusPoint();
@@ -919,6 +988,11 @@ onPage('world', {
       if (document.visibilityState === 'visible') window.setTimeout(regainKeys, 0);
     });
 
+    let touched = false;
+    const touch = () => { touched = true; };
+    on(map, 'pointerdown', touch);
+    on(map, 'wheel', touch, { passive: true });
+    on(window, 'keydown', touch);
     const ro = new ResizeObserver(() => {
       const before = base;
       measure();
@@ -928,16 +1002,16 @@ onPage('world', {
         view.y *= k;
       }
       drawnS = 0;
-      apply();
+      if (!touched) home(0);
+      else apply();
     });
     ro.observe(map);
     offs.push(() => ro.disconnect(), () => window.clearTimeout(commitTimer));
 
-    // Start on the whole world, then glide in to the markers.
+    // Open on the framed view straight away, every name readable, nothing to wait for.
     measure();
-    flyTo({ s: 1, cx: 50, cy: 50 }, 0);
-    const timer = window.setTimeout(() => home(reduced ? 0 : 1.6), reduced ? 0 : 350);
-    offs.push(() => window.clearTimeout(timer));
+    home(0);
+    document.fonts?.ready.then(() => { if (drawnS) spreadPins(); });
 
     return () => {
       gsap.killTweensOf(view);

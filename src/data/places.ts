@@ -52,7 +52,7 @@ export const places: Place[] = [
     kind: 'work',
     year: 2022,
     place: 'Edmonton, Alberta',
-    at: [53.5232, -113.5263],
+    at: [53.5461, -113.4938],
     line: 'Strategy Consultant: research with marginalized job seekers, personas and a sign-up flow that asks less.',
     href: '/work/rhealize/',
     image: '/work/rhealize/signup_medfi_bare.webp',
