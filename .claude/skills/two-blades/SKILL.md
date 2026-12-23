@@ -47,11 +47,20 @@ move without popping. Both rigs share one skeleton, so any clip plays on either 
 (`travel` in `update()`): the walk and run loops play in place, and while blend weights
 change the hips slide between two clips' spots, which used to read as travel. A cut
 (`snap`) pins the hips where the new clip's first frame has them and glides the body over;
-`keepAnchor` cuts keep them where they stand instead, for moves that carry him on their own
-footwork (the dodge hop). Replaying the clip already playing is always a cut. `play()` and
+`settleHere()` after a cut makes that spot his real one, so nothing glides under a move that
+carries him on its own footwork (the dodge hop, the block-turns); a `keepAnchor` cut does the
+same from the old anchor and has no caller at the moment. Replaying the clip already playing is always a cut. `play()` and
 `endMove()` measure the hips before `absorb()` moves the logical spot. `update()` ends with
 the one full matrix refresh per frame; code that reads bones or weapons with
 `localToWorld()` relies on it.
+
+**Stances.** Each weapon waits in the idle its clips start from (`stance`: `L` knife, left foot
+forward; `S` sword and `H` heavy, right foot forward), and `absorb()` measures facing against
+the stance a clip ends in (`RIGHT_FOOT`). A side or back parry steps round first with a
+block-turn clip (`stepRound()`, `BLOCK_TURNS`, the weapon's `lead`), then plays the parry.
+
+**The mixer.** Always advance clips with `mix(dt)`: it saves the mixer's own rotations, and
+`unpin()` restores them before the next frame, so the pose fade and foot lock never stack.
 
 **The root bone.** Each update the hips are pinned to the anchor by adding a correction to
 the root (`pin`), and `unpin()` takes exactly that off before the mixer runs. Never reset

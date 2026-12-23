@@ -105,8 +105,8 @@ Every line here was a bug that shipped, then a fix. The commit is given so `git 
   frames, and Jaspreet surged as he stopped running.
 - **Hips measured before `absorb()`**: measured after, a cut's end threw the body by the
   spot's shift (0.6 m at the end of the dodge hop).
-- **The dodge hop is a keepAnchor cut**: full 2.05 m on its own footwork, no glide back, its
-  turn pivoting on the anchor.
+- **The dodge hop is a cut, settled where he stands** (`settleHere()`): the hop runs on its own
+  footwork with no glide back, and its turn pivots on the hips (`turnBy()`).
 - **Replaying the playing clip is a cut**: riflemen's idle and strafes jumped to frame 0.
 - **Jaspreet's walk accelerates and brakes** (`jVel`); stop slide 0.23 m.
 - **Camera**: steady height, the hit lean on `camPos` (it never showed), smooth shake.
@@ -118,6 +118,15 @@ Every line here was a bug that shipped, then a fix. The commit is given so `git 
   is three.js's interpolants.
 - **Resolution adapts to the frame rate** (`adaptResolution`).
 - **Shader stand-ins cover the trail, the chakram and a fading guard**: four compiles mid-fight → 0.
+
+## Parry footwork and feet (2026-12-23)
+
+- **Weapons wait in the idle their clips start from** (`stance`): the knife idle twisted him 110
+  degrees into every talwar and gada move.
+- **Side and back parries step round first** (`stepRound()`): they used to spin him on the spot.
+- **Clips advance through `mix()`**: on held frames the pose fade was applied twice and the feet
+  jumped.
+- **Toes stay out of the floor** (`floorFeet()`): the locked ankle let them point down through it.
 
 ## Page lifecycle
 

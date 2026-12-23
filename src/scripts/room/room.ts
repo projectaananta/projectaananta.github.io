@@ -2177,14 +2177,44 @@ export function createRoom(ui: RoomUI): Room {
     bone.getWorldQuaternion(_ik.wq); bone.parent!.getWorldQuaternion(_ik.pq);
     bone.quaternion.copy(_ik.pq.invert().multiply(dq).multiply(_ik.wq)); bone.updateMatrixWorld(true);
   }
+  /** two-bone IK: bend the knee and swing the thigh so the ankle lands on goal (_ik.t and _ik.k are the thigh and knee, _ik.an the ankle) */
+  function solveLeg(T: THREE.Object3D, K: THREE.Object3D, A: THREE.Object3D, goal: THREE.Vector3, la: number, lb: number) {
+    const d = _ik.t.distanceTo(goal);
+    if (d < 0.05) return;
+    // 1) bend the knee so hip-to-ankle spans d
+    _ik.u.copy(_ik.t).sub(_ik.k).normalize(); _ik.v.copy(_ik.an).sub(_ik.k).normalize();
+    const cur = Math.acos(Math.min(1, Math.max(-1, _ik.u.dot(_ik.v))));
+    const want = Math.acos(Math.min(1, Math.max(-1, (la * la + lb * lb - d * d) / (2 * la * lb))));
+    _ik.ax.crossVectors(_ik.u, _ik.v); if (_ik.ax.lengthSq() < 1e-8) return; _ik.ax.normalize();
+    rotWorld(K, _ik.q.setFromAxisAngle(_ik.ax, want - cur));
+    // 2) swing the thigh so the ankle lands on the goal
+    A.getWorldPosition(_ik.an);
+    _ik.u.copy(_ik.an).sub(_ik.t).normalize(); _ik.v.copy(goal).sub(_ik.t).normalize();
+    rotWorld(T, _ik.q.setFromUnitVectors(_ik.u, _ik.v));
+  }
+  /** keep a standing body's toes out of the floor: the lock holds the ankle, so while the pose fades the toes could point
+   * down through it for a whole strike (21 cm). Lifts the ankle by what the toe is under and keeps the foot's own angle. */
+  const footQ = new THREE.Quaternion();
+  function floorFeet(a: Actor, legs: any[]) {
+    if (a.hips.matrixWorld.elements[13] < 0.5) return; // lying down
+    for (const L of legs) {
+      const [T, K, A, toe] = L.b as THREE.Object3D[];
+      const under = -0.01 - toe.matrixWorld.elements[13]; if (under <= 0) continue;
+      A.getWorldQuaternion(footQ);
+      T.getWorldPosition(_ik.t); K.getWorldPosition(_ik.k); A.getWorldPosition(_ik.an);
+      const goal = _ik.g.copy(_ik.an); goal.y += Math.min(0.3, under);
+      solveLeg(T, K, A, goal, _ik.t.distanceTo(_ik.k), _ik.k.distanceTo(_ik.an));
+      A.parent!.getWorldQuaternion(_ik.pq); A.quaternion.copy(_ik.pq.invert().multiply(footQ)); A.updateMatrixWorld(true);
+    }
+  }
   function footLock(a: Actor, dt: number) {
     const x = a as any;
     if (!x._legs) { x._legs = LEGS.map((l) => ({ b: l.map((n) => a.model.getObjectByName(n)), lock: null as THREE.Vector3 | null, rel: new THREE.Vector3(), w: 0, hold: new THREE.Vector3() })); if (x._legs.some((L: any) => L.b.some((o: any) => !o))) x._legs = []; }
     if (a.frozen || !x._legs.length) return;
     // a cut fading from the old pose counts too: the legs blend across, and a planted foot should stay put while they do
     const gliding = a.offset.lengthSq() > 0.0004 || Math.abs(a.yawOff) > 0.02 || !!a.inertQ;
-    // nothing gliding, no foot held or letting go: nothing to do. Matrices are fresh: update() just ran
-    if (!gliding && !x._legs.some((L: any) => L.lock || L.w > 0)) return;
+    // nothing gliding, no foot held or letting go: only the floor to check. Matrices are fresh: update() just ran
+    if (!gliding && !x._legs.some((L: any) => L.lock || L.w > 0)) { floorFeet(a, x._legs); return; }
     for (const L of x._legs) {
       const [T, K, A] = L.b as THREE.Object3D[];
       A.getWorldPosition(_ik.an); a.hips.getWorldPosition(_ik.k); const rel = _ik.u.copy(_ik.an).sub(_ik.k); rel.y = 0;
@@ -2198,19 +2228,9 @@ export function createRoom(ui: RoomUI): Room {
       const la = _ik.t.distanceTo(_ik.k), lb = _ik.k.distanceTo(_ik.an), reach = (la + lb) * 0.995;
       // out of reach: let the lock go, but keep easing from the furthest reachable spot (dropping the IK in one frame snapped the foot up to a metre)
       if (_ik.t.distanceTo(goal) > reach) { if (L.lock) { L.hold.copy(L.lock); L.lock = null; } goal.sub(_ik.t).setLength(reach).add(_ik.t); }
-      const d = _ik.t.distanceTo(goal);
-      if (d < 0.05) continue;
-      // 1) bend the knee so hip-to-ankle spans d
-      _ik.u.copy(_ik.t).sub(_ik.k).normalize(); _ik.v.copy(_ik.an).sub(_ik.k).normalize();
-      const cur = Math.acos(Math.min(1, Math.max(-1, _ik.u.dot(_ik.v))));
-      const want = Math.acos(Math.min(1, Math.max(-1, (la * la + lb * lb - d * d) / (2 * la * lb))));
-      _ik.ax.crossVectors(_ik.u, _ik.v); if (_ik.ax.lengthSq() < 1e-8) continue; _ik.ax.normalize();
-      rotWorld(K, _ik.q.setFromAxisAngle(_ik.ax, want - cur));
-      // 2) swing the thigh so the ankle lands on the goal
-      A.getWorldPosition(_ik.an);
-      _ik.u.copy(_ik.an).sub(_ik.t).normalize(); _ik.v.copy(goal).sub(_ik.t).normalize();
-      rotWorld(T, _ik.q.setFromUnitVectors(_ik.u, _ik.v));
+      solveLeg(T, K, A, goal, la, lb);
     }
+    floorFeet(a, x._legs);
   }
   /** a footstep plays when a foot comes down onto the floor, on Jaspreet and on the guards near him (quieter) */
   const stepW = new THREE.Vector3();
