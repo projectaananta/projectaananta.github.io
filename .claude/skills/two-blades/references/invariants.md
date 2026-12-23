@@ -99,6 +99,26 @@ Every line here was a bug that shipped, then a fix. The commit is given so `git 
 - **No spawn hitch**: actions made on first use (11 ms per guard → under 1), one guard per
   frame, and shader stand-ins at load (7 compiles mid-fight → 0). Slowest frame 61 ms → 8 ms.
 
+## Smoothness, second pass (2026-12-22)
+
+- **Root motion only at full weight, nothing fading**: rifleman strafe-to-idle shot 0.9 m in six
+  frames, and Jaspreet surged as he stopped running.
+- **Hips measured before `absorb()`**: measured after, a cut's end threw the body by the
+  spot's shift (0.6 m at the end of the dodge hop).
+- **The dodge hop is a keepAnchor cut**: full 2.05 m on its own footwork, no glide back, its
+  turn pivoting on the anchor.
+- **Replaying the playing clip is a cut**: riflemen's idle and strafes jumped to frame 0.
+- **Jaspreet's walk accelerates and brakes** (`jVel`); stop slide 0.23 m.
+- **Camera**: steady height, the hit lean on `camPos` (it never showed), smooth shake.
+- **One matrix refresh per actor per frame**, at the end of `update()`, after the pin: it was
+  three, and `footLock()`'s was the one hit detection relied on.
+- **Blends are frame-rate independent** (`locoFrom`).
+- **No per-frame garbage from the room's own code**, and guard meshes carry a bind-pose
+  bounding sphere: computing a skinned one cost 47 MB per 10 s of fighting. What churn is left
+  is three.js's interpolants.
+- **Resolution adapts to the frame rate** (`adaptResolution`).
+- **Shader stand-ins cover the trail, the chakram and a fading guard**: four compiles mid-fight → 0.
+
 ## Page lifecycle
 
 - **Leaving `/play/` frees everything** (8dacb00): listeners on the shared signal, the

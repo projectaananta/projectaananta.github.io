@@ -43,6 +43,16 @@ stays where it is on screen and glides over; `turnTo()` and `faceToward()` use i
 facing change is never a one-frame snap. That glide is how two bodies meet for a paired
 move without popping. Both rigs share one skeleton, so any clip plays on either one.
 
+**Root motion.** Travel is taken only from a move at full weight with nothing fading
+(`travel` in `update()`): the walk and run loops play in place, and while blend weights
+change the hips slide between two clips' spots, which used to read as travel. A cut
+(`snap`) pins the hips where the new clip's first frame has them and glides the body over;
+`keepAnchor` cuts keep them where they stand instead, for moves that carry him on their own
+footwork (the dodge hop). Replaying the clip already playing is always a cut. `play()` and
+`endMove()` measure the hips before `absorb()` moves the logical spot. `update()` ends with
+the one full matrix refresh per frame; code that reads bones or weapons with
+`localToWorld()` relies on it.
+
 **The root bone.** Each update the hips are pinned to the anchor by adding a correction to
 the root (`pin`), and `unpin()` takes exactly that off before the mixer runs. Never reset
 the root to a rest pose instead: three.js's mixer only writes a bone when its value changed
@@ -70,6 +80,13 @@ extra small contacts inside long kills and counters.
 (glint) → `attack`; `inWindow()` is the parry window, from the glint until just after his
 `atk.hit`. Riflemen (`rifleman`, `musketman`) aim with a warning and fire only when
 `clearShot()` allows.
+
+**Jaspreet's walk** has a velocity (`jVel`) that speeds up over about 0.2 s and brakes
+faster; the gait and the loops' speed follow it. **The camera** follows the hips across
+the floor at a steady 1.47 m (it follows him down once he's dead); the hit lean goes on
+`camPos`, and shake is smooth sines. **Resolution** follows the frame rate
+(`adaptResolution`: a quarter step down below 48 fps, back up after four good seconds);
+`?debug` shows it.
 
 **The loop.** `frame()` clamps `dt` to 1/20 s and scales it by `tbScale` (tests), then
 applies `hitstop` (×0.06) or `slowmo` (×0.32), then updates Jaspreet, swaps, the meter,
@@ -128,8 +145,11 @@ numbers drift. `references/invariants.md` has the longer list with the commits b
     `a.yaw` directly turns the body in one frame (it was 97° when Jaspreet was hit). The
     exceptions are per-frame smooth turns (`yaw += angDiff(...) * (1 - exp(-dt * k))`).
 12. **No work in a single frame that can wait.** A wave's guards spawn one per frame
-    (`spawnQueue`); everything drawn later in the fight has a stand-in in
-    `warmStandIns()` so its shader compiles at load. A new effect or material that first
+    (`spawnQueue`); guard meshes carry a bind-pose bounding sphere (computing a skinned
+    one skins every vertex on the CPU); everything drawn later in the fight has a stand-in
+    in `warmStandIns()` (a fading guard too: transparent is a different shader) so its
+    shader compiles at load. `scripts/scenarios/compiles.js` lists any shader compiled
+    after the fight starts (it should list none). A new effect or material that first
     appears mid-fight needs a stand-in there (and must not be frustum-culled, so the first
     render draws it through the bloom pass's linear target).
 

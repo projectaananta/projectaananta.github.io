@@ -553,7 +553,9 @@ class Actor {
   }
   addClips(clips: THREE.AnimationClip[]) { for (const c of clips) if (!this.clips.has(c.name)) this.clips.set(c.name, c); }
 
-  hipsLocal() { this.hips.getWorldPosition(v1); return this.inner.worldToLocal(v1.clone()); }
+  /** hips in the inner frame; the same vector every call (read it before calling again) */
+  hipsLocal() { this.hips.getWorldPosition(this.hl); return this.inner.worldToLocal(this.hl); }
+  hl = new THREE.Vector3();
   hipsQ() {
     this.inner.getWorldQuaternion(q1); this.hips.getWorldQuaternion(q2);
     return q1.invert().multiply(q2).clone();
@@ -572,15 +574,17 @@ class Actor {
   /** after a cut, turn the body back to the facing it had (`before`, from hipsYaw) and let the glide turn it out:
    * the root and hips stay out of the pose fade (their rotation carries the facing), so a cut turned the body to the
    * new clip's facing in one frame, up to 90 degrees. Same idea as the position offset the cut keeps. */
-  keepFacing(before: number | null) {
+  keepFacing(before: number | null, pivotAtAnchor = false) {
     const after = this.hipsYaw();
     if (before === null || after === null) return;
     // the turn is about the group's origin, and the hips can stand half a metre from it: put back the
-    // sideways shift the turn gives them, so he turns where he stands (it glides out with the turn)
-    const at = this.worldHips(new THREE.Vector3());
+    // sideways shift the turn gives them, so he turns where he stands (it glides out with the turn).
+    // After a keepAnchor cut the hips are about to be pinned to the anchor, so that's the point to turn about
+    const pivot = () => (pivotAtAnchor ? this.inner.localToWorld(new THREE.Vector3(this.anchor.x, 0, this.anchor.y)) : this.worldHips(new THREE.Vector3()));
+    const at = pivot();
     this.yawOff += angDiff(before, after);
     this.syncInner();
-    this.offset.add(at.sub(this.worldHips(new THREE.Vector3())).setY(0));
+    this.offset.add(at.sub(pivot()).setY(0));
     this.syncInner();
   }
   get yaw() { return this.group.rotation.y; }
@@ -619,15 +623,23 @@ class Actor {
    * Start a one-shot clip. snap: cut straight in (paired moves) and keep the body where it
    * was on screen through a short visual blend. Otherwise crossfade from whatever plays.
    */
-  play(name: string, { snap = false, speed = SPEED, at = 0, to = 0 } = {}) {
+  /** keepAnchor (with snap): a cut that leaves the hips pinned where they stand instead of where the new clip's first
+   * frame has them, so nothing glides; for a move that carries him on its own footwork (the dodge hop) */
+  play(name: string, { snap = false, speed = SPEED, at = 0, to = 0, keepAnchor = false } = {}) {
     if (this.frozen) return 0; // a dead body keeps its pose
     const a = this.action(name);
     if (!a) return 0;
+    // the clip that's already playing, again (a rifleman's idle, a strafe): restarting it jumped to its first
+    // frame with no blend, so it's a cut, which fades the pose and keeps position and facing
+    if (a === this.move) snap = true;
     this.moveEnd = to;
     const facing = this.hipsYaw(); this.hips.getWorldQuaternion(this.preHW); // both before absorb() turns the group
-    const before = this.worldHips(new THREE.Vector3()); // where he is on screen, also before absorb() moves the group
+    // where the hips stand on screen, taken before absorb() moves the logical spot: measured after it, the
+    // spot's shift went into the glide too, and a cut's end (the dodge hop's) threw the body 0.6 m in a frame
+    const before = this.worldHips(new THREE.Vector3());
     if (this.move) this.absorb(this.moveName === 'Dodge');
     if (this.move && this.move !== a) { this.move.setEffectiveWeight(snap ? 0 : this.move.getEffectiveWeight()); this.fading = this.move; }
+    this.locoFrom = this.loco.map((l) => l.getEffectiveWeight());
     a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = speed; a.time = at; a.play();
     this.move = a; this.moveName = name;
     if (snap) {
@@ -635,11 +647,12 @@ class Actor {
       this.fading?.stop(); this.fading = null;
       a.setEffectiveWeight(1); this.loco.forEach((l) => l.setEffectiveWeight(0));
       this.unpin(); this.mix(0); this.startInertia(pre); this.group.updateMatrixWorld(true);
-      const h = this.hipsLocal(); this.anchor.set(h.x, h.z); this.prev = new THREE.Vector2(h.x, h.z);
-      const after = this.worldHips(new THREE.Vector3());
-      this.offset.add(before.sub(after).setY(0));
+      const h = this.hipsLocal(); if (!keepAnchor) this.anchor.set(h.x, h.z); this.prev = new THREE.Vector2(h.x, h.z);
+      // the body stays where it was on screen through the cut. With keepAnchor the next update's pin puts the hips
+      // back where they stood, so there's nothing to make up (adding it as well threw him the other way)
+      if (!keepAnchor) { const after = this.worldHips(new THREE.Vector3()); this.offset.add(before.sub(after).setY(0)); }
       this.syncInner();
-      this.keepFacing(facing);
+      this.keepFacing(facing, keepAnchor);
       this.startHipInertia();
     } else {
       // a crossfade keeps facing as it was: the fading clip still shows the turn absorb() just baked in, so
@@ -649,6 +662,8 @@ class Actor {
     return a.getClip().duration / speed;
   }
   fading: THREE.AnimationAction | null = null;
+  /** locomotion weights when the current move began */
+  locoFrom: number[] = [];
 
   endMove(keepYaw = false) {
     this.ease = 7;
@@ -703,7 +718,9 @@ class Actor {
       const w = Math.min(1, this.move.getEffectiveWeight() + dt * 9);
       this.move.setEffectiveWeight(w);
       if (this.fading) { const fw = Math.max(0, 1 - w); this.fading.setEffectiveWeight(fw); if (fw <= 0) { this.fading.stop(); this.fading = null; } }
-      this.loco.forEach((l) => l.setEffectiveWeight(Math.max(0, l.getEffectiveWeight() * (1 - w))));
+      // locomotion gives way as the move comes in. It was multiplied by (1 - w) every frame, which compounds,
+      // so it faded faster at 144 Hz than at 60: now it's its weight when the move began, times (1 - w)
+      this.loco.forEach((l, i) => l.setEffectiveWeight((this.locoFrom[i] ?? 0) * (1 - w)));
     } else {
       this.loco.forEach((l, i) => l.setEffectiveWeight(l.getEffectiveWeight() + (this.locoT[i] - l.getEffectiveWeight()) * k));
     }
@@ -713,14 +730,20 @@ class Actor {
     // root motion: hips travel in the clip moves the group; the hips stay pinned at the anchor
     this.group.updateMatrixWorld(true);
     const h = this.hipsLocal();
+    // only from a move playing at full weight with nothing fading. The walk and run loops play in place (the code
+    // drives his speed), and while weights change the blended hips slide between two clips' spots, which read as
+    // travel: a rifleman crossfading from a strafe into his idle shot 0.9 m in six frames, and Jaspreet surged
+    // forward as he stopped running. The hips stay pinned meanwhile, so nothing pops when travel resumes
+    const travel = !!this.move && this.move.getEffectiveWeight() >= 1 && !this.fading;
     if (this.prev) {
       const dx = h.x - this.prev.x, dz = h.z - this.prev.y;
-      if (dx * dx + dz * dz < 0.25) this.group.position.add(v2.set(dx, 0, dz).applyAxisAngle(UP, this.yaw));
+      if (travel && dx * dx + dz * dz < 0.25) this.group.position.add(v2.set(dx, 0, dz).applyAxisAngle(UP, this.yaw));
       this.prev.set(h.x, h.z);
     } else this.prev = new THREE.Vector2(h.x, h.z);
     // pin by moving the skeleton's root bone, not the hips: in the game rig the spine, arms and
-    // weapon hang off the root beside the hips, so moving the hips alone tore the body apart
-    this.group.updateMatrixWorld(true);
+    // weapon hang off the root beside the hips, so moving the hips alone tore the body apart.
+    // No matrix refresh for the root motion just applied: this maps the inner frame to the root's parent,
+    // both under the group, so the group's move cancels out. The one refresh is at the end, after the pin
     this.pinTo(h);
     // visual offset closes on a critically damped spring so snapped pairs slide into place instead of popping,
     // and start from rest instead of lurching. Exact solution per step, so it's stable at any rate or frame time:
@@ -732,6 +755,9 @@ class Actor {
     this.yawOff = (this.yawOff + ty * dt) * e; this.yawVel = (this.yawVel - w * ty * dt) * e;
     this.inner.position.copy(this.offset).applyAxisAngle(UP, -this.yaw);
     this.inner.rotation.y = this.yawOff;
+    // one refresh of every bone and weapon, after the root motion, the pin and the glide: the blade checks read
+    // matrices directly (localToWorld), and footLock() runs right after on this pose. It used to be three a frame
+    this.group.updateMatrixWorld(true);
   }
 }
 
@@ -776,7 +802,7 @@ export function createRoom(ui: RoomUI): Room {
   for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, unlockOnce, { passive: true, signal: ctrl.signal });
   const sfx = new Proxy(sfxRaw, { get: (t, k) => { const f = (t as any)[k]; return typeof f === 'function' ? (...a: unknown[]) => { try { return f.apply(t, a); } catch (e) { console.warn('sfx', e); } } : f; } }) as typeof sfxRaw;
   const renderer = ui.renderer ?? new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); // then adaptResolution() follows the frame rate
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.95;
@@ -1153,6 +1179,14 @@ export function createRoom(ui: RoomUI): Room {
     bodyEnv(jas.model); bodyEnv(sg.scene);
     setWeapon(0, false);
     solTemplate = sg.scene;
+    // the renderer sorts transparent objects by their bounding sphere, and a skinned mesh computes its sphere by
+    // skinning every vertex on the CPU (47 MB of garbage and a stall on each guard's first, faded-in frame).
+    // Guards are never frustum-culled, so the sphere only orders them: the bind pose's is enough, and clones copy it
+    sg.scene.traverse((o: any) => {
+      if (!o.isSkinnedMesh || o.boundingSphere) return;
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      o.boundingSphere = o.geometry.boundingSphere.clone();
+    });
     // warm up shaders so the first fight frame doesn't hitch. Guards, their sabre and musket, the aiming musket,
     // sprites, blood and tracers only appear once the fight is on, so their shaders used to compile mid-fight (the
     // first wave arrived with a stall). A stand-in of each sits under the floor for this compile and the first render
@@ -1655,6 +1689,8 @@ export function createRoom(ui: RoomUI): Room {
       const away = look(-dodgeDir.x, -dodgeDir.z);
       hopYaw = away; dodgeTurn = false; jas.settleHere();
       const st = W().stance ?? 'L';
+      // a cut, not a crossfade: root motion only counts at full weight, and a crossfade's first 0.11 s took half a
+      // metre off the hop. settleHere: where he stands on screen becomes his real spot, so nothing glides under the hop
       jas.play(st === 'L' ? 'DodgeBack' : 'DodgeBack' + st, { snap: true, speed: 1.25, at: 0.04 }); jas.settleHere();
       return;
     }
@@ -1701,7 +1737,19 @@ export function createRoom(ui: RoomUI): Room {
     warm.add(wa.group, aimMusket(), new THREE.Sprite(new THREE.SpriteMaterial({ map: glintTex, transparent: true, depthWrite: false })));
     warm.add(new THREE.Mesh(splatGeo, splatMat), new THREE.Mesh(new THREE.CircleGeometry(0.3, 20), poolMat));
     warm.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, 1)]), tracerMat));
-    threatMesh(0); // the threat markers are pooled: make the first one now (it starts invisible)
+    // a guard fading in or out: transparent materials are a different shader (three.js keys opaque ones apart),
+    // and the first rifleman's musket compiled mid-fight in that variant
+    const wf = new Actor(cloneSkinned(guardSrc), solClips, 'S_');
+    const gun2 = wf.model.getObjectByName('Guard_musket'); if (gun2) gun2.visible = true;
+    const fh = wf.model.getObjectByName(RHAND); if (fh) fh.add(guardSabre(fh));
+    wf.model.traverse((o: any) => { if (o.isMesh) { const src = o.material; o.material = src.clone(); o.material.onBeforeCompile = src.onBeforeCompile; o.material.customProgramCacheKey = src.customProgramCacheKey; o.material.transparent = true; o.material.opacity = 0.5; } });
+    warm.add(wf.group);
+    // the weapon trail (hidden until the first fast swing) and the chakram (made on the first throw)
+    warm.add(new THREE.Mesh(trGeo, trail.material));
+    if (chakramSrc) warm.add(chakramSrc.clone(true));
+    // the threat markers are pooled: make the first one now (it starts invisible, and it's never culled, so it
+    // draws in the warm-up render wherever the camera looks)
+    threatMesh(0).frustumCulled = false;
     // never culled, so the first render draws them through the bloom pass: renderer.compile alone builds the
     // screen's colour-space variant, and the fight draws into the pass's linear target, a different shader
     warm.traverse((o) => { o.frustumCulled = false; });
@@ -2028,7 +2076,8 @@ export function createRoom(ui: RoomUI): Room {
           const away = p.clone().sub(jas.group.position).setY(0).normalize();
           burst(p, s.hp <= 0 ? 60 : 30, away, s.hp <= 0);
           hitstop = s.hp <= 0 ? 0.12 : 0.05; shake = s.hp <= 0 ? 0.28 : 0.15;
-          camera.position.addScaledVector(away, s.hp <= 0 ? 0.16 : 0.08); // the camera leans into the blow
+          // the camera leans into the blow, then eases back (it was put on camera.position, which updateCamera overwrites)
+          camPos.addScaledVector(away, s.hp <= 0 ? 0.16 : 0.08);
           if (s.hp <= 0) {
             kills++; hud(); streakT = 2.2;
             const left = soldiers.filter((o) => o !== s && o.hp > 0 && o.st !== 'dead').length;
@@ -2075,19 +2124,29 @@ export function createRoom(ui: RoomUI): Room {
       return;
     }
     if (dead || hurtT > 0) return;
+    // walking and running speed up (about 0.2 s to full speed) and slow down instead of jumping from 0 to
+    // 1.1 or 5 m/s in a frame while the walk/run blend took 0.15 s to follow, which slid his feet. The gait and
+    // the loops' speed follow the speed he actually has. Any other move in between starts him from rest
+    if (time - locoAt > 0.05) jVel.set(0, 0, 0);
+    locoAt = time;
     const dir = inputDir();
     const run = keys.has('shift') || pad.run;
-    if (dir) {
-      const want = look(dir.x, dir.z);
-      jas.yaw += angDiff(want, jas.yaw) * (1 - Math.exp(-dt * 12));
-      const sp = (run ? 5.0 : 1.1) * (run ? 1 : Math.max(0.4, padMag));
-      jas.group.position.addScaledVector(dir, sp * dt);
-      clampArena(jas.group.position);
-      jas.setGait(run ? 2 : 1);
-      // game loops: walk 0.81 m/s, run 6.25 m/s at clip speed
-      jas.loco[1].timeScale = sp / 0.81; jas.loco[2].timeScale = sp / 6.25;
-    } else jas.setGait(0);
+    const sp = dir ? (run ? 5.0 : 1.1) * (run ? 1 : Math.max(0.4, padMag)) : 0;
+    if (dir) jas.yaw += angDiff(look(dir.x, dir.z), jas.yaw) * (1 - Math.exp(-dt * 12));
+    v3.set(0, 0, 0); if (dir) v3.copy(dir).multiplyScalar(sp);
+    // brake quicker than he speeds up (a runner stops in under a metre)
+    jVel.lerp(v3, 1 - Math.exp(-dt * (v3.lengthSq() < jVel.lengthSq() ? 18 : 11)));
+    const speed = jVel.length();
+    if (speed < 0.02) { jVel.set(0, 0, 0); jas.setGait(0); return; }
+    jas.group.position.addScaledVector(jVel, dt);
+    clampArena(jas.group.position);
+    // gait 0 idle, 1 walk (1.1 m/s), 2 run (5 m/s); game loops: walk 0.81 m/s, run 6.25 m/s at clip speed
+    jas.setGait(speed <= 1.1 ? speed / 1.1 : 1 + Math.min(1, (speed - 1.1) / 3.9));
+    jas.loco[1].timeScale = Math.max(0.5, speed) / 0.81; jas.loco[2].timeScale = Math.max(2.5, speed) / 6.25;
   }
+  /** Jaspreet's walking velocity, and when the walk last ran (see the end of updateJaspreet) */
+  const jVel = new THREE.Vector3(), v3 = new THREE.Vector3();
+  let locoAt = -9;
 
   // ---------- soldiers ----------
   /** the one collapse every death ends in: the game's knife-kill fall from its last stagger, so no body stays standing */
@@ -2124,7 +2183,8 @@ export function createRoom(ui: RoomUI): Room {
     if (a.frozen || !x._legs.length) return;
     // a cut fading from the old pose counts too: the legs blend across, and a planted foot should stay put while they do
     const gliding = a.offset.lengthSq() > 0.0004 || Math.abs(a.yawOff) > 0.02 || !!a.inertQ;
-    a.group.updateMatrixWorld(true);
+    // nothing gliding, no foot held or letting go: nothing to do. Matrices are fresh: update() just ran
+    if (!gliding && !x._legs.some((L: any) => L.lock || L.w > 0)) return;
     for (const L of x._legs) {
       const [T, K, A] = L.b as THREE.Object3D[];
       A.getWorldPosition(_ik.an); a.hips.getWorldPosition(_ik.k); const rel = _ik.u.copy(_ik.an).sub(_ik.k); rel.y = 0;
@@ -2153,9 +2213,10 @@ export function createRoom(ui: RoomUI): Room {
     }
   }
   /** a footstep plays when a foot comes down onto the floor, on Jaspreet and on the guards near him (quieter) */
+  const stepW = new THREE.Vector3();
   function footsteps(dt: number) {
     if (!jas || dt <= 0) return;
-    const w = new THREE.Vector3();
+    const w = stepW;
     const one = (a: Actor, vol: number) => {
       const f = feetOf(a), fy: number[] = (a as any)._fy, fx: THREE.Vector3[] = (a as any)._fx;
       f.forEach((b, i) => { b.getWorldPosition(w); const sp = w.distanceTo(fx[i]) / dt; fx[i].copy(w);
@@ -2399,13 +2460,16 @@ export function createRoom(ui: RoomUI): Room {
   let killVictim: Soldier | null = null, camCut = false;
   /** the last guard of a wave: a hard cut to the side of the blow, slow motion for two seconds */
   function finalBlow(s: Soldier) { slowmo = 1.4; killCam = 2.0; killVictim = s; camCut = true; dlog('FINAL BLOW ' + s.slot); }
+  const camKv = new THREE.Vector3(), camIdeal = new THREE.Vector3();
   function updateCamera(dt: number) {
     if (!jas) return;
     if (camOverride) { camera.position.copy(camOverride.p); camera.lookAt(camOverride.t); return; }
     const h = jas.worldHips(v1);
-    const tgt = v2.set(h.x, h.y + 0.55, h.z);
+    // follow the hips across the floor at a steady height: following their height bobbed the camera with every
+    // stride, crouch and hop (1.47 m is the standing hips plus 0.55). Once he's down, it follows him down
+    const tgt = v2.set(h.x, dead ? h.y + 0.55 : 1.47, h.z);
     // final blow: frame both bodies from the side of their line
-    const kv = killCam > 0 && killVictim ? killVictim.a.worldHips(new THREE.Vector3()) : null;
+    const kv = killCam > 0 && killVictim ? killVictim.a.worldHips(camKv) : null;
     if (kv) tgt.set((h.x + kv.x) / 2, Math.max(h.y, kv.y) + 0.35, (h.z + kv.z) / 2);
     if (kv && camCut) { const ln = look(kv.x - h.x, kv.z - h.z); const a = ln + Math.PI / 2, b = ln - Math.PI / 2; camYaw = Math.abs(angDiff(a, camYaw)) < Math.abs(angDiff(b, camYaw)) ? a : b; camPitch = 0.12; camTarget.copy(tgt); }
     camTarget.lerp(tgt, 1 - Math.exp(-dt * 8));
@@ -2415,11 +2479,13 @@ export function createRoom(ui: RoomUI): Room {
     if (killCam > 0 && !kv) camYaw += dt * 0.9;
     camDist += (want - camDist) * (1 - Math.exp(-dt * 3));
     const cp = Math.cos(camPitch);
-    const ideal = new THREE.Vector3(camTarget.x + Math.sin(camYaw) * cp * camDist, camTarget.y + Math.sin(camPitch) * camDist, camTarget.z + Math.cos(camYaw) * cp * camDist);
+    const ideal = camIdeal.set(camTarget.x + Math.sin(camYaw) * cp * camDist, camTarget.y + Math.sin(camPitch) * camDist, camTarget.z + Math.cos(camYaw) * cp * camDist);
     ideal.y = Math.max(0.35, ideal.y);
     if (camCut && kv) { camPos.copy(ideal); camDist = want; camCut = false; } else camPos.lerp(ideal, 1 - Math.exp(-dt * 12));
     camera.position.copy(camPos);
-    if (shake > 0) { camera.position.x += rnd(-1, 1) * shake * 0.08; camera.position.y += rnd(-1, 1) * shake * 0.08; shake = Math.max(0, shake - dt); }
+    // shake: two sines a little out of step (about 6 and 8 Hz), the same at any frame rate; fresh random
+    // offsets every frame read as buzz on a 120 or 144 Hz screen
+    if (shake > 0) { camera.position.x += Math.sin(time * 37 + 1.3) * shake * 0.08; camera.position.y += Math.sin(time * 51) * shake * 0.08; shake = Math.max(0, shake - dt); }
     camera.lookAt(camTarget);
     sun.position.set(h.x + 6, 14, h.z + 8); sun.target.position.set(h.x, 0, h.z);
   }
@@ -2427,9 +2493,33 @@ export function createRoom(ui: RoomUI): Room {
   // ---------- loop ----------
   const clock = new THREE.Clock();
   let raf = 0, time = 0;
+  // resolution follows the frame rate: a HiDPI laptop renders 4 times the pixels at 2x, bloom and soft shadows
+  // included, and nothing used to give way when it couldn't keep up. Once a second: frames averaging over 21 ms
+  // (under 48 fps) drop the pixel ratio a quarter step, down to 1; four seconds in a row under 17.5 ms raise it
+  // back toward the screen's own (2 at most). After a change it waits two seconds before judging again.
+  const DPR_MAX = Math.min(2, window.devicePixelRatio || 1);
+  let dpr = DPR_MAX, perfT = 0, perfN = 0, perfSum = 0, perfWait = 0, perfGood = 0;
+  function adaptResolution(real: number) {
+    if (real > 1) return; // back from a hidden tab (no frames while hidden), not the frame rate
+    perfSum += real; perfN++; perfT += real;
+    if (perfT < 1) return;
+    const avg = perfSum / perfN; perfSum = 0; perfN = 0; perfT = 0;
+    if (perfWait > 0) { perfWait--; return; }
+    perfGood = avg < 0.0175 ? perfGood + 1 : 0;
+    let next = dpr;
+    if (avg > 0.021 && dpr > 1) next = Math.max(1, dpr - 0.25);
+    else if (perfGood >= 4 && dpr < DPR_MAX) next = Math.min(DPR_MAX, dpr + 0.25);
+    if (next === dpr) return;
+    dpr = next; perfWait = 2; perfGood = 0;
+    renderer.setPixelRatio(dpr); composer?.setPixelRatio(dpr); resize();
+    dlog('resolution ' + dpr + 'x', -1, (1 / avg).toFixed(0) + ' fps');
+  }
+
   function frame() {
     raf = requestAnimationFrame(frame);
-    let dt = Math.min(clock.getDelta(), 1 / 20) * tbScale;
+    const real = clock.getDelta();
+    adaptResolution(real);
+    let dt = Math.min(real, 1 / 20) * tbScale;
     const rawDt = dt;
     time += dt;
     pollPad(dt);
@@ -2447,7 +2537,7 @@ export function createRoom(ui: RoomUI): Room {
       const warn = !!tg && isAtk(tg) && inWindow(tg);
       const tk = th * 2 + (warn ? 1 : 0);
       if (tk !== lastTh) { lastTh = tk; ui.onTarget?.(th, 3, warn); }
-      { const padOn = Array.from(navigator.getGamepads?.() ?? []).some((g) => g && g.connected);
+      { let padOn = false; const pads = navigator.getGamepads?.() ?? []; for (let i = 0; i < pads.length; i++) if (pads[i]?.connected) padOn = true;
         const cnt = soldiers.some((x) => x.hp > 0 && x.st !== 'dead' && inWindow(x)) || soldiers.some((x) => x.role === 'rifle' && x.rState === 'aim' && x.hp > 0);
         const pk = (padOn ? 4 : 0) + (cnt ? 2 : 0) + (chakCool <= 0 ? 1 : 0);
         if (pk !== lastPrompt) { lastPrompt = pk; ui.onPrompts?.(padOn, cnt, chakCool <= 0); } }
@@ -2660,6 +2750,7 @@ export function createRoom(ui: RoomUI): Room {
       const lines: string[] = [];
       if (jas) {
         const g = jas.group.position;
+        lines.push(`resolution ${dpr}x of ${DPR_MAX}x`);
         lines.push(`move ${jMove ?? '-'}  clip ${jas.moveName || 'loco'}  t ${jas.moveTime().toFixed(2)}/${jas.move ? jas.move.getClip().duration.toFixed(2) : '-'}`);
         lines.push(`hit at ${jMv ? jMv.hit.toFixed(2) : '-'}  tip->body ${dbgTip.toFixed(2)}m  glide ${jas.offset.length().toFixed(2)}m  pos ${g.x.toFixed(1)},${g.z.toFixed(1)}`);
         lines.push(`hp ${hp}  combo ${combo}  queued ${queued}  hurt ${hurtT.toFixed(2)}${staggered ? ' stagger' : ''}  streak ${streakT.toFixed(1)}  hitstop ${hitstop.toFixed(2)}`);
