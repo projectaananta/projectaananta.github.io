@@ -637,7 +637,9 @@ class Actor {
     // where the hips stand on screen, taken before absorb() moves the logical spot: measured after it, the
     // spot's shift went into the glide too, and a cut's end (the dodge hop's) threw the body 0.6 m in a frame
     const before = this.worldHips(new THREE.Vector3());
-    if (this.move) this.absorb(this.moveName === 'Dodge');
+    // the musket clips all stand side-on to the barrel: read as a turn, that side-on hip was baked into his facing at
+    // every clip change, and each shot and reload whipped him round about 120 degrees
+    if (this.move) this.absorb(this.moveName === 'Dodge' || (this.moveName.startsWith('S_M_') && name.startsWith('S_M_')));
     if (this.move && this.move !== a) { this.move.setEffectiveWeight(snap ? 0 : this.move.getEffectiveWeight()); this.fading = this.move; }
     this.locoFrom = this.loco.map((l) => l.getEffectiveWeight());
     a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = speed; a.time = at; a.play();
@@ -1792,7 +1794,7 @@ export function createRoom(ui: RoomUI): Room {
       s.role = 'sabre'; s.rState = undefined; if (s.rifle) s.rifle.visible = false; if (s.aimGun) s.aimGun.visible = false; if (s.sabre) s.sabre.visible = true; if (s.flash) s.flash.visible = false;
       if (s.a.move) s.a.endMove(); dlog('rifleman draws sabre'); return;
     }
-    if (!s.aimGun && s.a.action('S_M_AimIdle')) { if (s.rState !== 'aim') s.a.yaw += angDiff(look(dx, dz), s.a.yaw) * (1 - Math.exp(-dt * 6)); musketman(s, dt, d, dx, dz); return; }
+    if (!s.aimGun && s.a.action('S_M_AimIdle')) { if (s.rState === 'move') s.a.yaw += angDiff(look(dx, dz), s.a.yaw) * (1 - Math.exp(-dt * 6)); musketman(s, dt, d, dx, dz); return; }
     s.a.yaw += angDiff(look(dx, dz), s.a.yaw) * (1 - Math.exp(-dt * (s.rState === 'aim' ? 10 : 6)));
     if (s.rState !== 'aim') {
       const want = d - 8.5;
@@ -1827,18 +1829,21 @@ export function createRoom(ui: RoomUI): Room {
   function musketman(s: Soldier, dt: number, d: number, dx: number, dz: number) {
     const a = s.a, nm = a.moveName, done = !a.move || a.moveLeft() <= 0.03;
     s.st = 'hold'; s.rT -= dt; a.setGait(0);
+    // each musket clip has its own idea of forward (the shot's is behind the aim's). So the facing he has on screen becomes
+    // his real one at every cut: he fires, reloads and works the lock where he stood, and turns back to Jaspreet once he's moving
+    const cut = (clip: string) => { a.play(clip, { snap: true }); const o = a.yawOff; a.yawOff = 0; a.yawVel = 0; a.turnBy(o); };
     clampArena(a.group.position);
     if (s.rState === 'move') {
       // hold the 7 to 10 m band: the strafe clips barely travel, so he is driven there
       const want = d < 7 ? d - 7 : d > 10 ? d - 10 : 0, go = want > 0.3 ? 'S_M_StrafeFd' : want < -0.3 ? 'S_M_StrafeBk' : 'S_M_IdleHi';
       if (want) { const g = a.group.position, mv = Math.sign(want) * Math.min(Math.abs(want), (want > 0 ? 2.4 : 2.0) * dt); g.x += (dx / d) * mv; g.z += (dz / d) * mv; clampArena(g); }
-      if (done || (nm === 'S_M_IdleHi' && go !== nm) || (nm.startsWith('S_M_Strafe') && go === 'S_M_IdleHi' && a.moveTime() > 0.45)) a.play(go);
+      if (done || (nm === 'S_M_IdleHi' && go !== nm) || (nm.startsWith('S_M_Strafe') && go === 'S_M_IdleHi' && a.moveTime() > 0.45)) cut(go);
       if (s.rT <= 0 && d > 3 && d < 16 && !dead) {
-        s.rState = 'aim'; (s as any).aimAt = time; s.rT = 1.25; a.play('S_M_HiToAim'); sfx.cock(); sfx.warn(1.25);
+        s.rState = 'aim'; (s as any).aimAt = time; s.rT = 1.25; cut('S_M_HiToAim'); sfx.cock(); sfx.warn(1.25);
         if (s.flash) s.flash.visible = true; dlog('rifle AIM ' + s.slot, -1, d.toFixed(1) + 'm');
       }
     } else if (s.rState === 'aim') {
-      if (nm === 'S_M_HiToAim' && done) a.play('S_M_AimIdle');
+      if (nm === 'S_M_HiToAim' && done) cut('S_M_AimIdle');
       // turn the body until the barrel, not his hips, points at Jaspreet's chest
       if (s.rifle && s.muzzle && jas) {
         const rp = s.rifle.getWorldPosition(v1), mp = s.muzzle.getWorldPosition(v2), ch = jas.worldHips(new THREE.Vector3());
@@ -1849,14 +1854,14 @@ export function createRoom(ui: RoomUI): Room {
       if (s.rT <= 0) {
         if (!clearShot(s)) { s.rT = 0.45; return; } // he waits for a clean shot
         if (s.flash) s.flash.visible = false;
-        a.play('S_M_Shot');
+        cut('S_M_Shot');
         fireShot(s, Math.abs((s as any).aimErr ?? angDiff(look(dx, dz), a.yaw)));
         s.rState = 'reload'; s.rT = rnd(3.6, 4.6);
       }
     } else if (s.rState === 'reload') {
-      if (nm === 'S_M_Shot' && done) a.play('S_M_Reload');
-      else if (nm === 'S_M_Reload' && done) { a.play('S_M_Chamber'); sfx.cock(); }
-      else if (done) a.play('S_M_IdleHi');
+      if (nm === 'S_M_Shot' && done) cut('S_M_Reload');
+      else if (nm === 'S_M_Reload' && done) { cut('S_M_Chamber'); sfx.cock(); }
+      else if (done) cut('S_M_IdleHi');
       if (s.rT <= 0 && !nm.startsWith('S_M_Reload') && nm !== 'S_M_Chamber') { s.rState = 'move'; s.rT = rnd(0.3, 1.2); }
     }
   }

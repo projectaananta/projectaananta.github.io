@@ -4,7 +4,14 @@ For Jai. It covers what changed in the game since `15d8c5b` (your first pass), h
 pass (`087e14a`, `e2112c7`) was merged with it, and what to watch when you branch next.
 Newest first.
 
-## Pause menu (not on `main` yet)
+## Riflemen
+
+- They fire, recoil, reload and work the lock where they stand. Each clip change used to turn them
+  about 120 degrees, so a shot ended with the musket pointing away from Jaspreet.
+- The cause: every musket clip has its own forward. `musketman()` now changes clips through `cut()`,
+  which makes the facing on screen the real one. He turns back to Jaspreet once he's moving again.
+
+## Pause menu
 
 - Esc, P, Start on a controller, or the new button by the sound button. It also opens when the
   window loses focus. Resume, restart, sound, quit, and a table of the controls.
@@ -15,7 +22,7 @@ Newest first.
 - `sfx.pause(on)` suspends the audio context. While it's held, nothing can wake it.
 - Mouse lock goes through `grabMouse()`, because browsers refuse it for about a second after Esc.
 
-## Merged with your second pass (not on `main` yet)
+## Merged with your second pass (live)
 
 Your commits are all in: `jVel` walking, `travel` at full weight only, `locoFrom`, the steady
 camera, `adaptResolution`, the single matrix refresh, the bounding spheres and the extra
@@ -40,7 +47,7 @@ up to 21 cm. It now lifts the ankle by that much and keeps the foot's own angle.
 the frames with a toe more than 8 cm under went from 412 to 0. The knee and thigh solve moved into
 `solveLeg()`.
 
-## Parry footwork and dodge direction (`1539c20`, not on `main` yet)
+## Parry footwork and dodge direction (`1539c20`, live)
 
 Changes `j.pak`.
 
@@ -88,7 +95,7 @@ Changes `j.pak`.
 
 ## Before you branch next
 
-1. Branch from `main` once this merge is on it. Both of us keep editing `Actor.play()`,
+1. Branch from `main`: this merge is on it. Both of us keep editing `Actor.play()`,
    `endMove()`, `update()` and `footLock()`.
 2. Call `mix(dt)`, never `mixer.update(dt)`. Skipping it brings the double fade back.
 3. Use `turnBy()` for a per-frame turn on a moving body. It turns about the hips, not the
@@ -100,5 +107,5 @@ Changes `j.pak`.
 
 - Side and back parries with AC's own paired clips. They need the pair alignment data from the
   game files.
-- Riflemen's aim, the chakram throw animation, multi-kills, ragdoll.
+- The chakram throw animation, multi-kills, ragdoll.
 - British guard voice lines, the HUD rework, and a final warning sound.
