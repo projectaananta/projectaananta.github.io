@@ -38,8 +38,10 @@ const imageUrl = new URL(image.src, Astro.site ?? Astro.url);
 <title>{fullTitle}</title>
 <meta name="description" content={description} />
 {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
-<!-- Google Search doesn't show SVG favicons: the PNG is for it. -->
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96" />
+<link rel="icon" href="/favicon-192.png" type="image/png" sizes="192x192" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <link rel="sitemap" href="/sitemap-index.xml" />
 <!-- The browser's bar, on phones: the pages' white ground. -->
 <meta name="theme-color" content="#ffffff" />

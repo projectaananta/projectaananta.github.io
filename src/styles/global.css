@@ -67,7 +67,7 @@ html[data-theme='light'] .interlude[data-state='covered']:is([data-transition='i
   --color-bg: var(--night);
   --color-text: var(--white);
   --color-muted: #9fbab6;
-  --color-dim: #4c6864;
+  --color-dim: #7c9994;
   --color-accent: var(--red);
 }
 
@@ -76,7 +76,7 @@ html[data-theme='light'] .interlude[data-state='covered']:is([data-transition='i
   --color-bg: var(--cream);
   --color-text: var(--white);
   --color-muted: #a9c4c0;
-  --color-dim: #56716d;
+  --color-dim: #84a09b;
   --color-accent: var(--red);
 }
 

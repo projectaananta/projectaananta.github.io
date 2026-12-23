@@ -76,12 +76,12 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           </table>
         </div>
       </div>
-      <div class="play__touch" data-play-touch aria-hidden="true">
+      <div class="play__touch" data-play-touch role="group" aria-label="Touch controls">
         <div class="play__pad">
-          <button type="button" data-k="up">▲</button>
-          <button type="button" data-k="left">◀</button>
-          <button type="button" data-k="right">▶</button>
-          <button type="button" data-k="down">▼</button>
+          <button type="button" data-k="up" aria-label="Forward">▲</button>
+          <button type="button" data-k="left" aria-label="Left">◀</button>
+          <button type="button" data-k="right" aria-label="Right">▶</button>
+          <button type="button" data-k="down" aria-label="Back">▼</button>
         </div>
         <div class="play__acts">
           <button type="button" data-k="shift">Run</button>

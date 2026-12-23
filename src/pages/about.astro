@@ -93,14 +93,16 @@ const records = [
           <h1 class="entry__title">Satveer Singh</h1>
         </div>
         <p class="entry__summary">
-          I find out why a service fails people, then design the fix. Seven years across UX research,
-          brand and illustration, with results you can count.
+          I'm the artist and UX researcher behind Project Aananta. I find out why a service fails
+          people, then design the fix. I also rebuild Sikh history as cities, timelines and warriors
+          you can walk up to.
         </p>
         <dl class="about__facts">
           <div><dt>Based in</dt><dd>Edmonton, Alberta</dd></div>
           <div><dt>Studio</dt><dd>Project Aananta</dd></div>
           <div><dt>Disciplines</dt><dd>UX research, service design, brand, illustration</dd></div>
           <div><dt>Available</dt><dd>Remote or Edmonton</dd></div>
+          <div class="about__facts-wide"><dt>Recognition</dt><dd>Logo featured in Rolling Stone India. Digital Talent Champion, 2022. Best overall, Cybera hackathon.</dd></div>
         </dl>
       </div>
     </header>
@@ -109,9 +111,9 @@ const records = [
       <section class="about__block" aria-labelledby="bio">
         <h2 id="bio" class="entry__label">Profile</h2>
         <p>
-          I was born and raised in Toronto, and I started out with a camera and a sketchbook. That
-          habit of noticing things turned into a career: I study how people actually use a service,
-          then I redesign it so it stops getting in their way.
+          I grew up in Toronto with a camera and a sketchbook, and I never stopped looking closely.
+          For seven years that has been my work: watch how people really use a service, find the
+          point where it lets them down, and redesign it from there.
         </p>
         <p>
           I studied Graphic Communications Management at Ryerson and spent a semester at Linköping
@@ -119,10 +121,15 @@ const records = [
           a word, and I still design with that in mind.
         </p>
         <p>
-          Since then I have run research for Rhealize and Caltrans, led rebrands and campaigns that
-          moved real numbers, and been named a Digital Talent Champion by Start Alberta for inclusive
-          design. Today I lead the team behind Nanak Nivaas and run Project Aananta, my studio for Sikh
-          and South Asian stories.
+          I have run research for Rhealize and Caltrans, raised a clinic's new patient inquiries 25%,
+          grew a company's web traffic 60% in two months, and built the first Sikh creative and
+          advocacy directory. Start Alberta named me a Digital Talent Champion for inclusive design.
+        </p>
+        <p>
+          Today I lead the team behind Nanak Nivaas and run Project Aananta, my studio for Sikh and
+          South Asian stories. I'm rebuilding Lahore as it stood in 1835, and Living Tawarikh puts
+          Sikh history from 1469 to this week on one timeline. These stories deserve the scale of a
+          blockbuster, so that is how I build them.
         </p>
       </section>
       <section class="about__block" aria-labelledby="why">
@@ -208,6 +215,10 @@ const records = [
 </BaseLayout>
 
 <style>
+  .about__facts-wide {
+    grid-column: 1 / -1;
+  }
+
   .entry {
     padding-block: var(--space-m) var(--space-l);
   }
