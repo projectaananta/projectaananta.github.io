@@ -4,8 +4,8 @@ import sitemap from '@astrojs/sitemap';
 
 // Built on Interlude by Codrops (MIT): https://github.com/codrops/interlude
 export default defineConfig({
-  // The GitHub Pages address. Change it when the site moves to its own domain.
-  site: 'https://projectaananta.github.io/',
+  // S's own domain, set as the custom domain in the repo's Pages settings. github.io addresses redirect here.
+  site: 'https://www.projectaananta.com/',
   prefetch: {
     prefetchAll: true,
     defaultStrategy: 'hover',

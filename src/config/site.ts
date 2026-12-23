@@ -5,8 +5,10 @@ export const site = {
   name: 'Project Aananta',
   person: 'Satveer Singh',
   tagline: 'Systems that scale. Stories that matter.',
+  /** The home page's title in search results and browser tabs. Under 60 characters. */
+  searchTitle: 'Project Aananta · Satveer Singh, UX Researcher & Artist',
   description:
-    'Portfolio of Satveer Singh: hand illustration, digital art, service design and Sikh storytelling, under Project Aananta.',
+    'Satveer Singh is an Edmonton UX researcher, artist and creative director. Case studies in UX, service design, illustration, 3D and Sikh storytelling.',
   author: { name: 'Satveer Singh', href: 'https://www.instagram.com/projectaananta/', x: '' },
   /** Shown when a page without its own image is shared (1200×630 or larger), from `public/`. */
   image: {
@@ -42,6 +44,7 @@ export const site = {
     } as null | { label: string; href?: string },
     sounds: 'Menu sounds made in code for this site',
   },
+  linkedin: 'https://www.linkedin.com/in/satveerxsingh/',
   contact: {
     email: 'projectaananta@gmail.com',
     instagram: { label: '@projectaananta', href: 'https://www.instagram.com/projectaananta/' },

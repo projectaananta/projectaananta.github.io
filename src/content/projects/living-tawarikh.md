@@ -21,7 +21,7 @@ chapters:
       - { k: Evidence, v: '496 source links and 394 related articles' }
       - { k: Upkeep, v: 'Updates itself daily, with no server to pay for' }
     links:
-      - { label: Open Living Tawarikh, href: 'https://projectaananta.github.io/living-tawarikh/', note: 'Works best on a phone with your thumb' }
+      - { label: Open Living Tawarikh, href: 'https://www.projectaananta.com/living-tawarikh/', note: 'Works best on a phone with your thumb' }
     figures:
       - src: /work/living-tawarikh/v2_cover.webp
         alt: 'Living Tawarikh open on the Sikh Empire'
@@ -89,8 +89,8 @@ chapters:
       - 'The job writes two plain JSON files, and the site is just one reader of them. They sit at fixed public addresses, refresh with each update and need no key, so a school, an app or another researcher can build on the same record.'
       - 'There is no database, no server and no paid AI call anywhere in the loop. The whole thing costs nothing to run.'
     links:
-      - { label: timeline-data.json, href: 'https://projectaananta.github.io/living-tawarikh/timeline-data.json', note: 'Every memory, figure, sequence, source and related article' }
-      - { label: posts.json, href: 'https://projectaananta.github.io/living-tawarikh/data/posts.json', note: 'Every piece from the five outlets, with title, date, author and link' }
+      - { label: timeline-data.json, href: 'https://www.projectaananta.com/living-tawarikh/timeline-data.json', note: 'Every memory, figure, sequence, source and related article' }
+      - { label: posts.json, href: 'https://www.projectaananta.com/living-tawarikh/data/posts.json', note: 'Every piece from the five outlets, with title, date, author and link' }
       - { label: The code, href: 'https://github.com/projectaananta/living-tawarikh', note: 'Fetcher, matcher and daily schedule on GitHub' }
   - id: now
     label: Now

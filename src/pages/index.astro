@@ -9,7 +9,7 @@ import ProjectIndex from '../components/ProjectIndex.astro';
 import DropWall from '../components/DropWall.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { site } from '../config/site';
-import { websiteSchema } from '../lib/structured-data';
+import { homeSchema } from '../lib/structured-data';
 import { getProjects, projectPath } from '../lib/projects';
 
 const projects = await getProjects();
@@ -26,7 +26,7 @@ const menu = [
 ];
 ---
 
-<BaseLayout page="home" ground="night" schema={websiteSchema}>
+<BaseLayout page="home" ground="night" schema={homeSchema}>
   <section class="menu wrap" aria-labelledby="menu-title" data-menu>
     <div class="menu__left">
       <p class="menu__era">Satveer Singh · Edmonton</p>

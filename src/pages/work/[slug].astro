@@ -6,6 +6,7 @@
 import { render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getProjects, projectPath } from '../../lib/projects';
+import { projectSchema, searchDescription } from '../../lib/structured-data';
 import ChapterStudy from '../../components/ChapterStudy.astro';
 import ProgressRail from '../../components/ProgressRail.astro';
 import ImmersiveGallery from '../../components/ImmersiveGallery.astro';
@@ -30,6 +31,9 @@ const { Content, headings } = await render(project);
 const [cover, ...gallery] = data.images;
 // Its own 1200×630 card in public/og/, made from the cover (social networks don't all read WebP).
 const shareImage = { src: `/og/${project.id}.jpg`, alt: cover.alt };
+// What the project is, beside its name: people search for the kind of work, not for its title.
+const long = `${data.title}: ${data.discipline} Case Study`;
+const searchTitle = data.title.includes(':') ? data.title : long.length <= 48 ? long : `${data.title}: ${data.discipline}`;
 const sections = headings.filter((h) => h.depth === 2);
 const chaptered = Boolean(data.chapters?.length);
 const railItems = [
@@ -42,9 +46,11 @@ const railItems = [
 <BaseLayout
   page="project"
   ground="night"
-  title={data.title}
-  description={data.summary}
+  title={searchTitle}
+  description={searchDescription(data.summary)}
   image={shareImage}
+  type="article"
+  schema={projectSchema(project)}
 >
   {chaptered ? (
     <article class="entry entry--chapters">

@@ -3,8 +3,9 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Icon from '../components/Icon.astro';
 import { site } from '../config/site';
+import { profileSchema } from '../lib/structured-data';
 
-const linkedin = 'https://www.linkedin.com/in/satveerxsingh/';
+const linkedin = site.linkedin;
 
 const brings = [
   { title: 'Research that changes the plan', detail: 'Interviews, focus groups, usability tests, journey and empathy maps. I find what is actually broken before anyone designs a fix.' },
@@ -71,7 +72,9 @@ const records = [
 <BaseLayout
   page="about"
   ground="night"
-  title="About"
+  title="Satveer Singh, UX Researcher in Edmonton"
+  type="profile"
+  schema={profileSchema}
   description="Satveer Singh: artist, UX researcher and creative director, working where hand illustration, digital art and cultural storytelling meet."
 >
   <article class="entry wrap">
