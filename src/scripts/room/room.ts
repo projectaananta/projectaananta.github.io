@@ -773,6 +773,10 @@ export interface RoomUI {
   onDesync(): void;
   onError(e: unknown): void;
   onPadStart?(): void;
+  /** the fight should pause: the mouse was let go (Escape), or the window lost focus */
+  onPause?(): void;
+  /** the controller while paused: up and down move, ok presses, back closes */
+  onPadMenu?(act: 'up' | 'down' | 'ok' | 'back'): void;
   /** weapon wheel: labels, selected index, whether the wheel is showing */
   onWeapon?(labels: string[], index: number, open: boolean): void;
   /** the guard being fought: hp left of max, or -1 when none */
@@ -788,7 +792,12 @@ export interface RoomUI {
   renderer?: THREE.WebGLRenderer;
 }
 
-export interface Room { start(): void; restart(): void; dispose(): void; key(k: string, down: boolean): void; setMuted(m: boolean): void }
+export interface Room { start(): void; restart(): void;
+  /** freeze the fight and its sound, or carry on. False when there's no fight to pause (not started, or he's down) */
+  pause(on: boolean): boolean;
+  /** end the match and go back to the idle room behind the title */
+  quit(): void;
+  dispose(): void; key(k: string, down: boolean): void; setMuted(m: boolean): void }
 
 export function createRoom(ui: RoomUI): Room {
   const { canvas, stage } = ui;
@@ -1015,7 +1024,7 @@ export function createRoom(ui: RoomUI): Room {
   let jasClips: THREE.AnimationClip[] = [], solClips: THREE.AnimationClip[] = [];
   let solTemplate: THREE.Object3D | null = null, talwar: THREE.Object3D | null = null, talwarSrc: THREE.Object3D | null = null;
   const soldiers: Soldier[] = [];
-  let running = false, dead = false, ready = false;
+  let running = false, dead = false, ready = false, paused = false;
   const MAXHP = 10;
   let hp = MAXHP, kills = 0, wave = 0;
   // Arkham combo meter: landed blows across every guard; a hit taken, a whiff or a 1.6 s lull drops it
@@ -2538,6 +2547,7 @@ export function createRoom(ui: RoomUI): Room {
   function frame() {
     raf = requestAnimationFrame(frame);
     const real = clock.getDelta();
+    if (paused) { pollPad(0); render(); return; } // the picture holds; only the controller is read, for the menu
     adaptResolution(real);
     let dt = Math.min(real, 1 / 20) * tbScale;
     const rawDt = dt;
@@ -2591,6 +2601,7 @@ export function createRoom(ui: RoomUI): Room {
   // ---------- controller (standard gamepad mapping) ----------
   // left stick move, right stick camera, Square/X strike, Triangle/Y counter,
   // Cross/A or Circle/B dodge, R2/RT or L3 run, Options/Start to enter or resynchronize
+  let padSy = 0;
   function pollPad(dt: number) {
     const gp = Array.from(navigator.getGamepads?.() ?? []).find((g) => g && g.connected);
     if (!gp) { pad.x = pad.y = 0; pad.run = false; return; }
@@ -2600,6 +2611,15 @@ export function createRoom(ui: RoomUI): Room {
     camYaw -= cx * dt * 2.6; camPitch = Math.min(1.0, Math.max(-0.15, camPitch + cy * dt * 1.6));
     const b = gp.buttons.map((x) => x.pressed);
     const hit = (i: number) => b[i] && !pad.prev[i];
+    if (paused) {
+      const sy = Math.abs(pad.y) > 0.6 ? Math.sign(pad.y) : 0;
+      if (hit(12) || (sy < 0 && padSy !== sy)) ui.onPadMenu?.('up');
+      if (hit(13) || (sy > 0 && padSy !== sy)) ui.onPadMenu?.('down');
+      padSy = sy;
+      if (hit(0)) ui.onPadMenu?.('ok');
+      if (hit(1) || hit(9)) ui.onPadMenu?.('back');
+      pad.prev = b; return;
+    }
     pad.run = !!(b[7] || b[10]);
     if (running) {
       if (hit(2)) strike();
@@ -2622,19 +2642,23 @@ export function createRoom(ui: RoomUI): Room {
   // read letters and digits by physical key so caps lock or a non-US layout can't break them
   const keyOf = (e: KeyboardEvent) => keyMap[e.key] ?? (/^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : /^Digit\d$/.test(e.code) ? e.code.slice(5) : e.key.toLowerCase());
   window.addEventListener('keydown', (e) => {
-    if (!running) return;
+    if (!running || paused) return;
     const k = keyOf(e);
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'j', 'k', 'l', 'u', 'f', 'r', 't', 'shift'].includes(k) || e.key === ' ') e.preventDefault();
     if (e.repeat) return;
     room.key(k, true);
   }, sig);
   window.addEventListener('keyup', (e) => room.key(keyOf(e), false), sig);
-  window.addEventListener('blur', () => keys.clear(), sig);
+  window.addEventListener('blur', () => { keys.clear(); if (running && !paused && !dead) ui.onPause?.(); }, sig);
+  // Escape lets go of the mouse and the page never sees the key, so letting go is what pauses
+  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && running && !paused && !dead) ui.onPause?.(); }, sig);
+  /** take the mouse for the camera. Browsers refuse for about a second after Escape: a click on the room takes it then */
+  const grabMouse = () => { try { (canvas.requestPointerLock?.() as unknown as Promise<void> | undefined)?.catch?.(() => {}); } catch { /* not allowed here */ } };
   canvas.addEventListener('contextmenu', (e) => e.preventDefault(), sig);
   canvas.addEventListener('dragstart', (e) => e.preventDefault(), sig);
   canvas.addEventListener('mousedown', (e) => {
-    if (!running) return;
-    if (document.pointerLockElement !== canvas) { canvas.requestPointerLock?.(); return; }
+    if (!running || paused) return;
+    if (document.pointerLockElement !== canvas) { grabMouse(); return; }
     if (e.button === 0) strike(); else if (e.button === 2) counter();
   }, sig);
   document.addEventListener('mousemove', (e) => {
@@ -2795,11 +2819,26 @@ export function createRoom(ui: RoomUI): Room {
       if (pdT > 0) pdT -= h; updateJaspreet(h); jas?.update(h); if (jas) footLock(jas, h); updateSoldiers(h); updateChakram(h); stepTracers(h); stepSwap(h); tickMeter(h); } threats(); }, takedown,
     press(k: string) { room.key(k, true); room.key(k, false); }, key(k: string, d: boolean) { room.key(k, d); }, feetChain(a: Actor) { const w = new THREE.Vector3(); return feetOf(a).map((f) => { const out: string[] = []; let b: any = f; for (let i = 0; i < 6 && b; i++) { b.getWorldPosition(w); out.push(b.name + ' ' + w.toArray().map((v: number) => v.toFixed(2)).join(',')); b = b.parent; } return out; }); }, headY(a: Actor) { return headPos(a).y; }, camStep(dt: number) { updateCamera(dt); }, heal() { hp = MAXHP; dead = false; }, setHp(n: number) { hp = n; hud(); }, reset() { reset(); }, get chak() { return chak; }, get turning() { return turning; }, testMove, solvePair, get calib() { return calib; }, get W() { return W(); }, cam(p?: number[], t?: number[]) { camOverride = p && t ? { p: new THREE.Vector3(...p), t: new THREE.Vector3(...t) } : null; } };
   const room: Room = {
-    start() { if (!ready) return; running = true; document.documentElement.dataset.game = 'on'; sfx.unlock(); reset(); canvas.requestPointerLock?.(); },
+    start() { if (!ready) return; running = true; document.documentElement.dataset.game = 'on'; sfx.unlock(); reset(); grabMouse(); },
     setMuted(m) { sfx.setMuted(m); },
-    restart() { running = true; reset(); canvas.requestPointerLock?.(); },
+    restart() { paused = false; sfxRaw.pause(false); running = true; reset(); grabMouse(); },
+    pause(on) {
+      if (!running || (on && dead)) return false;
+      if (on === paused) return true;
+      paused = on; keys.clear(); pad.x = pad.y = 0; pad.run = false; padSy = 0;
+      sfxRaw.pause(on);
+      if (on) { if (document.pointerLockElement === canvas) document.exitPointerLock(); }
+      else { clock.getDelta(); grabMouse(); } // drop the time spent paused
+      return true;
+    },
+    quit() {
+      paused = false; running = false; keys.clear(); sfxRaw.pause(false); delete document.documentElement.dataset.game;
+      reset();
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
+    },
     key(k, down) {
       if (down) {
+        if (paused) return;
         if (k === 'j' || k === 'attack') strike();
         else if (k === 'k' || k === 'counter') counter();
         else if (k === 't' || k === 'takedown') takedown();

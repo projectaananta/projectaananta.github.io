@@ -31,6 +31,8 @@ onPage('play', {
     const desync = main.querySelector<HTMLElement>('[data-play-desync]');
     const again = main.querySelector<HTMLButtonElement>('[data-play-again]');
     const full = main.querySelector<HTMLButtonElement>('[data-play-full]');
+    const menu = main.querySelector<HTMLElement>('[data-play-menu]');
+    const pauseBtn = main.querySelector<HTMLButtonElement>('[data-play-pause]');
     if (!stage || !canvas || !start || !go) return;
     let room: import('../room/room').Room | null = null;
     let disposed = false;
@@ -83,7 +85,11 @@ onPage('play', {
           wheel.hidden = !open;
         },
         onDesync() { if (document.pointerLockElement) document.exitPointerLock(); if (desync) desync.hidden = false; },
-        onPadStart() { if (!start.hidden && !go.disabled) go.click(); else if (desync && !desync.hidden) again?.click(); },
+        onPadStart() { if (!start.hidden) { if (!go.disabled) go.click(); } else if (desync && !desync.hidden) again?.click(); else openMenu(); },
+        onPause() { openMenu(); },
+        onPadMenu(act) {
+          if (act === 'back') closeMenu(); else if (act === 'ok') (menu?.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null)?.click(); else step(act === 'up' ? -1 : 1);
+        },
         onArms(cur, alt, label) {
           const a = main.querySelector<HTMLImageElement>('[data-hud-arm]'), b = main.querySelector<HTMLImageElement>('[data-hud-alt]'), n = main.querySelector<HTMLElement>('[data-hud-arm-name]');
           if (a) a.src = `/play/icons/w_${cur}.webp`; if (b) b.src = `/play/icons/w_${alt}.webp`; if (n) n.textContent = label;
@@ -110,12 +116,41 @@ onPage('play', {
       });
     }).catch((e) => { console.warn(e); fail('The room failed to load. Refresh to try again.'); });
 
+    // the pause menu. Escape or P opens and closes it, Start on a controller; losing the window opens it too
+    const items = () => [...(menu?.querySelectorAll<HTMLButtonElement>('button') ?? [])];
+    const step = (d: number) => { const l = items(), i = l.indexOf(document.activeElement as HTMLButtonElement); l[(i + d + l.length) % l.length]?.focus(); };
+    const setMute = (m: boolean) => {
+      mute?.setAttribute('aria-pressed', String(m)); mute?.setAttribute('aria-label', m ? 'Sound off' : 'Sound on');
+      const t = menu?.querySelector<HTMLElement>('[data-menu-sound]'); if (t) t.textContent = m ? 'Off' : 'On';
+      room?.setMuted(m);
+    };
+    const openMenu = () => {
+      if (!menu || !menu.hidden || !start.hidden || (desync && !desync.hidden) || !room?.pause(true)) return;
+      menu.hidden = false; stage.classList.add('is-paused'); items()[0]?.focus({ preventScroll: true });
+    };
+    const hideMenu = () => { if (menu) menu.hidden = true; stage.classList.remove('is-paused'); (document.activeElement as HTMLElement | null)?.blur?.(); };
+    const closeMenu = () => { if (!menu || menu.hidden) return; hideMenu(); room?.pause(false); };
+    pauseBtn?.addEventListener('click', openMenu, sig);
+    menu?.addEventListener('click', (e) => {
+      const act = (e.target as Element).closest<HTMLElement>('[data-menu]')?.dataset.menu;
+      if (act === 'resume') closeMenu();
+      else if (act === 'restart') { hideMenu(); room?.restart(); }
+      else if (act === 'sound') setMute(mute?.getAttribute('aria-pressed') !== 'true');
+      else if (act === 'quit') { hideMenu(); room?.quit(); stage.classList.remove('is-live', 'is-low', 'is-hurt'); lastHp = -1; start.hidden = false; go.focus({ preventScroll: true }); }
+    }, sig);
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      const open = !!menu && !menu.hidden;
+      if (e.key === 'Escape' || e.code === 'KeyP') { if (open) { e.preventDefault(); closeMenu(); } else openMenu(); return; }
+      if (!open) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); step(e.key === 'ArrowUp' ? -1 : 1); }
+      else if (e.key === 'Tab') { e.preventDefault(); step(e.shiftKey ? -1 : 1); } // keep the keyboard in the menu
+    }, sig);
+
     go.addEventListener('click', () => { if (!room) return; start.hidden = true; stage.classList.add('is-live'); room.start(); }, sig);
     again?.addEventListener('click', () => { if (desync) desync.hidden = true; room?.restart(); }, sig);
     mute?.addEventListener('click', () => {
-      const m = mute.getAttribute('aria-pressed') !== 'true';
-      mute.setAttribute('aria-pressed', String(m)); mute.setAttribute('aria-label', m ? 'Sound off' : 'Sound on');
-      room?.setMuted(m);
+      setMute(mute.getAttribute('aria-pressed') !== 'true');
     }, sig);
     full?.addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen(); else stage.requestFullscreen?.(); }, sig);
 

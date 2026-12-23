@@ -4,6 +4,17 @@ For Jai. It covers what changed in the game since `15d8c5b` (your first pass), h
 pass (`087e14a`, `e2112c7`) was merged with it, and what to watch when you branch next.
 Newest first.
 
+## Pause menu (not on `main` yet)
+
+- Esc, P, Start on a controller, or the new button by the sound button. It also opens when the
+  window loses focus. Resume, restart, sound, quit, and a table of the controls.
+- `Room` has two new calls: `pause(on)` freezes the fight and its sound, and `quit()` goes back to
+  the title. While paused, `frame()` only reads the controller and draws.
+- Two new `RoomUI` callbacks: `onPause()` and `onPadMenu(act)`. The menu is in `play.astro`, its
+  behaviour in `play.ts`.
+- `sfx.pause(on)` suspends the audio context. While it's held, nothing can wake it.
+- Mouse lock goes through `grabMouse()`, because browsers refuse it for about a second after Esc.
+
 ## Merged with your second pass (not on `main` yet)
 
 Your commits are all in: `jVel` walking, `travel` at full weight only, `locoFrom`, the steady

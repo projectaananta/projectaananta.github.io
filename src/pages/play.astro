@@ -31,6 +31,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <p class="play__combo" data-hud-combo aria-hidden="true" hidden><b data-hud-combo-n>0</b><span>x</span><em data-hud-combo-ready>Takedown <kbd>T</kbd></em></p>
       <p class="play__score" aria-hidden="true">Wave <b data-hud-wave>0</b> · Kills <b data-hud-kills>0</b></p>
       <canvas class="play__radar" data-hud-radar width="200" height="200" aria-hidden="true"></canvas>
+      <button type="button" class="play__pause" data-play-pause aria-label="Pause"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 1h3v10H2zM7 1h3v10H7z" fill="currentColor"/></svg></button>
       <button type="button" class="play__full" data-play-full aria-label="Full screen">⤢</button>
       <button type="button" class="play__mute" data-play-mute aria-label="Sound on" aria-pressed="false">♪</button>
       <div class="play__wheel" data-play-wheel hidden aria-hidden="true"></div>
@@ -44,6 +45,36 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <div class="play__desync" data-play-desync hidden>
         <p class="play__start-title">Desynchronized</p>
         <button type="button" class="play__go" data-play-again>Resynchronize</button>
+      </div>
+      <div class="play__menu" data-play-menu role="dialog" aria-modal="true" aria-labelledby="play-menu-title" hidden>
+        <div class="play__menu-in">
+          <div class="play__menu-side">
+            <p class="play__start-kicker">Simulation room</p>
+            <h2 class="play__menu-title" id="play-menu-title">Paused</h2>
+            <div class="play__menu-list">
+              <button type="button" data-menu="resume">Resume</button>
+              <button type="button" data-menu="restart">Restart</button>
+              <button type="button" data-menu="sound">Sound <b data-menu-sound>On</b></button>
+              <button type="button" data-menu="quit">Quit</button>
+            </div>
+          </div>
+          <table class="play__menu-keys">
+            <caption>Controls</caption>
+            <thead><tr><th scope="col">Move</th><th scope="col">Keyboard</th><th scope="col">Controller</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Walk, run</th><td>WASD, Shift</td><td>Left stick, R2</td></tr>
+              <tr><th scope="row">Camera</th><td>Mouse</td><td>Right stick</td></tr>
+              <tr><th scope="row">Strike</th><td>J or left click</td><td>Square</td></tr>
+              <tr><th scope="row">Parry</th><td>K or right click</td><td>Triangle</td></tr>
+              <tr><th scope="row">Dodge</th><td>Space or L</td><td>Cross</td></tr>
+              <tr><th scope="row">Chakram</th><td>F or U</td><td>Circle</td></tr>
+              <tr><th scope="row">Takedown x5</th><td>T</td><td>L2</td></tr>
+              <tr><th scope="row">Weapons</th><td>Q, E, or 1 to 5</td><td>L1, R1</td></tr>
+              <tr><th scope="row">Last weapon</th><td>R</td><td>D-pad</td></tr>
+              <tr><th scope="row">Pause</th><td>Esc or P</td><td>Start</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
       <div class="play__touch" data-play-touch aria-hidden="true">
         <div class="play__pad">
@@ -71,6 +102,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         <div><dt>Dodge</dt><dd>Space or L</dd></div>
         <div><dt>Chakram</dt><dd>F or U throws it at the nearest musket in front of you. It drops a rifleman and staggers a swordsman, then comes back to your hand</dd></div>
         <div><dt>Weapons</dt><dd>1 to 5, or Q and E to cycle. L1 and R1 on a controller</dd></div>
+        <div><dt>Pause</dt><dd>Esc or P. Start on a controller</dd></div>
         <div><dt>Controller</dt><dd>Square strike, Triangle parry, Cross dodge, Circle chakram, R2 run</dd></div>
       </dl>
       <div class="play__cards">
@@ -98,7 +130,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   .play__stage { position: relative; border: 1px solid color-mix(in srgb, var(--hi) 18%, transparent); background: #eef3f3; overflow: hidden; }
   .play__stage:fullscreen { border: 0; display: flex; flex-direction: column; justify-content: center; }
   .play__stage:fullscreen .play__canvas { aspect-ratio: auto; height: 100%; }
-  .play__hud { position: absolute; top: 0.9rem; left: 1rem; right: 6.2rem; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; color: #0e3b38; font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; opacity: 0; transition: opacity 0.4s; }
+  .play__hud { position: absolute; top: 0.9rem; left: 1rem; right: 8.8rem; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; color: #0e3b38; font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; opacity: 0; transition: opacity 0.4s; }
   .play__stage.is-live .play__hud { opacity: 1; }
   .play__sync { display: flex; align-items: center; gap: 0.55rem; }
   .play__badge { width: 3.8rem; height: 3.8rem; filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.5)); }
@@ -141,7 +173,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   .play__arm-swap kbd { min-width: 1.45rem; height: 1.45rem; display: inline-grid; place-items: center; border: 1.5px solid currentColor; border-radius: 0.25rem; font: 600 0.62rem/1 system-ui, sans-serif; background: rgb(0 0 0 / 0.35); }
   .play__arm-swap kbd.is-pad { border-radius: 50%; }
   .play__arm-swap b { font-weight: 600; }
-  .play__prompts { list-style: none; margin: 0; position: absolute; right: -5.6rem; top: 2.4rem; padding: 0; display: grid; gap: 0.32rem; justify-items: end; font-size: 0.64rem; letter-spacing: 0.16em; }
+  .play__prompts { list-style: none; margin: 0; position: absolute; right: -8.2rem; top: 2.4rem; padding: 0; display: grid; gap: 0.32rem; justify-items: end; font-size: 0.64rem; letter-spacing: 0.16em; }
   .play__prompts :global(li) { display: flex; align-items: center; gap: 0.5rem; transition: color 0.15s, opacity 0.15s; }
   .play__prompts :global(li.is-off) { opacity: 0.4; }
   .play__prompts :global(li.is-hot) { color: #ff5a4a; }
@@ -150,6 +182,28 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   .play__prompts :global(li.is-hot kbd) { box-shadow: 0 0 8px rgb(255 90 74 / 0.8); }
   .play__radar { position: absolute; right: 0.9rem; bottom: 0.9rem; width: clamp(5.5rem, 13vw, 8rem); height: auto; aspect-ratio: 1; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
   .play__full { position: absolute; top: 0.55rem; right: 0.6rem; width: 2.2rem; height: 2.2rem; border: 1px solid rgb(14 59 56 / 0.25); background: rgb(255 255 255 / 0.6); color: #0e3b38; font-size: 1rem; }
+  .play__pause { position: absolute; top: 0.55rem; right: 5.8rem; width: 2.2rem; height: 2.2rem; display: none; place-items: center; padding: 0; border: 1px solid rgb(14 59 56 / 0.25); background: rgb(255 255 255 / 0.6); color: #0e3b38; }
+  .play__stage.is-live .play__pause { display: grid; }
+  .play__menu { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; padding: 1rem; overflow: auto; background: rgb(12 20 22 / 0.78); color: #f2f4f5; }
+  .play__menu[hidden] { display: none; }
+  .play__menu-in { display: grid; gap: 1.2rem 3.5rem; width: min(46rem, 100%); }
+  @media (min-width: 48rem) { .play__menu-in { grid-template-columns: 14rem 1fr; align-items: center; } }
+  .play__menu .play__start-kicker { color: #7fe3d6; }
+  .play__menu-title { margin: 0.3rem 0 1rem; font-family: var(--font-display); font-stretch: 125%; font-size: clamp(1.6rem, 1rem + 2vw, 2.6rem); text-transform: uppercase; }
+  .play__menu-list { display: grid; }
+  .play__menu-list button { display: flex; justify-content: space-between; align-items: center; min-height: 2.75rem; padding: 0 0.9rem; border: 0; border-left: 3px solid transparent; border-bottom: 1px solid rgb(242 244 245 / 0.16); background: transparent; color: inherit; font: inherit; font-size: 0.82rem; letter-spacing: 0.18em; text-transform: uppercase; text-align: left; cursor: pointer; }
+  .play__menu-list button:hover { background: rgb(242 244 245 / 0.08); }
+  .play__menu-list button:focus, .play__menu-list button:focus-visible { outline: none; border-left-color: #c0392b; background: rgb(242 244 245 / 0.14); }
+  .play__menu-list b { font-weight: 600; color: #7fe3d6; }
+  .play__menu-keys { width: 100%; border-collapse: collapse; font-size: 0.78rem; line-height: 1.3; }
+  .play__menu-keys caption { padding-bottom: 0.4rem; font-size: 0.7rem; letter-spacing: 0.18em; text-transform: uppercase; text-align: left; color: #7fe3d6; }
+  .play__menu-keys thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .play__menu-keys th, .play__menu-keys td { padding: 0.32rem 0.8rem 0.32rem 0; border-bottom: 1px solid rgb(242 244 245 / 0.12); text-align: left; font-weight: 400; }
+  .play__menu-keys tbody th { font-weight: 600; white-space: nowrap; }
+  @media (pointer: coarse) { .play__menu-keys { display: none; } }
+  /* a phone's room is only about 200 px tall: two columns, no table, so nothing scrolls */
+  @media (max-width: 40rem) { .play__menu { padding: 0.6rem; } .play__menu .play__start-kicker, .play__menu-keys { display: none; } .play__menu-title { margin: 0 0 0.5rem; font-size: 1.3rem; } .play__menu-list { grid-template-columns: 1fr 1fr; } }
+  .play__stage.is-paused :is(.play__hud, .play__arms, .play__radar, .play__combo, .play__score) { opacity: 0; transition: none; }
   .play__load { width: min(18rem, 60vw); height: 2px; background: rgb(14 59 56 / 0.15); }
   .play__load i { display: block; height: 100%; background: #2bb3a3; transform: scaleX(0); transform-origin: left; transition: transform 0.2s; }
 .play__stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 3;

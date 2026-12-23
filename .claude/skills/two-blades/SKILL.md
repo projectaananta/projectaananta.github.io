@@ -103,6 +103,10 @@ HUD callbacks (only when their value changes), soldiers, chakram, tracers, foots
 threats, effects and the camera. The camera runs on real time (`rawDt`), except during the
 kill cam.
 
+**Pausing.** `room.pause(true)` stops `frame()` before anything advances (time, fight, meter)
+and suspends the audio; only the controller is read, for the menu. New per-frame work belongs
+after that check. Avoid `setTimeout` for fight events: it keeps running through a pause.
+
 **Talking to the page.** Only through `RoomUI` callbacks; the room never queries the HUD.
 While a match runs, `room.start()` sets `html[data-game="on"]`. The site's letter shortcuts
 (`src/scripts/shortcuts.ts`) and the background wave (`src/scripts/wave.ts`) read it to

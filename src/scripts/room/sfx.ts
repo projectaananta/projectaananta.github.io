@@ -30,6 +30,8 @@ export interface Sfx {
   /** the game's own recordings (an unpacked a.pak): steel clashes, blade hits, footsteps */
   load(data: ArrayBuffer): Promise<void>;
   /** closes the AudioContext when the room goes away (browsers cap how many can be open) */
+  /** hold every sound where it is (the pause menu) and let it carry on */
+  pause(on: boolean): void;
   dispose(): void;
 }
 
@@ -119,12 +121,14 @@ export function createSfx(): Sfx {
 
   const now = () => (ctx ? ctx.currentTime + 0.005 : 0);
   // Safari keeps the context suspended (or 'interrupted' after a tab switch): wake it and skip this one
-  const ok = () => { init(); if (!ctx || ctx.state === 'closed') return false; if (ctx.state !== 'running') { ctx.resume().catch(() => {}); return false; } return true; };
+  let held = false; // paused: nothing may wake the context
+  const ok = () => { init(); if (!ctx || held || ctx.state === 'closed') return false; if (ctx.state !== 'running') { ctx.resume().catch(() => {}); return false; } return true; };
 
   return {
     get muted() { return muted; },
     setMuted(m: boolean) { muted = m; if (out && ctx) out.gain.setTargetAtTime(m ? 0 : 0.65, ctx.currentTime, 0.05); },
-    unlock() { init(); ctx?.resume().catch(() => {}); },
+    unlock() { init(); if (!held) ctx?.resume().catch(() => {}); },
+    pause(on: boolean) { held = on; if (!ctx || ctx.state === 'closed') return; (on ? ctx.suspend() : ctx.resume()).catch(() => {}); },
     // ok() then sees 'closed' and every sound becomes a no-op
     dispose() { if (ctx && ctx.state !== 'closed') ctx.close().catch(() => {}); },
     async load(data: ArrayBuffer) {
