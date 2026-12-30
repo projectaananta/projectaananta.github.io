@@ -82,6 +82,14 @@ export function projectSchema({ id, data }: CollectionEntry<'projects'>) {
         url,
         inLanguage: 'en',
         isPartOf: { '@id': siteId },
+        ...(id === 'nanak-nivaas' && {
+          about: {
+            '@type': 'EducationalOrganization',
+            '@id': 'https://nanaknivaas.com/#organization',
+            name: 'Nanak Nivaas',
+            url: 'https://nanaknivaas.com/',
+          },
+        }),
         [data.collaborators ? 'contributor' : 'creator']: { '@type': 'Person', '@id': personId, name: site.person, url: abs('/about/') },
       },
       {

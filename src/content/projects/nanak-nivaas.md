@@ -20,7 +20,7 @@ images:
   - { src: /work/nanak-nivaas/03.webp, alt: 'Nanak Nivaas platform, screen 3' }
 ---
 
-Nanak Nivaas is a Gurmat Vidhyalya: spiritual education led by Bhai Manpreet Singh Ji, teaching Gurmat and Vedant to students in several cities. The first platform went up in 2025. In 2026 I led a massive update that rebuilt it from the ground up.
+Nanak Nivaas is a Gurmat Vidhyalya: spiritual education led by Bhai Manpreet Singh Ji, teaching Gurmat and Vedant to students in several cities. The live site is at [nanaknivaas.com](https://nanaknivaas.com/). The first platform went up in 2025. In 2026 I led a massive update that rebuilt it from the ground up.
 
 ## The 2026 update
 
